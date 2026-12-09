@@ -1,0 +1,65 @@
+{
+  "code": {
+    "branch": "claude/serene-gauss-rviang",
+    "commit": "f1d976267aa143db412cdbdd927811b2ef05f99d",
+    "dirty": false,
+    "dirty_files": []
+  },
+  "config_hash": "609809d2086f",
+  "created_at": "2026-12-09T18:20:06Z",
+  "environment": {
+    "nflpred": "0.1.0",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "platform": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "scikit_learn": "1.9.1"
+  },
+  "kind": "rule_baselines",
+  "purpose": "validation",
+  "reason": null,
+  "rules": {
+    "always_home": {
+      "accuracy": {
+        "ci_high": 0.6003585864531826,
+        "ci_low": 0.53272524211184,
+        "level": 0.95,
+        "value": 0.5661375661375662
+      },
+      "n": 567
+    },
+    "elo_sign": {
+      "accuracy": {
+        "ci_high": 0.6571481777068369,
+        "ci_low": 0.5858402126535464,
+        "level": 0.95,
+        "value": 0.6225749559082893
+      },
+      "n": 567
+    },
+    "vegas_pick": {
+      "accuracy": {
+        "ci_high": 0.7016422203048606,
+        "ci_low": 0.6322388285024155,
+        "level": 0.95,
+        "value": 0.6684303350970018
+      },
+      "n": 567
+    }
+  },
+  "run_id": "20261209T182006Z_rule_baselines-official_validation_none",
+  "seasons": [
+    2022,
+    2023
+  ],
+  "snapshot": {
+    "files": {
+      "features.csv": "3f161d85efa8965ac40cd863d2ee3a995132962aa691576940c1cb6ec263d587",
+      "features_upcoming.csv": "f7f5995442d91aa0e09d313228e3c2792272a79500ddd89eae1944364430cb84",
+      "games_enriched.csv": "c1c4d0ea73713bafcb468bbbd04f3722e7c9fb4d286ebf4aea53ee4362debe8a",
+      "games_upcoming.csv": "c8c43a1c8af1650787f6121d216d4dfe6cb42e3b46ac4ad6f07eb0d1714c7aa3"
+    },
+    "id": "snap-07afc4f6676186b5"
+  },
+  "window": "official_validation"
+}

@@ -1,0 +1,191 @@
+{
+  "code": {
+    "branch": "claude/serene-gauss-rviang",
+    "commit": "f1d976267aa143db412cdbdd927811b2ef05f99d",
+    "dirty": false,
+    "dirty_files": []
+  },
+  "config_hash": "609809d2086f",
+  "created_at": "2026-12-09T18:20:06Z",
+  "environment": {
+    "nflpred": "0.1.0",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "platform": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "scikit_learn": "1.9.1"
+  },
+  "independent_of_market": false,
+  "kind": "model_eval",
+  "metrics": {
+    "accuracy": {
+      "ci_high": 0.71479030121322,
+      "ci_low": 0.6456773393677485,
+      "level": 0.95,
+      "value": 0.6807760141093474
+    },
+    "brier": {
+      "ci_high": 0.22646441270787776,
+      "ci_low": 0.2023373829297802,
+      "level": 0.95,
+      "value": 0.21404386279868778
+    },
+    "ece": 0.03776160451530259,
+    "game_ids_sha256": "fcc8eefc08d476e5ae2bb281ea928a91cdbe92c31e451a1d520ebd2b43b59578",
+    "logloss": {
+      "ci_high": 0.6437073087101527,
+      "ci_low": 0.589474570689543,
+      "level": 0.95,
+      "value": 0.6156965747674186
+    },
+    "n": 567,
+    "per_season": {
+      "2022": {
+        "accuracy": 0.6808510638297872,
+        "brier": 0.20998932172427134,
+        "logloss": 0.605806912604096,
+        "n": 282
+      },
+      "2023": {
+        "accuracy": 0.6807017543859649,
+        "brier": 0.21805572449337352,
+        "logloss": 0.6254821352237587,
+        "n": 285
+      }
+    },
+    "predictions_sha256_6dp": "4df2a2d00822261940397bf7187a798220a3c71ce3aeee99c3dd1de2934ab125",
+    "reliability": [
+      {
+        "bin": 1,
+        "frac_positive": 0.2,
+        "hi": 0.2,
+        "lo": 0.1,
+        "mean_p": 0.15921972585630043,
+        "n": 15
+      },
+      {
+        "bin": 2,
+        "frac_positive": 0.2727272727272727,
+        "hi": 0.30000000000000004,
+        "lo": 0.2,
+        "mean_p": 0.2487076360125565,
+        "n": 33
+      },
+      {
+        "bin": 3,
+        "frac_positive": 0.38961038961038963,
+        "hi": 0.4,
+        "lo": 0.30000000000000004,
+        "mean_p": 0.35660744593465327,
+        "n": 77
+      },
+      {
+        "bin": 4,
+        "frac_positive": 0.36363636363636365,
+        "hi": 0.5,
+        "lo": 0.4,
+        "mean_p": 0.44078191559768337,
+        "n": 88
+      },
+      {
+        "bin": 5,
+        "frac_positive": 0.6274509803921569,
+        "hi": 0.6000000000000001,
+        "lo": 0.5,
+        "mean_p": 0.564402765532665,
+        "n": 102
+      },
+      {
+        "bin": 6,
+        "frac_positive": 0.640625,
+        "hi": 0.7000000000000001,
+        "lo": 0.6000000000000001,
+        "mean_p": 0.6436471593513283,
+        "n": 128
+      },
+      {
+        "bin": 7,
+        "frac_positive": 0.75,
+        "hi": 0.8,
+        "lo": 0.7000000000000001,
+        "mean_p": 0.7428998337206967,
+        "n": 76
+      },
+      {
+        "bin": 8,
+        "frac_positive": 0.9090909090909091,
+        "hi": 0.9,
+        "lo": 0.8,
+        "mean_p": 0.8414352181081534,
+        "n": 44
+      },
+      {
+        "bin": 9,
+        "frac_positive": 1.0,
+        "hi": 1.0,
+        "lo": 0.9,
+        "mean_p": 0.9144437380747237,
+        "n": 4
+      }
+    ]
+  },
+  "model": {
+    "description": "original model: logreg on feature set 'elo+qb+market'",
+    "estimator": "Pipeline(steps=[('simpleimputer', SimpleImputer(strategy='median')),\n                ('standardscaler', StandardScaler()),\n                ('logisticregression',\n                 LogisticRegression(C=0.05, max_iter=2000))])",
+    "features": [
+      "elo_diff",
+      "rest_diff",
+      "neutral_site",
+      "is_playoff",
+      "div_game",
+      "indoor",
+      "home_qb_changed",
+      "away_qb_changed",
+      "qb_diff",
+      "qb_exp_diff",
+      "elo_qb_diff",
+      "market_margin"
+    ],
+    "market_features": [
+      "market_margin"
+    ],
+    "name": "v0_elo+qb+market_logreg",
+    "uses_market": true,
+    "version": "v0"
+  },
+  "model_hash": "c5aa726ac7eeddc7",
+  "predictions_file": "20261209T182006Z_v0_elo+qb+market_logreg-official_validation_c5aa726a.csv.gz",
+  "purpose": "validation",
+  "reason": null,
+  "run_id": "20261209T182006Z_v0_elo+qb+market_logreg-official_validation_c5aa726a",
+  "seasons": [
+    2022,
+    2023
+  ],
+  "snapshot": {
+    "files": {
+      "features.csv": "3f161d85efa8965ac40cd863d2ee3a995132962aa691576940c1cb6ec263d587",
+      "features_upcoming.csv": "f7f5995442d91aa0e09d313228e3c2792272a79500ddd89eae1944364430cb84",
+      "games_enriched.csv": "c1c4d0ea73713bafcb468bbbd04f3722e7c9fb4d286ebf4aea53ee4362debe8a",
+      "games_upcoming.csv": "c8c43a1c8af1650787f6121d216d4dfe6cb42e3b46ac4ad6f07eb0d1714c7aa3"
+    },
+    "id": "snap-07afc4f6676186b5"
+  },
+  "splits": {
+    "dev": [
+      2009,
+      2021
+    ],
+    "live_start": 2026,
+    "lockbox": [
+      2024,
+      2025
+    ],
+    "validation": [
+      2022,
+      2023
+    ],
+    "warmup_start": 1999
+  },
+  "window": "official_validation"
+}

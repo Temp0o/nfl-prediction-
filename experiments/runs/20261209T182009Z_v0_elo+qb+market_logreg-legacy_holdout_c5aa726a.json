@@ -1,0 +1,234 @@
+{
+  "code": {
+    "branch": "claude/serene-gauss-rviang",
+    "commit": "f1d976267aa143db412cdbdd927811b2ef05f99d",
+    "dirty": false,
+    "dirty_files": []
+  },
+  "config_hash": "609809d2086f",
+  "created_at": "2026-12-09T18:20:09Z",
+  "environment": {
+    "nflpred": "0.1.0",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "platform": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "scikit_learn": "1.9.1"
+  },
+  "independent_of_market": false,
+  "kind": "model_eval",
+  "metrics": {
+    "accuracy": {
+      "ci_high": 0.6905276907685787,
+      "ci_low": 0.651483338783727,
+      "level": 0.95,
+      "value": 0.6712765957446809
+    },
+    "brier": {
+      "ci_high": 0.21793480499722565,
+      "ci_low": 0.20403955527468545,
+      "level": 0.95,
+      "value": 0.21096852861143492
+    },
+    "ece": 0.02301133576513079,
+    "game_ids_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+    "logloss": {
+      "ci_high": 0.6245663205480045,
+      "ci_low": 0.5937258102272288,
+      "level": 0.95,
+      "value": 0.6091236736014461
+    },
+    "n": 1880,
+    "per_season": {
+      "2020": {
+        "accuracy": 0.6902985074626866,
+        "brier": 0.2001580789781714,
+        "logloss": 0.5873715019785127,
+        "n": 268
+      },
+      "2021": {
+        "accuracy": 0.6267605633802817,
+        "brier": 0.22147738123187402,
+        "logloss": 0.6305604596011528,
+        "n": 284
+      },
+      "2022": {
+        "accuracy": 0.6808510638297872,
+        "brier": 0.20998932172427134,
+        "logloss": 0.605806912604096,
+        "n": 282
+      },
+      "2023": {
+        "accuracy": 0.6807017543859649,
+        "brier": 0.21805572449337352,
+        "logloss": 0.6254821352237587,
+        "n": 285
+      },
+      "2024": {
+        "accuracy": 0.6947368421052632,
+        "brier": 0.2028572201157448,
+        "logloss": 0.5926441588687741,
+        "n": 285
+      },
+      "2025": {
+        "accuracy": 0.6549295774647887,
+        "brier": 0.2140438407475549,
+        "logloss": 0.6139799075239397,
+        "n": 284
+      },
+      "2026": {
+        "accuracy": 0.671875,
+        "brier": 0.20892324813201357,
+        "logloss": 0.6056455021157506,
+        "n": 192
+      }
+    },
+    "predictions_sha256_6dp": "370c26f2c6c40ae0ad51be312e93640f240aca45c2d2bff33eccf03358e5ced6",
+    "reliability": [
+      {
+        "bin": 0,
+        "frac_positive": 0.5,
+        "hi": 0.1,
+        "lo": 0.0,
+        "mean_p": 0.09673718132271603,
+        "n": 2
+      },
+      {
+        "bin": 1,
+        "frac_positive": 0.1864406779661017,
+        "hi": 0.2,
+        "lo": 0.1,
+        "mean_p": 0.1638886475091016,
+        "n": 59
+      },
+      {
+        "bin": 2,
+        "frac_positive": 0.23129251700680273,
+        "hi": 0.30000000000000004,
+        "lo": 0.2,
+        "mean_p": 0.2591985530542166,
+        "n": 147
+      },
+      {
+        "bin": 3,
+        "frac_positive": 0.34494773519163763,
+        "hi": 0.4,
+        "lo": 0.30000000000000004,
+        "mean_p": 0.35495063058876863,
+        "n": 287
+      },
+      {
+        "bin": 4,
+        "frac_positive": 0.4115384615384615,
+        "hi": 0.5,
+        "lo": 0.4,
+        "mean_p": 0.4411892296968131,
+        "n": 260
+      },
+      {
+        "bin": 5,
+        "frac_positive": 0.5481727574750831,
+        "hi": 0.6000000000000001,
+        "lo": 0.5,
+        "mean_p": 0.5656743034379376,
+        "n": 301
+      },
+      {
+        "bin": 6,
+        "frac_positive": 0.6204986149584487,
+        "hi": 0.7000000000000001,
+        "lo": 0.6000000000000001,
+        "mean_p": 0.6450972939241053,
+        "n": 361
+      },
+      {
+        "bin": 7,
+        "frac_positive": 0.7366666666666667,
+        "hi": 0.8,
+        "lo": 0.7000000000000001,
+        "mean_p": 0.7442660589382338,
+        "n": 300
+      },
+      {
+        "bin": 8,
+        "frac_positive": 0.9115646258503401,
+        "hi": 0.9,
+        "lo": 0.8,
+        "mean_p": 0.8453214183907075,
+        "n": 147
+      },
+      {
+        "bin": 9,
+        "frac_positive": 0.9375,
+        "hi": 1.0,
+        "lo": 0.9,
+        "mean_p": 0.920228738402932,
+        "n": 16
+      }
+    ]
+  },
+  "model": {
+    "description": "original model: logreg on feature set 'elo+qb+market'",
+    "estimator": "Pipeline(steps=[('simpleimputer', SimpleImputer(strategy='median')),\n                ('standardscaler', StandardScaler()),\n                ('logisticregression',\n                 LogisticRegression(C=0.05, max_iter=2000))])",
+    "features": [
+      "elo_diff",
+      "rest_diff",
+      "neutral_site",
+      "is_playoff",
+      "div_game",
+      "indoor",
+      "home_qb_changed",
+      "away_qb_changed",
+      "qb_diff",
+      "qb_exp_diff",
+      "elo_qb_diff",
+      "market_margin"
+    ],
+    "market_features": [
+      "market_margin"
+    ],
+    "name": "v0_elo+qb+market_logreg",
+    "uses_market": true,
+    "version": "v0"
+  },
+  "model_hash": "c5aa726ac7eeddc7",
+  "predictions_file": "20261209T182009Z_v0_elo+qb+market_logreg-legacy_holdout_c5aa726a.csv.gz",
+  "purpose": "legacy_reproduction",
+  "reason": "Reproduce the frozen v0 results. v0 was evaluated on these seasons before the lockbox was defined, so any lockbox seasons in this window were already exposed.",
+  "run_id": "20261209T182009Z_v0_elo+qb+market_logreg-legacy_holdout_c5aa726a",
+  "seasons": [
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+  ],
+  "snapshot": {
+    "files": {
+      "features.csv": "3f161d85efa8965ac40cd863d2ee3a995132962aa691576940c1cb6ec263d587",
+      "features_upcoming.csv": "f7f5995442d91aa0e09d313228e3c2792272a79500ddd89eae1944364430cb84",
+      "games_enriched.csv": "c1c4d0ea73713bafcb468bbbd04f3722e7c9fb4d286ebf4aea53ee4362debe8a",
+      "games_upcoming.csv": "c8c43a1c8af1650787f6121d216d4dfe6cb42e3b46ac4ad6f07eb0d1714c7aa3"
+    },
+    "id": "snap-07afc4f6676186b5"
+  },
+  "splits": {
+    "dev": [
+      2009,
+      2021
+    ],
+    "live_start": 2026,
+    "lockbox": [
+      2024,
+      2025
+    ],
+    "validation": [
+      2022,
+      2023
+    ],
+    "warmup_start": 1999
+  },
+  "window": "legacy_holdout"
+}

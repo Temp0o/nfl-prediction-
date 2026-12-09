@@ -27,9 +27,12 @@ def test_no_real_difference_is_not_promoted(cfg):
     assert not out.promote and any("exclude zero" in r for r in out.reasons)
 
 
-def test_worse_model_is_not_promoted(cfg):
+def test_worse_model_is_not_promoted_and_is_called_worse(cfg):
     d, g, s = data(+0.02)
-    assert not decide(d, g, s, cfg.promotion, cfg.evaluation).promote
+    out = decide(d, g, s, cfg.promotion, cfg.evaluation)
+    assert not out.promote
+    assert any("significantly WORSE" in r for r in out.reasons)
+    assert not any("does not exclude zero" in r for r in out.reasons)
 
 
 def test_big_win_in_one_season_cannot_carry_the_rule(cfg):

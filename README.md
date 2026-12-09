@@ -76,10 +76,42 @@ data/
 - Injury data is null before 2009. A team with no report in a week counts as zero injuries.
 - Baseline to beat: home teams win ~56% of games.
 
-## Next steps
+## Modelling
 
-1. Rolling team-strength features (Elo, last-N points for/against, EPA, QB), built only
-   from games before each kickoff.
-2. Baseline models (logistic regression, gradient boosting) validated by training on
-   earlier seasons and testing on later ones.
-3. Compare against the Vegas spread and the home-win baseline.
+```bash
+python src/features.py         # leak-free pre-game features -> features.csv
+python src/backtest.py dev     # walk-forward, seasons 2010-2019 (used for tuning)
+python src/backtest.py holdout # walk-forward, seasons 2020-latest (scored once)
+cd src && python predict.py    # predictions for scheduled games -> predictions.csv
+```
+
+Features use only information available before kickoff: Elo ratings, a per-QB rating,
+rest, QB changes, and optionally the betting spread. Backtests are **walk-forward**: to
+predict season S the model is trained only on earlier seasons.
+
+### Results (accuracy picking the winner)
+
+| | Dev 2010-19 | Holdout 2020-26 |
+|---|---|---|
+| Always pick home team | 56.9% | 53.8% |
+| Elo only | 65.0% | 63.7% |
+| **Model without betting data** (Elo + QB rating) | 65.5% | 64.8% |
+| Vegas spread favorite | 66.3% | 66.7% |
+| **Model with spread** (Elo + QB + spread) | 66.3% | **67.1%** |
+
+- The model is well calibrated: games it rates 80%+ are won ~82% of the time.
+- The edge over Vegas (+0.4 pts, about 8 games out of 1,880) is **not statistically
+  significant**. Realistically the model matches the betting market. NFL outcomes have a
+  hard ceiling near 67-70% because single games are noisy; "always correct" is not possible.
+
+### What was tried
+- Tuning Elo (K, home advantage, season reversion): negligible gain, so defaults kept.
+- Rolling team stats (EPA, yards, turnovers) and injury counts: **did not help**; they
+  added noise (dev accuracy fell 0.5-1 pt), so they are excluded from the final model.
+- QB rating: small but consistent gain without the spread.
+- Gradient boosting vs logistic regression: logistic regression was as good or better.
+- Tuning was done on 2010-2019 only; 2020+ was scored once to avoid overfitting.
+
+## Next steps
+Ideas that could add real signal: weather forecasts, player-level QB stats, snap counts,
+and opening-vs-closing line movement. Expect small gains at best.

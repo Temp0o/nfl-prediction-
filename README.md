@@ -1,12 +1,51 @@
 # NFL Game Prediction
 
+> **Status:** the project is being rebuilt as a proper package (`nflpred/`) following [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> Phase 0 (foundation + evaluation harness) is complete. The original pipeline in `src/` is the frozen **v0 baseline**
+> and still works exactly as documented in the "Legacy v0 pipeline" section below.
+
+## Repository map
+
+```
+nflpred/            new package: data (snapshots, as-of), models, evaluation, tracking, cli
+  data/             content-addressed snapshots, point-in-time helpers, legacy adapter
+  models/           ModelSpec (+ market-use flag), baseline_v0 (frozen original model)
+  evaluation/       walk-forward engine, metrics, bootstrap, lockbox guard, leakage tests, promotion rule
+  features/ predictions/   reserved for later phases
+config/default.toml season splits, evaluation + promotion rules, as-of cutoffs
+tests/              pytest suite; tests/golden/ = frozen original v0 results
+experiments/        run records + snapshot manifests (committed); lockbox access log
+docs/ARCHITECTURE.md approved architecture, rules and roadmap
+src/                legacy v0 pipeline (FROZEN, hash-guarded; do not edit)
+data/               NOT in git: raw downloads, derived tables, snapshot blobs, run predictions
+```
+
+## Quick start (new package)
+
+```bash
+pip install pandas numpy scikit-learn pytest      # or: pip install -e ".[dev]"
+python -m pytest                                  # unit tests (no data needed)
+
+# v0 baseline: needs the frozen v0 snapshot in the local store. If missing, rebuild it from git history:
+python -m nflpred snapshot restore-legacy
+python -m nflpred baseline verify                 # re-run v0 through the new engine; must reproduce the original numbers
+python -m nflpred baseline run                    # log v0 + benchmarks to experiments/runs/ with confidence intervals
+python -m nflpred runs                            # list logged runs
+python -m nflpred compare --candidate RUN_ID --reference RUN_ID   # paired test + promotion rule
+```
+
+Data is not stored in git. The original v0 inputs are recoverable from commit `463ef60`
+(`snapshot restore-legacy` does this and verifies every file against its recorded SHA-256).
+
+## Legacy v0 pipeline (frozen)
+
 Predict the outcome of NFL games from historical results. This repo currently covers
 **data collection and cleaning**; feature engineering and modelling are the next steps.
 
 Data comes from the public [nflverse](https://github.com/nflverse) project:
 game results/schedules (1999–present), per-game team stats (1999+), and injury reports (2009+).
 
-## Quick start
+### Quick start
 
 ```bash
 pip install -r requirements.txt
@@ -20,7 +59,7 @@ python src/clean_extra.py      # merge            -> data/processed/games_enrich
 Run the scripts in that order. Re-running `collect*.py` pulls the latest data, which is
 how you pick up new weeks of the season.
 
-## Project layout
+### Project layout
 
 ```
 src/
@@ -33,7 +72,7 @@ data/
   processed/          cleaned, model-ready tables
 ```
 
-## Output files (`data/processed/`)
+### Output files (`data/processed/`)
 
 | File | Rows | Description |
 |------|------|-------------|
@@ -43,7 +82,7 @@ data/
 | `injuries_team_week.csv` | ~9,600 | Injury counts per team per week |
 | `games_enriched.csv` | ~7,470 | `games_clean` plus home/away game stats and injury counts |
 
-### Key columns
+#### Key columns
 
 - **Targets:** `home_win` (1/0), `margin` (home − away points), `total_points`, `tie`
 - **Context:** `season`, `week`, `game_type`, `gameday`, `home_team`, `away_team`,
@@ -56,7 +95,7 @@ data/
 - **Injuries (enriched):** `home_inj_out`, `*_inj_questionable`, `*_inj_out_qb`,
   `*_inj_out_skill`, `*_inj_out_ol`; `injury_data_available` flags 2009+
 
-## Cleaning decisions
+### Cleaning decisions
 
 - Dedupe by `game_id`; games without scores go to `games_upcoming.csv`.
 - Franchise moves unified so team history is continuous: OAK→LV, SD→LAC, STL→LA.
@@ -67,7 +106,7 @@ data/
   some relocated teams.
 - Validation checks run on every clean: unique games, no missing scores, 32 teams.
 
-## Known limitations
+### Known limitations
 
 - **Leakage:** all stats in `games_enriched.csv` are *post-game*. Do not feed a game's own
   stats into a model predicting that game; use rolling averages of previous games only.
@@ -76,7 +115,7 @@ data/
 - Injury data is null before 2009. A team with no report in a week counts as zero injuries.
 - Baseline to beat: home teams win ~56% of games.
 
-## Modelling
+### Modelling
 
 ```bash
 python src/features.py         # leak-free pre-game features -> features.csv
@@ -89,7 +128,7 @@ Features use only information available before kickoff: Elo ratings, a per-QB ra
 rest, QB changes, and optionally the betting spread. Backtests are **walk-forward**: to
 predict season S the model is trained only on earlier seasons.
 
-### Results (accuracy picking the winner)
+#### Results (accuracy picking the winner)
 
 | | Dev 2010-19 | Holdout 2020-26 |
 |---|---|---|
@@ -104,7 +143,7 @@ predict season S the model is trained only on earlier seasons.
   significant**. Realistically the model matches the betting market. NFL outcomes have a
   hard ceiling near 67-70% because single games are noisy; "always correct" is not possible.
 
-### What was tried
+#### What was tried
 - Tuning Elo (K, home advantage, season reversion): negligible gain, so defaults kept.
 - Rolling team stats (EPA, yards, turnovers) and injury counts: **did not help**; they
   added noise (dev accuracy fell 0.5-1 pt), so they are excluded from the final model.
@@ -112,6 +151,6 @@ predict season S the model is trained only on earlier seasons.
 - Gradient boosting vs logistic regression: logistic regression was as good or better.
 - Tuning was done on 2010-2019 only; 2020+ was scored once to avoid overfitting.
 
-## Next steps
+### Next steps
 Ideas that could add real signal: weather forecasts, player-level QB stats, snap counts,
 and opening-vs-closing line movement. Expect small gains at best.

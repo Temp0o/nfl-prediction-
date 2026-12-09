@@ -1,0 +1,269 @@
+{
+ "meta": {
+  "features_csv_sha256": "3f161d85efa8965ac40cd863d2ee3a995132962aa691576940c1cb6ec263d587",
+  "features_upcoming_csv_sha256": "f7f5995442d91aa0e09d313228e3c2792272a79500ddd89eae1944364430cb84",
+  "legacy_windows": {
+   "legacy_dev": [
+    2010,
+    2019
+   ],
+   "legacy_holdout": [
+    2020,
+    2026
+   ]
+  },
+  "max_season": 2026,
+  "n_rows": 7469,
+  "note": "Numbers produced by the ORIGINAL unmodified src/backtest.py at commit 463ef60 (captured before any Phase 0 change). Do not edit by hand.",
+  "numpy": "2.5.3",
+  "pandas": "3.0.5",
+  "python": "3.13.18",
+  "sklearn": "1.9.1",
+  "snapshot_files": {
+   "features.csv": "3f161d85efa8965ac40cd863d2ee3a995132962aa691576940c1cb6ec263d587",
+   "features_upcoming.csv": "f7f5995442d91aa0e09d313228e3c2792272a79500ddd89eae1944364430cb84",
+   "games_enriched.csv": "c1c4d0ea73713bafcb468bbbd04f3722e7c9fb4d286ebf4aea53ee4362debe8a",
+   "games_upcoming.csv": "c8c43a1c8af1650787f6121d216d4dfe6cb42e3b46ac4ad6f07eb0d1714c7aa3"
+  },
+  "snapshot_id": "snap-07afc4f6676186b5",
+  "source_commit": "463ef60"
+ },
+ "models": {
+  "legacy_dev|all|hgb": {
+   "acc": 0.6574004507888805,
+   "brier": 0.213062205556335,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6139493448585507,
+   "n": 2662,
+   "pred_sha256_6dp": "7e3efd07c4a35064e1976d284d8c55afc1853259e20894e410c7ff872809d61d"
+  },
+  "legacy_dev|all|logreg": {
+   "acc": 0.6521412471825695,
+   "brier": 0.2142152720311118,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6169234394886147,
+   "n": 2662,
+   "pred_sha256_6dp": "e13eb9a8c4f7bd41fa86dd12b041c6e1a6ef34500558efc9ab166ce91fd4cacd"
+  },
+  "legacy_dev|elo+form+inj|hgb": {
+   "acc": 0.6386175807663411,
+   "brier": 0.2209516458521832,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6313364454164666,
+   "n": 2662,
+   "pred_sha256_6dp": "fb94095285f56d86589f6aa43c35c8b14101797a5fbbe1f605f93e65da1a9ceb"
+  },
+  "legacy_dev|elo+form+inj|logreg": {
+   "acc": 0.6442524417731029,
+   "brier": 0.21928859764886854,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6285873372949153,
+   "n": 2662,
+   "pred_sha256_6dp": "5e5f8d32ba0c910c1b5c4b4307b02b627754f71263c488598757e9a5390b217f"
+  },
+  "legacy_dev|elo+form|hgb": {
+   "acc": 0.6378662659654395,
+   "brier": 0.22084732814043678,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6311620868740762,
+   "n": 2662,
+   "pred_sha256_6dp": "75b0428f8b8bf966ee52292fa220fa92bb90a85ed92a4471c96127c3900e2562"
+  },
+  "legacy_dev|elo+form|logreg": {
+   "acc": 0.6465063861758077,
+   "brier": 0.21791699039151385,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6249276934521307,
+   "n": 2662,
+   "pred_sha256_6dp": "008714a71a8de7389ac1af5e041bfe9cc9e447f69f88965583d62ef64d3542f7"
+  },
+  "legacy_dev|elo+qb+market|hgb": {
+   "acc": 0.6630353117956423,
+   "brier": 0.21227485759044112,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6127092344197698,
+   "n": 2662,
+   "pred_sha256_6dp": "343537745bfb0e9a4b3533d3b4804c0304e6131dc0c4f58ec6e1cf8de8cdc866"
+  },
+  "legacy_dev|elo+qb+market|logreg": {
+   "acc": 0.6630353117956423,
+   "brier": 0.21210043873242634,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6119856789515473,
+   "n": 2662,
+   "pred_sha256_6dp": "177c54652ff822af56f53ea524c44bac88078e311846fc78036e1b6127f9b6dc"
+  },
+  "legacy_dev|elo+qb|hgb": {
+   "acc": 0.6483846731780616,
+   "brier": 0.21803860744528056,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6257311218282333,
+   "n": 2662,
+   "pred_sha256_6dp": "0ab206489270dd50bb6a777c5091189c10457e50603bdbc5715865cf8300d6c3"
+  },
+  "legacy_dev|elo+qb|logreg": {
+   "acc": 0.6551465063861758,
+   "brier": 0.2174167996954998,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6238013271124355,
+   "n": 2662,
+   "pred_sha256_6dp": "cf996fd70e412ee6b9234514aff35a53bf792b119e15f9a177d0b2548bf2c5de"
+  },
+  "legacy_dev|elo|hgb": {
+   "acc": 0.6461307287753568,
+   "brier": 0.21983177052350664,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6292520989248978,
+   "n": 2662,
+   "pred_sha256_6dp": "50c3c95d92f3fa72075e868d17a66128c6e7724bdd40a8c1088300d7de8b3c84"
+  },
+  "legacy_dev|elo|logreg": {
+   "acc": 0.6517655897821187,
+   "brier": 0.2184637787507651,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6261723185262521,
+   "n": 2662,
+   "pred_sha256_6dp": "878c0c7548129230211af07d1e8f18db0feb84a524dcaef0f8091f7a608b84bc"
+  },
+  "legacy_dev|market|hgb": {
+   "acc": 0.6611570247933884,
+   "brier": 0.212819925104145,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6141993642914474,
+   "n": 2662,
+   "pred_sha256_6dp": "356b3ee2b1ee873b55954ee270822b35141b96d2b3c96a4245bce5d1e20954ac"
+  },
+  "legacy_dev|market|logreg": {
+   "acc": 0.6611570247933884,
+   "brier": 0.21185044532614306,
+   "game_id_sha256": "81113268647d2312bc351b3e6ff43a297b21e978ee21fe47938361091b5b0107",
+   "logloss": 0.6115537254788267,
+   "n": 2662,
+   "pred_sha256_6dp": "ecbad9a5286f2a759ae05a084e2261d4bb5d58912eaad9310dcfff3b54b3d695"
+  },
+  "legacy_holdout|all|hgb": {
+   "acc": 0.6563829787234042,
+   "brier": 0.21286163358467014,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6136262583700283,
+   "n": 1880,
+   "pred_sha256_6dp": "b632337fcc067beb0fe6f8ee008d544ea3960c458b2de01ee1a16121f0472dd7"
+  },
+  "legacy_holdout|all|logreg": {
+   "acc": 0.6680851063829787,
+   "brier": 0.21253467918273025,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.612785870701184,
+   "n": 1880,
+   "pred_sha256_6dp": "85266c92a1f214b08228e28141fdfa76e82ff1a3f52ab95adf7cc8d4d26611b9"
+  },
+  "legacy_holdout|elo+form+inj|hgb": {
+   "acc": 0.6398936170212766,
+   "brier": 0.22128338195107614,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6321567607722347,
+   "n": 1880,
+   "pred_sha256_6dp": "985bbc6ede044ae501332078ce7442ebef037639e136f3b4dba8ed56c600bcad"
+  },
+  "legacy_holdout|elo+form+inj|logreg": {
+   "acc": 0.6361702127659574,
+   "brier": 0.22053949693750435,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6310767546707557,
+   "n": 1880,
+   "pred_sha256_6dp": "cac33af6a503b650fd4a4b7d755563b6bb3145c99ffcca0fab7a5e4fe4c2c6a9"
+  },
+  "legacy_holdout|elo+form|hgb": {
+   "acc": 0.6335106382978724,
+   "brier": 0.2220377946803942,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.633666527760674,
+   "n": 1880,
+   "pred_sha256_6dp": "12b751a3fa3f740b0fd7e8968941e10e182864912322d41c62adafcc7a1f4130"
+  },
+  "legacy_holdout|elo+form|logreg": {
+   "acc": 0.6313829787234042,
+   "brier": 0.2216310611474944,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6332956816980548,
+   "n": 1880,
+   "pred_sha256_6dp": "d3a6a2328133a3e77bb58c4522e8677d7f14fe8a7996de755a364b725b5d25bd"
+  },
+  "legacy_holdout|elo+qb+market|hgb": {
+   "acc": 0.6622340425531915,
+   "brier": 0.21180553272329003,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6109987000063895,
+   "n": 1880,
+   "pred_sha256_6dp": "576fc7b80d26f9834d80fb309de47e5759d6fa44f610133824c63477b2052a03"
+  },
+  "legacy_holdout|elo+qb+market|logreg": {
+   "acc": 0.6712765957446809,
+   "brier": 0.21096852861143492,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6091236736014461,
+   "n": 1880,
+   "pred_sha256_6dp": "370c26f2c6c40ae0ad51be312e93640f240aca45c2d2bff33eccf03358e5ced6"
+  },
+  "legacy_holdout|elo+qb|hgb": {
+   "acc": 0.6436170212765957,
+   "brier": 0.22069085516023762,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6308840930382028,
+   "n": 1880,
+   "pred_sha256_6dp": "4746ea2acacb39b94f3a979e91cb24daf87b184041e8ccef6c912e1561aa70f7"
+  },
+  "legacy_holdout|elo+qb|logreg": {
+   "acc": 0.6478723404255319,
+   "brier": 0.21942643733147085,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6283135516500332,
+   "n": 1880,
+   "pred_sha256_6dp": "eb480a8b7c86f5be01cb8f9dea9d0cabebc367918f3c1bd3c1ae8a0ddcd51e8f"
+  },
+  "legacy_holdout|elo|hgb": {
+   "acc": 0.6420212765957447,
+   "brier": 0.2210848592672272,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6315352139645234,
+   "n": 1880,
+   "pred_sha256_6dp": "adb6119df2aa50211e5dd170a02ad027bfaea79e2eaee6b3ad5da39501952c82"
+  },
+  "legacy_holdout|elo|logreg": {
+   "acc": 0.6430851063829788,
+   "brier": 0.2211948370997157,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6324982875395072,
+   "n": 1880,
+   "pred_sha256_6dp": "211c99ddef9fc63001448e34bfa2ec4650693c8177f6b774e8d74bd20c7e776f"
+  },
+  "legacy_holdout|market|hgb": {
+   "acc": 0.6627659574468086,
+   "brier": 0.21091826981856168,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6091032457966116,
+   "n": 1880,
+   "pred_sha256_6dp": "d08b48cd224359c1d0d632aee3988d63af279ad265410a6dce1e2494977db055"
+  },
+  "legacy_holdout|market|logreg": {
+   "acc": 0.6675531914893617,
+   "brier": 0.21044030915806197,
+   "game_id_sha256": "9f652a3ef7d35d198e2cfc0e95ba5376177f4fbad2cecca3f805744f94f3cd81",
+   "logloss": 0.6080312109391638,
+   "n": 1880,
+   "pred_sha256_6dp": "ca8e1b65958897aab5e13de43527bd41f928565ce5ac92e2caffbf5812b3d2e2"
+  }
+ },
+ "rule_baselines": {
+  "legacy_dev": {
+   "always home": 0.5687453042824944,
+   "elo only": 0.649511645379414,
+   "vegas spread": 0.6626596543951916
+  },
+  "legacy_holdout": {
+   "always home": 0.5377659574468086,
+   "elo only": 0.6367021276595745,
+   "vegas spread": 0.6670212765957447
+  }
+ }
+}

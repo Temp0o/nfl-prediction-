@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+
+# Data never lives in git: raw downloads, derived tables, snapshot blobs, prediction files.
+# Provenance lives in git instead: snapshot manifests (experiments/snapshots/) and run records
+# (experiments/runs/). Original v0 inputs are recoverable from git history (commit 463ef60).
+/data/

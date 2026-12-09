@@ -1,0 +1,27 @@
+{
+  "created_at": "2026-12-09T18:14:51Z",
+  "files": {
+    "features.csv": {
+      "bytes": 19201050,
+      "sha256": "3f161d85efa8965ac40cd863d2ee3a995132962aa691576940c1cb6ec263d587"
+    },
+    "features_upcoming.csv": {
+      "bytes": 167676,
+      "sha256": "f7f5995442d91aa0e09d313228e3c2792272a79500ddd89eae1944364430cb84"
+    },
+    "games_enriched.csv": {
+      "bytes": 5090686,
+      "sha256": "c1c4d0ea73713bafcb468bbbd04f3722e7c9fb4d286ebf4aea53ee4362debe8a"
+    },
+    "games_upcoming.csv": {
+      "bytes": 11261,
+      "sha256": "c8c43a1c8af1650787f6121d216d4dfe6cb42e3b46ac4ad6f07eb0d1714c7aa3"
+    }
+  },
+  "id": "snap-07afc4f6676186b5",
+  "note": "v0 pipeline inputs and features, taken from data/processed",
+  "source": {
+    "dir": "data/processed",
+    "kind": "disk"
+  }
+}

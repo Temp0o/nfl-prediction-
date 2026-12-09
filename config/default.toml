@@ -1,0 +1,35 @@
+# Single source of truth for paths, season splits, and evaluation rules.
+
+[paths]                       # relative to the repo root
+data = "data"
+store = "data/store"          # content-addressed snapshot blobs (never in git)
+runs = "data/runs"            # per-run prediction files (never in git)
+experiments = "experiments"   # run records + snapshot manifests (in git)
+
+[splits]                      # contiguous, ordered, non-overlapping
+warmup_start = 1999           # ratings burn-in only; never scored
+dev = [2009, 2021]            # all tuning happens here
+validation = [2022, 2023]
+lockbox = [2024, 2025]        # sealed: scored once, at the very end
+live_start = 2026             # real out-of-sample, tracked by the prediction ledger
+
+[legacy_windows]              # windows used by the original v0 backtest (for reproduction only)
+dev = [2010, 2019]
+holdout = [2020, 2026]
+
+[evaluation]
+seed = 20260101
+bootstrap_n = 2000
+ci_level = 0.95
+ece_bins = 10
+
+[promotion]                   # a change ships only if it clears BOTH conditions
+ci_level = 0.90               # paired bootstrap CI of the log-loss difference must exclude zero
+min_season_consistency = 0.70 # and it must win in at least this share of seasons
+
+[asof]                        # point-in-time cutoffs relative to kickoff
+timezone = "America/New_York"
+early_weekday = 1             # Monday=0 -> Tuesday
+early_hour = 9
+final_minutes_before_kickoff = 90
+default_kickoff_local = "13:00"   # used (and flagged) when kickoff time is missing

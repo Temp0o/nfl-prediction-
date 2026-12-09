@@ -40,8 +40,8 @@ Also: modular components that can be swapped independently, detailed experiment 
 | Phase | Build | Status |
 |---|---|---|
 | 0 | Foundation: package, config, snapshots, as-of layer, walk-forward engine, metrics + bootstrap, leakage tests, lockbox guard, experiment log, v0 baseline reproduction | **done** |
-| 1 | Data layer: full play-by-play, team-game + QB tables, snap counts, timestamped injuries, depth charts, players | next |
-| 2 | Opponent-adjusted offense/defense ratings (time-decayed ridge, pass/rush split) | |
+| 1 | Data layer: full play-by-play, team-game + QB tables, snap counts, timestamped injuries, depth charts, players (see docs/PHASE1_PLAN.md, docs/DATA_SOURCES.md) | **done** |
+| 2 | Opponent-adjusted offense/defense ratings (time-decayed ridge, pass/rush split) | next (awaiting approval) |
 | 3 | QB model: shrunk QB value, starter resolution with uncertainty | |
 | 4 | Availability / injuries, weighted by player value | |
 | 5 | Game model: margin + total -> scores, win probability, calibration, LightGBM challenger, blend | |

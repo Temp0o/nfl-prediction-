@@ -1,0 +1,36 @@
+# Phase 1 data-layer settings. Kept separate from default.toml so Phase 0 config hashes never change.
+# Every number here is a documented assumption; see docs/PHASE1_PLAN.md and docs/DATA_SOURCES.md.
+
+[layout]
+root = "data/v1"                    # relative to [paths].data's parent (the repo root)
+
+[download]
+workers = 6
+timeout_seconds = 120
+retries = 3
+user_agent = "nflpred-data/1"
+
+[result_availability]               # when a game's play-by-play-derived results count as known
+buffer_hours_after_game_end = 36    # conservative bound (NOT an observation); live data uses real ingestion times
+fallback_game_duration_hours = 6    # used only when the last-play time is missing or implausible
+estimated_kickoff_fallback_hours = 14  # when the kickoff itself is a flagged default (1999: no kick times), allow for a night game
+min_plausible_game_hours = 1.5
+max_plausible_game_hours = 8
+
+[injuries]
+verified_timestamp_seasons = [2010, 2024]   # only these seasons have a trustworthy source `date_modified`
+
+[depth_charts]
+timestamped_from_season = 2025              # the timestamped (ESPN-style) source starts here
+min_qb1_agreement = 0.75                    # validation threshold: depth-chart QB1 vs the QB who actually started
+
+[play_definitions]
+competitive_wp = [0.05, 0.95]
+early_downs = [1, 2]
+explosive_pass_yards = 20
+explosive_rush_yards = 10
+
+[validation]
+max_unexplained_score_mismatches = 0
+max_unexplained_team_stat_share = 0.0005    # unexplained reconciliation differences / all compared team-game statistics
+max_wp_spread_correlation = 0.30            # market audit on kickoff win probability

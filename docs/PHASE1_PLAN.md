@@ -212,3 +212,24 @@ modules, golden files and tests. New: `config/data.toml`, `nflpred/data/*` modul
 * All 79 Phase 0 tests pass; `python -m nflpred baseline verify` reports 28/28; the legacy `src/` hash guard passes.
 * New tests cover download behavior, schemas, IDs, aggregation correctness on hand-built fixtures, pregame
   boundaries, determinism and incremental-equals-full, market separation, zero-fill source scan, docs in sync.
+
+## 14. As built: differences from the plan above
+
+Recorded at completion so the plan and the code do not silently diverge.
+
+* **Reconciliation classes.** A mismatch against nflverse's team statistics is `explained` only when a stated rule reproduces the
+  reference value exactly (alternative play definition, a reference row that is the sum of two teams, penalties named only in play
+  descriptions with their yards re-derived from the text, lateral yardage). Everything else stays `unexplained`. Differences that
+  were investigated by hand but have no generic rule keep that label and carry the findings in an `investigation` column
+  (`validate.INVESTIGATED`): a note is evidence, not a validated rule. The ERROR limit is 0.05% of comparisons
+  (`max_unexplained_team_stat_share`); the first implementation measured 0.10% and the limit was not loosened to pass: the rules
+  were refined until 4 of 164,076 comparisons remained (0.0024%).
+* **Starters.** `qb_game.started` means "took the first dropback". The schedule file's listed starter differs in 131 team-games;
+  127 are explained by dropback counts or absence, 4 are not.
+* **Pregame access.** `PregameData.table()` refuses market tables and also the time-sensitive tables (`injury_report`,
+  `injury_coverage`, `depth_chart`), which are reachable only through `injuries_asof` / `depth_asof`. `research_table()` reads any
+  core table for research and validation and still refuses market tables.
+* **Hardening found while writing tests.** `dim_game.overtime` is null for unplayed games even if the source carries a value; the
+  ledger `known_at` keeps its UTC dtype. Neither changed a byte of the built tables (a full rebuild reproduces them exactly).
+* **Pytest markers.** `data` (needs the locally built data) and `slow`; `pytest -m "not data"` runs everything that needs no download.
+* **First validated snapshot:** `snap-55b02cb76ac5a6f5` (12 tables; embeds the validation summary and the SHA-256 of every raw file).

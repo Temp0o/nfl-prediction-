@@ -90,6 +90,8 @@ def main(argv=None) -> int:
     r = sub.add_parser("runs"); r.set_defaults(fn=cmd_runs)
     c = sub.add_parser("compare"); c.add_argument("--candidate", required=True)
     c.add_argument("--reference", required=True); c.set_defaults(fn=cmd_compare)
+    from .data import cli_data
+    cli_data.register(sub)
     a = p.parse_args(argv)
     return a.fn(a, load_config(a.config)) or 0
 

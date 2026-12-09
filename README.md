@@ -1,21 +1,24 @@
 # NFL Game Prediction
 
 > **Status:** the project is being rebuilt as a proper package (`nflpred/`) following [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-> Phase 0 (foundation + evaluation harness) is complete. The original pipeline in `src/` is the frozen **v0 baseline**
-> and still works exactly as documented in the "Legacy v0 pipeline" section below.
+> Phase 0 (foundation + evaluation harness) and Phase 1 (data layer) are complete. The original pipeline in `src/` is the
+> frozen **v0 baseline** and still works exactly as documented in the "Legacy v0 pipeline" section below.
 
 ## Repository map
 
 ```
 nflpred/            new package: data (snapshots, as-of), models, evaluation, tracking, cli
-  data/             content-addressed snapshots, point-in-time helpers, legacy adapter
+  data/             content-addressed snapshots, point-in-time helpers, legacy adapter;
+                    Phase 1: sources, download, tables/, build, validate, pregame accessors (see docs/DATA_SOURCES.md)
   models/           ModelSpec (+ market-use flag), baseline_v0 (frozen original model)
   evaluation/       walk-forward engine, metrics, bootstrap, lockbox guard, leakage tests, promotion rule
   features/ predictions/   reserved for later phases
 config/default.toml season splits, evaluation + promotion rules, as-of cutoffs
+config/data.toml    Phase 1 data-layer settings (download, result availability, validation limits)
 tests/              pytest suite; tests/golden/ = frozen original v0 results
 experiments/        run records + snapshot manifests (committed); lockbox access log
 docs/ARCHITECTURE.md approved architecture, rules and roadmap
+docs/PHASE1_PLAN.md approved Phase 1 plan; DATA_SOURCES.md (coverage, limits, timing); DATA_DICTIONARY.md (generated)
 src/                legacy v0 pipeline (FROZEN, hash-guarded; do not edit)
 data/               NOT in git: raw downloads, derived tables, snapshot blobs, run predictions
 ```
@@ -36,6 +39,27 @@ python -m nflpred compare --candidate RUN_ID --reference RUN_ID   # paired test 
 
 Data is not stored in git. The original v0 inputs are recoverable from commit `463ef60`
 (`snapshot restore-legacy` does this and verifies every file against its recorded SHA-256).
+
+## Phase 1 data layer
+
+Free nflverse data, stored under the git-ignored `data/v1/` (raw files kept unmodified with SHA-256 sidecars; processed tables
+as deterministic CSV.gz with explicit schemas). Details: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) and
+[docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md).
+
+```bash
+python -m nflpred data update                     # download / conditionally refresh raw files (~770 MB first time); old versions are kept
+python -m nflpred data build                      # raw -> processed tables (incremental; --full ignores the cache)
+python -m nflpred data validate                   # structure, timing, missing-vs-zero, reconciliation; report in data/v1/reports/<UTC>/
+python -m nflpred data snapshot --note "..."      # freeze the validated tables in the Phase 0 snapshot store
+python -m nflpred data status                     # what is on disk
+python -m nflpred data prune-superseded --keep 2 --yes   # explicit deletion of replaced raw versions (dry run without --yes)
+python -m nflpred data docs                       # regenerate docs/DATA_DICTIONARY.md
+python -m pytest -m "not data"                    # tests that need no local data; plain `pytest` also runs the real-data checks
+```
+
+Rules the data layer enforces (each has tests): a prediction may use only information known strictly before its cutoff; a missing
+value is never filled with zero; historical depth charts and untimed injury rows are research-only; market data lives in its own
+table and is unreachable from the independent pipeline.
 
 ## Legacy v0 pipeline (frozen)
 

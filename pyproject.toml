@@ -25,4 +25,5 @@ addopts = "-ra"
 markers = [
     "baseline: needs the frozen v0 data snapshot (restore with `python -m nflpred snapshot restore-legacy`)",
     "slow: takes more than a few seconds",
+    "data: needs the locally built Phase 1 data (python -m nflpred data update; python -m nflpred data build)",
 ]

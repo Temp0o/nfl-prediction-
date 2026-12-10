@@ -23,8 +23,9 @@ Also: modular components that can be swapped independently, detailed experiment 
 
 ## Evaluation protocol
 - Splits (config/default.toml): warm-up 1999-2008 (never scored) | dev 2009-2021 | validation 2022-2023 |
-  **lockbox 2024-2025 (sealed)** | live 2026+. The lockbox was exposed to v0 before it was defined, so it is
-  "mostly clean"; the live ledger is the only truly clean test.
+  **2024-2025 (contaminated holdout)** | live 2026+. These two seasons were inspected during the v0 work, before any
+  lockbox existed, so they are **contaminated** and are never treated as clean evidence; the live ledger is the only
+  truly clean test. Phase 2 does not score them.
 - Walk-forward: to predict season S, train on seasons < S only. `Splits.authorize` mints the only token the engine
   accepts, so the lockbox cannot be scored by accident; any lockbox contact is appended to `experiments/lockbox_access.jsonl`.
 - Primary metrics: log loss of P(home win) and margin RMSE. Secondary: Brier, accuracy, calibration error.
@@ -41,8 +42,8 @@ Also: modular components that can be swapped independently, detailed experiment 
 |---|---|---|
 | 0 | Foundation: package, config, snapshots, as-of layer, walk-forward engine, metrics + bootstrap, leakage tests, lockbox guard, experiment log, v0 baseline reproduction | **done** |
 | 1 | Data layer: full play-by-play, team-game + QB tables, snap counts, timestamped injuries, depth charts, players (see docs/PHASE1_PLAN.md, docs/DATA_SOURCES.md) | **done** |
-| 2 | Opponent-adjusted offense/defense ratings (time-decayed ridge, pass/rush split) | next (awaiting approval) |
-| 3 | QB model: shrunk QB value, starter resolution with uncertainty | |
+| 2 | Point-in-time prediction engine: opponent-adjusted ratings (time-decayed ridge, pass/rush split), QB value + expected starter (absorbs the old Phase 3), evaluation upgrades, prediction/observation contracts (see docs/PHASE2_PLAN.md) | **in progress (approved)** |
+| 3 | (QB model moved into Phase 2) Reserved for follow-ups from the Phase 2 report | |
 | 4 | Availability / injuries, weighted by player value | |
 | 5 | Game model: margin + total -> scores, win probability, calibration, LightGBM challenger, blend | |
 | 6 | Market layer: benchmarks, stacking diagnostic, pre-registered edge tests, line snapshots | |

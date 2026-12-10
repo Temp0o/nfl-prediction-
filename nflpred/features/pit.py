@@ -48,9 +48,11 @@ class BuildContext:
     rule: ScoreRule
     p2: Phase2Cfg
     asof: AsOfCfg
+    team_game: pd.DataFrame | None = None   # post-game team statistics; reach them only through availability (stats tier)
 
 
-def make_context(dim_game: pd.DataFrame, cutoff: str, p2: Phase2Cfg, asof: AsOfCfg, rule: ScoreRule = PHASE1_RULE) -> BuildContext:
+def make_context(dim_game: pd.DataFrame, cutoff: str, p2: Phase2Cfg, asof: AsOfCfg, rule: ScoreRule = PHASE1_RULE,
+                 team_game: pd.DataFrame | None = None) -> BuildContext:
     col = {"early": "cutoff_early_utc", "final": "cutoff_final_utc"}.get(cutoff)
     if col is None:
         raise ValueError("cutoff must be 'early' or 'final'")
@@ -62,7 +64,7 @@ def make_context(dim_game: pd.DataFrame, cutoff: str, p2: Phase2Cfg, asof: AsOfC
     history = played.merge(avail, on="game_id", validate="1:1")
     if history["stats_available_at"].isna().any() or history["score_available_at"].isna().any():
         raise LeakageError("a played game has no availability time")
-    return BuildContext(targets=targets, history=history, cutoff=cutoff, rule=rule, p2=p2, asof=asof)
+    return BuildContext(targets=targets, history=history, cutoff=cutoff, rule=rule, p2=p2, asof=asof, team_game=team_game)
 
 
 def available_prefix(chain: pd.DataFrame, targets: pd.DataFrame, key: str):

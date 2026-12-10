@@ -41,6 +41,7 @@ NOVICE_CAREER_N = 200.0        # fewer career dropbacks than this: a "novice" qu
 C2_WINDOW_DAYS = 800           # the second candidate must have started within this many days of the first
 MIN_TRAIN_SIDES = 300          # completed-season team-games needed before the starter model speaks (else NaN, never a default)
 SMOOTH = 20.0                  # prior strength of every level of the empirical-Bayes starter table
+P_FLOOR = 0.005               # P(c1 starts) is kept inside [P_FLOOR, 1 - P_FLOOR]: nested shrinkage of an all-zero cell otherwise drives it to ~1e-4
 OUT_DOUBTFUL_PRIOR = 0.05      # league rule: a player designated Out (or Doubtful) is expected not to play; weak structural prior
 CATEGORIES = ("out_doubtful", "questionable", "practice_flag", "listed_ok", "not_listed", "unknown")
 
@@ -218,7 +219,7 @@ class _Tables:
         n, k = self.co.get((cat, opener), (0.0, 0.0))
         p = _smooth(n, k, p)
         n, k = self.cos.get((cat, opener, stale), (0.0, 0.0))
-        return _smooth(n, k, p)
+        return float(min(max(_smooth(n, k, p), P_FLOOR), 1.0 - P_FLOOR))
 
     def r(self) -> float:
         return _smooth(self.rn, self.rk, 0.5)

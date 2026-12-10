@@ -246,9 +246,18 @@ def test_tables_are_hierarchical_shrunk_and_out_doubtful_is_structural():
     p_ok = t.p_c1("listed_ok", False, False)
     assert 0.9 < p_ok < 1.0
     assert t.p_c1("out_doubtful", False, False) == pytest.approx(qb.OUT_DOUBTFUL_PRIOR, abs=1e-12)      # no data: the structural prior, not the league rate
-    assert t.p_c1("not_listed", False, False) == pytest.approx(t.k / t.n, abs=1e-12)                       # an unseen category falls back to the league rate
+    assert t.p_c1("not_listed", False, False) == pytest.approx(min(t.k / t.n, 1 - qb.P_FLOOR), abs=1e-12)   # an unseen category falls back to the league rate
     assert t.p_c1("questionable", False, False) < p_ok
     assert 0.0 < t.r() < 1.0 and t.r() == pytest.approx(0.5)
+
+
+def test_probabilities_never_reach_zero_or_one_even_after_long_unbroken_runs():
+    t = qb._Tables()
+    for _ in range(3000):
+        t.add("out_doubtful", True, True, False)
+        t.add("listed_ok", False, False, True)
+    assert t.p_c1("out_doubtful", True, True) == qb.P_FLOOR
+    assert t.p_c1("listed_ok", False, False) == 1.0 - qb.P_FLOOR
 
 
 def test_tables_learn_from_counts_not_from_the_prior():

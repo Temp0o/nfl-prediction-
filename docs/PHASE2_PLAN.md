@@ -249,3 +249,19 @@ model's training target and the calibration gate) and by the explicitly marked o
    Nothing in the starter model is tuned, so the confirm window is a check, not a second tuning set.
 5. **Oracle diagnostic.** `oracle_qb_value_diff` (value of the ACTUAL starters) exists only inside a `diagnostic_only` ladder spec, is renamed
    `DIAGNOSTIC-oracle:...` in every record, and is never promotable.
+
+### 15a. Step 6 gate result and the owner's decision
+
+The calibration gate (section 15, item 4) was run once on the real data. **Tune window: pass (all four). Confirm window: fail on G3 only**: mean
+P(c1 starts) 0.9002 against an observed 0.8884, a miss of 0.0118 against the 0.010 tolerance, mostly 2021 (predicted 0.893, observed 0.858);
+G1 (log-loss gain 0.080 over the constant rate), G2 (slope 0.891) and G4 (coverage 0.9414 predicted, 0.9435 observed) passed. The tune-window bias
+had the opposite sign (-0.009), so this reads as a drifting starter-retention rate that a table counted equally since 1999 follows slowly, not
+as a one-directional defect. Nothing was changed to pass the gate.
+
+The project owner decided to **record the miss and proceed** with the model and gate unchanged, on two conditions that are implemented as written:
+
+1. One fixed structural probability floor/ceiling, `P_FLOOR = 0.005` (P(c1 starts) is kept in [0.005, 0.995]). It was added after seeing that nested
+   shrinkage of an all-zero cell (Out/Doubtful: 74 of 74 did not start on confirm) produced probabilities near 3e-4. It is not tuned for score;
+   re-running the gate after it moved the confirm mean from 0.9002 to 0.9003, the slope from 0.891 to 0.907, and left every gate verdict unchanged.
+   `experiments/phase2/qb_calibration.md` is the post-floor report.
+2. Every F9/F10 result is reported with this caveat: the starter model's mean was 1.2 points too high on the confirm window (gate G3 failed).

@@ -125,3 +125,20 @@ def test_real_derived_groups_invariance_replay_and_sensitivity(dim_game, team_ga
     assert pit_check.assert_replay_invariance(dim_game, groups, cutoff, p2, cfg.asof, T, team_game=team_game) > 5000
     moved = pit_check.assert_harness_is_sensitive(dim_game, groups, cutoff, p2, cfg.asof, T, team_game=team_game)
     assert any(c.startswith("sack_rate") for c in moved) and any(c.startswith("cpoe") for c in moved)
+
+
+def test_real_features_with_shuffled_outcomes_keep_nothing(dim_game, team_game, cfg, p2, v0_frame):
+    """Placebo on the real feature frame (F1-F8): outcomes are shuffled within season, so any group passing would be a false
+    positive. Exercises the whole screening path at scale (missing values, early cutoff) without exposing real outcomes."""
+    from nflpred.evaluation import phase2_suite as S
+    fam = tuple(f for f in p2.screening_family if int(f.split("_")[0][1:]) <= 8)
+    fn = S.make_frame_fn(cfg, p2, dim_game, team_game, fam)
+    res = S.run_screening(cfg, p2, fn, family=fam, v0_frame=v0_frame, log=False, secondary=True, placebo_seed=7)
+    assert res["placebo"] and res["kept"] == [] and res["passed_screening"] == []
+    t = res["tune"].table
+    assert len(t) == 8 and t["diff"].abs().max() < 0.05 and res["tune"].n_games > 1700
+    assert res["missingness_tune"].loc["F1_score_ridge", "share_any_missing"] == 0.0               # no imputation needed for F1 in the tune window
+    assert res["early_vs_final_tune"].shape[0] == 9
+    ref = res["reference_tune"]
+    assert len(ref) == 5 and (ref["n"] == res["tune"].n_games).all()                                  # v0, v0-honest, base rate, B0 all on B0's games
+    assert (ref["logloss"] - 0.693).abs().max() < 0.03                                                 # shuffled outcomes: everything near chance

@@ -13,6 +13,9 @@ def register(sub) -> None:
     t.set_defaults(fn=cmd_tune_ratings)
     c = ps.add_parser("confirm-ratings", help="score the FROZEN ratings against Elo on the CONFIRM window (2016-2021), rating level only")
     c.set_defaults(fn=cmd_confirm_ratings)
+    sc = ps.add_parser("screen", help="screen the DECLARED feature-group family on the tune window, confirm survivors on the confirm window")
+    sc.add_argument("--placebo", type=int, default=None, metavar="SEED", help="shuffle outcomes within season first; a sound pipeline keeps nothing")
+    sc.set_defaults(fn=cmd_screen)
 
 
 def cmd_availability(a, cfg) -> int:
@@ -61,5 +64,35 @@ def cmd_confirm_ratings(a, cfg) -> int:
     out.mkdir(parents=True, exist_ok=True)
     md = rs.render_confirm_markdown(res)
     (out / "rating_confirm.md").write_text(md)
+    print(md)
+    return 0
+
+
+def cmd_screen(a, cfg) -> int:
+    from .data.snapshot import SnapshotStore
+    from .evaluation import phase2_suite as S
+    from .evaluation import rating_study as rs
+    from .evaluation.baseline_suite import load_frame, load_golden
+    from .features.config import load_phase2_config
+
+    p2 = load_phase2_config()
+    try:
+        S.require_complete_family(p2.screening_family)
+    except S.FamilyIncomplete as e:
+        print(f"refusing to run: {e}")
+        return 2
+    dg, tg = rs.load_inputs(cfg)
+    v0_frame = load_frame(SnapshotStore(cfg.paths.store, cfg.paths.manifests), load_golden()["meta"]["snapshot_id"])
+    fn = S.make_frame_fn(cfg, p2, dg, tg, p2.screening_family)
+    res = S.run_screening(cfg, p2, fn, v0_frame=v0_frame, placebo_seed=a.placebo, log=a.placebo is None)
+    out = cfg.paths.experiments / "phase2"
+    out.mkdir(parents=True, exist_ok=True)
+    stem = "screening_placebo" if a.placebo is not None else "screening"
+    md = S.render_markdown(res, p2)
+    (out / f"{stem}.md").write_text(md)
+    json.dump({"K": res["K"], "family": list(res["family"]), "passed_screening": res["passed_screening"], "kept": res["kept"],
+               "placebo": res["placebo"], "frame_hash": res["frame_hash"], "phase2_config_hash": p2.hash(),
+               "variants_total_logged": res["variants_total_logged"], "corroboration": res["corroboration"]},
+              open(out / f"{stem}_decision.json", "w"), indent=2, sort_keys=True)
     print(md)
     return 0

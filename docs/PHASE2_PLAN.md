@@ -193,3 +193,35 @@ observations carry source, entered-at, user-stated known-at, verification level 
 user-asserted) availability-at-cutoff; rows entered after a cutoff are excluded from strict backtests. A future
 local assistant may only call service functions and write observations marked `llm_extracted` / `unverified`; it
 never produces probabilities and never retrains.
+
+## 14. Implementation clarifications recorded during Step 5 (before any family screening was run)
+
+These record choices the approved plan left open. None changes a decision D1-D6 or requirement R1-R6; each is fixed here so it
+cannot be tuned after seeing results.
+
+1. **B0 clarification.** B0 = v0 schedule context (rest difference, neutral site, playoff, division game, point-in-time indoor share) + Elo
+   difference, with no quarterback term. v0's `home_qb_changed` / `away_qb_changed` are computed from the ACTUAL starter (oracle information)
+   and are dropped. A carry-forward expected starter never "changes", so it carries information only through the *value* of the quarterback
+   expected to start; that enters via F9 and F10, not B0. (Section 7 describes B0 as including the carry-forward expected starter; this is the
+   precise meaning.)
+2. **Sequencing.** The screening family has K = 10 and is screened as a whole, once. F9 and F10 need the expected-starter model of Step 6,
+   so `nflpred phase2 screen` refuses to run until all ten groups exist (`FamilyIncomplete`); no partial look at F1-F8 is taken. Step 5 therefore
+   ends with the machinery, its tests, and a placebo run (real features, outcomes shuffled within season) rather than with the keep/drop table;
+   the table is produced at the end of Step 6, as the plan's note after the step table anticipates.
+3. **What enters a model.** Each rating family contributes its matchup `edge` (one number, in the statistic's units); F8 contributes its eight
+   schedule columns. Exposure columns (`n_*`) stay in the frame for diagnostics but are not model inputs.
+4. **No extra tuned knobs.** F3-F7 reuse the frozen ridge settings of the pass or rush EPA rating (pass-type recipes use the pass settings,
+   rush-type the rush settings; turnover and penalty rates use the pass settings). Shrinkage depends only on the penalty relative to the weights
+   (plays), not on the units of the rate, so one penalty means the same prior strength for every rate.
+5. **Matched training rows and missing values.** Every model in the ladder trains on exactly the same rows. Missing values are median-imputed
+   from the training rows only, with a missingness indicator for every feature that has missing values in the training rows (CPOE and air yards
+   start in 2006; first-ever games have no ratings); nothing is zero-filled, and the share of evaluated games with missing group values is reported.
+6. **Instrument-lookahead policy, made operational (R1).** A group tagged `instrument_lookahead_possible` (F2, F3, F7) is always labelled so. It may
+   be called "demonstrated" only if the score-based group F1 is itself kept (passes screening and confirmation); a merely negative point estimate
+   for F1 does not count, because noise produces one about a quarter of the time. Otherwise the report says: possibly contaminated by the
+   retroactively regenerated instrument, not definitive evidence. The per-season era table is reported next to F1 for the same groups.
+7. **Variants counter.** `experiments/phase2/variants_log.jsonl` appends every batch of variants scored (the Step 4 rating grids and confirm check
+   are backfilled, marked `backfilled`); each screening report prints the cumulative total.
+8. **Placebo and guard checks.** The suite is tested on a synthetic league with planted truth (signal groups pass and are kept; noise groups are
+   not; an EPA-only signal is flagged as not corroborated), on shuffled-outcome placebos (nothing kept, synthetic and real features), and for window
+   scope (only tune and confirm are ever authorised; validation, contaminated and live are unreachable from the suite).

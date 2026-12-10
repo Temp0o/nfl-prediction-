@@ -1,0 +1,100 @@
+"""Leakage checks for the point-in-time builder, usable by every feature group.
+
+Invariance: take a time T. Results that are not yet available at T (per tier) are scrambled; features of every game
+whose cutoff is <= T must not move. Replay: delete every game that kicked off at or after T; features of games whose
+cutoff is < T must be identical. Sensitivity (the negative control of the harness itself): scrambling results that
+WERE available must move some features, otherwise the invariance test proves nothing.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from ..config import AsOfCfg
+from ..data.asof import LeakageError
+from .availability import PHASE1_RULE, ScoreRule, game_availability
+from .config import Phase2Cfg
+from .pit import FeatureFrame, build_frame, make_context
+
+SCORE_COLS = ["home_score", "away_score"]
+STATS_ONLY_COLS = ["roof", "temp", "wind", "overtime"]   # recorded facts that follow the stats tier
+
+
+def _scramble(dg: pd.DataFrame, rows: np.ndarray, cols: list[str], seed: int) -> pd.DataFrame:
+    out = dg.copy()
+    if len(rows) < 2:
+        return out
+    perm = np.random.default_rng(seed).permutation(rows)
+    present = [c for c in cols if c in out.columns]
+    out.loc[out.index[rows], present] = dg.loc[dg.index[perm], present].to_numpy()
+    return out
+
+
+def scramble_results(dim_game: pd.DataFrame, p2: Phase2Cfg, T: pd.Timestamp, *, available: bool, seed: int = 0,
+                     rule: ScoreRule = PHASE1_RULE) -> pd.DataFrame:
+    """Scramble results whose availability is >= T (available=False) or < T (available=True), per tier."""
+    dg = dim_game.reset_index(drop=True)
+    av = game_availability(dg, rule, p2)
+    played = dg["is_played"].fillna(False).astype(bool).to_numpy()
+    s_mask = (av["score_available_at"] < T) if available else (av["score_available_at"] >= T)
+    t_mask = (av["stats_available_at"] < T) if available else (av["stats_available_at"] >= T)
+    # unplayed games have no result to scramble; the target's own result is in the "not yet available" set
+    out = _scramble(dg, np.flatnonzero(played & s_mask.fillna(False).to_numpy()), SCORE_COLS, seed)
+    return _scramble(out, np.flatnonzero(played & t_mask.fillna(False).to_numpy()), STATS_ONLY_COLS, seed + 1)
+
+
+def _frame(dg, groups, cutoff, p2, asof, rule) -> FeatureFrame:
+    return build_frame(make_context(dg, cutoff, p2, asof, rule), groups)
+
+
+def _compare(a: pd.DataFrame, b: pd.DataFrame, cols: list[str], label: str, T) -> list[str]:
+    bad = []
+    for c in cols:
+        x, y = a[c].to_numpy(dtype="float64", na_value=np.nan), b[c].to_numpy(dtype="float64", na_value=np.nan)
+        if not np.allclose(x, y, rtol=1e-9, atol=1e-12, equal_nan=True):
+            bad.append(c)
+    return bad
+
+
+def assert_pit_invariance(dim_game, groups, cutoff, p2: Phase2Cfg, asof: AsOfCfg, T, *, rule: ScoreRule = PHASE1_RULE,
+                          seed: int = 0) -> int:
+    """Raise LeakageError if features of games with cutoff <= T depend on results unavailable at T. Returns rows checked."""
+    T = pd.Timestamp(T)
+    base = _frame(dim_game, groups, cutoff, p2, asof, rule)
+    pert = _frame(scramble_results(dim_game, p2, T, available=False, seed=seed, rule=rule), groups, cutoff, p2, asof, rule)
+    rows = (base.df["cutoff_utc"] <= T).to_numpy()
+    if not rows.any():
+        raise ValueError("no game has a cutoff on or before T")
+    bad = _compare(base.df[rows], pert.df[rows], base.feature_columns, "invariance", T)
+    if bad:
+        raise LeakageError(f"features moved when results unavailable at {T} were scrambled: {bad}")
+    return int(rows.sum())
+
+
+def assert_replay_invariance(dim_game, groups, cutoff, p2: Phase2Cfg, asof: AsOfCfg, T, *, rule: ScoreRule = PHASE1_RULE) -> int:
+    """Features of games whose cutoff is < T must be identical when every game kicking off at/after T is deleted."""
+    T = pd.Timestamp(T)
+    base = _frame(dim_game, groups, cutoff, p2, asof, rule)
+    cut = dim_game[dim_game["kickoff_utc"] < T]
+    trunc = _frame(cut, groups, cutoff, p2, asof, rule)
+    ids = base.df.loc[base.df["cutoff_utc"] < T, "game_id"]
+    ids = ids[ids.isin(trunc.df["game_id"])]
+    a = base.df.set_index("game_id").loc[ids].reset_index()
+    b = trunc.df.set_index("game_id").loc[ids].reset_index()
+    bad = _compare(a, b, base.feature_columns, "replay", T)
+    if bad:
+        raise LeakageError(f"features changed when games after {T} were deleted: {bad}")
+    return int(len(ids))
+
+
+def assert_harness_is_sensitive(dim_game, groups, cutoff, p2: Phase2Cfg, asof: AsOfCfg, T, *, rule: ScoreRule = PHASE1_RULE,
+                                seed: int = 0) -> list[str]:
+    """Negative control: scrambling results that WERE available must move features of some game with cutoff >= T."""
+    T = pd.Timestamp(T)
+    base = _frame(dim_game, groups, cutoff, p2, asof, rule)
+    pert = _frame(scramble_results(dim_game, p2, T, available=True, seed=seed, rule=rule), groups, cutoff, p2, asof, rule)
+    rows = (base.df["cutoff_utc"] >= T).to_numpy()
+    moved = _compare(base.df[rows], pert.df[rows], base.feature_columns, "sensitivity", T)
+    if not moved:
+        raise AssertionError("scrambling available results moved no feature: the invariance test would pass vacuously")
+    return moved

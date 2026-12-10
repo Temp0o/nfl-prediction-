@@ -42,8 +42,8 @@ Also: modular components that can be swapped independently, detailed experiment 
 |---|---|---|
 | 0 | Foundation: package, config, snapshots, as-of layer, walk-forward engine, metrics + bootstrap, leakage tests, lockbox guard, experiment log, v0 baseline reproduction | **done** |
 | 1 | Data layer: full play-by-play, team-game + QB tables, snap counts, timestamped injuries, depth charts, players (see docs/PHASE1_PLAN.md, docs/DATA_SOURCES.md) | **done** |
-| 2 | Point-in-time prediction engine: opponent-adjusted ratings (time-decayed ridge, pass/rush split), QB value + expected starter (absorbs the old Phase 3), evaluation upgrades, prediction/observation contracts (see docs/PHASE2_PLAN.md) | **in progress (approved)** |
-| 3 | (QB model moved into Phase 2) Reserved for follow-ups from the Phase 2 report | |
+| 2 | Point-in-time prediction engine: opponent-adjusted ratings (time-decayed ridge, pass/rush split), QB value + expected starter, evaluation upgrades, prediction/observation contracts (docs/PHASE2_PLAN.md, docs/PHASE2_REPORT.md). Screening kept no feature group; B0 stays the published baseline | **done** |
+| 3 | Live prediction service and the joint (margin, total) distribution: as-of prediction engine with per-record provenance, model artifacts, append-only ledger, score baselines, Gaussian vs empirical residuals (docs/PHASE3_PLAN.md). Steps S0-S9 with gates G1-G4; S1 (as-of engine, provenance, artifact) built, awaiting the G1 review | **in progress (S1 built; stopped at G1)** |
 | 4 | Availability / injuries, weighted by player value | |
 | 5 | Game model: margin + total -> scores, win probability, calibration, LightGBM challenger, blend | |
 | 6 | Market layer: benchmarks, stacking diagnostic, pre-registered edge tests, line snapshots | |
@@ -51,5 +51,8 @@ Also: modular components that can be swapped independently, detailed experiment 
 | 8 | Optional: weather, referees, simulation | |
 
 Realistic targets (hypotheses, not promises): independent model log loss <= ~0.618 after Phase 3; within ~0.010 of the
-market after Phase 5; totals within ~0.15 RMSE of the market. Stop rule: if Phases 2-3 together improve log loss by
-< ~0.005 over v0, reassess before adding complexity.
+market after Phase 5; totals within ~0.15 RMSE of the market. Stop rule: if the model phases together improve log loss by
+< ~0.005 over v0, reassess before adding complexity. **Status of the stop rule:** effectively triggered at the end of Phase 2
+(the K=10 screening kept no group; B0 tune-window log loss 0.6213 against v0_elo 0.6211, docs/PHASE2_REPORT.md). Phase 3 therefore does not try to improve the
+classifier; it makes the existing B0 predictions auditable and adds the score distribution, and any candidate (F1) is held to the
+rules in docs/PHASE3_PLAN.md sections 5 and 8.

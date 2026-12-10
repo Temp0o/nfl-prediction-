@@ -394,23 +394,26 @@ Create:
 | Path | Purpose |
 |---|---|
 | `config/phase3.toml` | Pre-registered constants (section 10), family K3, windows by reference, live-training rule, ledger settings. Committed before any scoring |
-| `nflpred/predictions/artifact.py` | Fitted-model artifact, content-hash `model_id`, registry, refusal of rows violating section 5 |
-| `nflpred/predictions/inputs.py` | Closed availability-basis registry, provenance table, schedule witness, data-horizon derivation from the raw sidecars, input extract (section 9.1) |
-| `nflpred/predictions/guard.py` | Input guard, `games_ahead`, status computation |
-| `nflpred/predictions/engine.py` | `predict` implementation behind the existing Protocol; provisional/official issuance |
-| `nflpred/predictions/ledger.py` | Append-only hash-chained ledger with the section 9 rules |
+| `nflpred/predictions/artifact.py` (pure) | Fitted-model artifact (explicit JSON parameters, numpy forward pass, content-hash `model_id`), `assert_training_rows`, `assert_scorable` |
+| `nflpred/predictions/status.py`, `guard.py`, `engine.py` (pure) | Status rules (`decide_status`, `choose_as_of`), input guard (`MissingInputError`, `UnseenTeamError`), prediction builder and `predict_from_extract` (the audit recomputation) |
+| `nflpred/features/provenance.py` | Closed availability-basis registry, `known_at_from_fetch` (refuses `initial_load`), `games_ahead`, provenance table with computed `max_input_known_at`, `history_fingerprint`, schedule witness |
+| `nflpred/models/live_b0.py` | Fits the frozen B0 pair once and freezes it as an artifact (fitting only) |
+| `nflpred/serving/` (the only I/O package) | `snapshot.py` (snapshot creation time, data horizon from the raw sidecars, tables read from verified blobs, witness search), `extract.py` (input extracts), `registry.py` (artifact files), `runner.py` (fit and provisional pass), `report.py`; S2 adds `ledger.py` here |
+| `nflpred/phase3_config.py`, `nflpred/cli_phase3.py` | Config loader with the closed-registry checks; `nflpred phase3 fit-live`, `g1-report` (S1) |
+
+Placement rule: `tests/test_phase2_contracts.py` forbids file, network and database access in every `nflpred/predictions/*.py`, so the ledger and the artifact registry live in `nflpred/serving/` and the pure rules stay in `predictions/` (checked by `tests/test_phase3_architecture.py`).
 | `nflpred/models/joint.py` | Margin and total heads, `GamePredictiveDistribution` (Gaussian and empirical), identities, win/cover probabilities |
 | `nflpred/evaluation/distribution.py` | CRPS, energy score, interval score, coverage, PIT, residual pools |
 | `nflpred/evaluation/market.py` | Evaluation-only isolated market reader |
 | `nflpred/evaluation/phase3_splits.py` | Window authorisation for Phase 3 (modelled on `phase2_splits.py`; adds the residual-pool authorisation and the contaminated-descriptive purpose; Phase 0/2 guards untouched) |
-| `nflpred/evaluation/phase3_suite.py`, `cli_phase3.py` | Baselines, T1, joint gates, F1 shadow evaluator, reports; `nflpred phase3 ...` and `nflpred predict ...` commands (including `predict audit`) |
+| `nflpred/evaluation/phase3_suite.py` | Baselines, T1, joint gates, F1 shadow evaluator, reports; further `nflpred phase3 ...` commands and the `nflpred predict ...` commands (including `predict audit`, S2) |
 | `nflpred/features/drives.py`, Phase 1-style table | Only if the T2 gate is met |
-| `experiments/phase3/` (reports, `window_use.jsonl`), `experiments/ledger/`, `experiments/models/`, `docs/PHASE3_REPORT.md` | Reports, the contemporaneous window-use log (8.7), ledger, artifacts |
+| `experiments/phase3/` (reports, `window_use.jsonl`), `experiments/ledger/`, `experiments/models/`, `docs/PHASE3_REPORT.md` | Reports, the contemporaneous window-use log (8.7), ledger (S2), artifacts |
 | `tests/test_phase3_*.py` | Section 13 |
 
 Modify (additively): `nflpred/predictions/types.py` (D3: new optional fields `issued_at`, `as_of`, `data_snapshot_id`, `model_id`, `status`, `games_ahead_*`, total/score/interval fields, `withheld_reason`, `schema_version`;
 `status` replaces the constant `is_official`, provisional ids use the prefix `prv-`, v1 records default to official and still verify; `require_official` rejects provisional); `nflpred/predictions/service.py`; `nflpred/features/pit.py` (as-of mode and
-`games_ahead`); `nflpred/cli.py` (register new groups); `docs/ARCHITECTURE.md` (stale phase table and stop-rule status, in S1).
+`games_ahead`); `nflpred/cli.py` (register new groups); `docs/ARCHITECTURE.md` (stale phase table and stop-rule status, in S1). Two small repairs to `nflpred/features/pit.py` surfaced by the S1 tests: the as-of context drops games that had not ended at `as_of` before any feature runs (so a later snapshot and one that stopped at `as_of` give the same context), and refuses an `as_of` before any game has ended.
 Never modified: `src/*`, `baseline_v0.py`, `tests/golden/*`, `config/default.toml`, `config/phase2.toml` (read only), Phase 1 code and tables.
 
 Dependencies: **none new.** `statistics.NormalDist` and `math.erf` cover Gaussian quantiles and CDFs; the energy score and sample CRPS are numpy. scipy stays an undeclared transitive dependency and is not imported.

@@ -18,8 +18,8 @@ from ..data.settings import load_data_cfg
 from ..features import labels, pit
 from ..features.availability import PHASE1_RULE
 from ..features.config import Phase2Cfg
-from ..features.ratings import (RatingSpec, margin_observations, offdef_observations, ratings_table, team_index)
-from .multiplicity import analyze_family
+from ..features.ratings import (FAMILIES, RatingSpec, frozen_specs, margin_observations, offdef_observations, ratings_table, team_index)
+from .multiplicity import analyze_family, screening_table
 from .phase2_splits import authorize_window
 from .regression import GaussianLinear, RegressionSpec, cluster_keys, squared_error_per_game, summarize_regression, walk_forward_regression
 
@@ -110,13 +110,6 @@ def baseline_elo_frame(study: Study) -> pd.DataFrame:
     return e.reset_index(drop=True)
 
 
-FAMILIES = {   # family name -> (kind, recipe, tier, lambda grid key, instrument lookahead possible)
-    "pass_epa": ("offdef", "pass_epa", "stats", "epa_pass", True),
-    "rush_epa": ("offdef", "rush_epa", "stats", "epa_rush", True),
-    "score_margin": ("margin", "margin", "score", "score_margin", False),
-}
-
-
 def tune_all(cfg: Config, p2: Phase2Cfg, dim_game: pd.DataFrame, team_game: pd.DataFrame) -> dict:
     """The pre-registered grids, scored on the tune window only. Also scores the Elo-difference and constant baselines
     on the same games so the numbers have a reference."""
@@ -154,3 +147,81 @@ def render_tuning_markdown(res: dict, p2: Phase2Cfg) -> str:
                          " | ".join(f"{x[c]:.3f}" for c in r.columns if c.startswith("rmse_")) + " |")
         lines.append("")
     return "\n".join(lines)
+
+
+def confirm_ratings(cfg: Config, p2: Phase2Cfg, dim_game: pd.DataFrame, team_game: pd.DataFrame) -> dict:
+    """Frozen ratings vs Elo at the RATING level (margin RMSE of margin ~ one edge), scored on the confirm window
+    (2016-2021, final cutoff) with simultaneous intervals over the three comparisons, plus the era-persistence table
+    over tune + confirm seasons. No classifier is involved; nothing is tuned here."""
+    inf = p2.inference
+    specs = frozen_specs(p2)
+    study = Study(cfg, p2, dim_game, team_game, cutoff="final", last_season=p2.window("confirm")[1])
+    extra = {n: study.table(s) for n, s in specs.items()}
+    extra["elo"] = baseline_elo_frame(study)
+    df = study.frame(extra)
+    feats = {"elo": "elo_diff", **{n: f"{n}_edge" for n in specs}}
+    walks = {w: {m: study.walk(df, [f], w, f"frozen rating-level check ({m})", name=f"rating_{m}") for m, f in feats.items()}
+             for w in ("tune", "confirm")}
+
+    conf = walks["confirm"]
+    ids = set.intersection(*(set(p["game_id"]) for p in conf.values()))
+    conf = {m: p[p["game_id"].isin(ids)].sort_values("game_id").reset_index(drop=True) for m, p in conf.items()}
+    base_se = squared_error_per_game(conf["elo"])
+    diffs = {m: squared_error_per_game(conf[m]) - base_se for m in specs}
+    groups, seasons = cluster_keys(conf["elo"]), conf["elo"]["season"].to_numpy()
+    fam = analyze_family(diffs, groups, level=float(inf["ci_level"]), n_boot=int(inf["bootstrap_n"]), seed=0)
+    screen = screening_table(fam, diffs, seasons, min_season_share=float(inf["min_season_consistency"]))
+    summary = {m: summarize_regression(p, n_boot=int(inf["bootstrap_n"]), level=float(inf["ci_level"]), seed=0) for m, p in conf.items()}
+
+    rows = []
+    for w, pw in walks.items():
+        common = set.intersection(*(set(p["game_id"]) for p in pw.values()))
+        sub = {m: p[p["game_id"].isin(common)] for m, p in pw.items()}
+        for s in sorted(sub["elo"]["season"].unique()):
+            row = {"season": int(s), "window": w, "n": int((sub["elo"]["season"] == s).sum())}
+            for m, p in sub.items():
+                g = p[p["season"] == s]
+                row[m] = float(np.sqrt(np.mean((g.y - g.yhat) ** 2)))
+            rows.append(row)
+    era = pd.DataFrame(rows)
+    era["epa_minus_score_pass"] = era["pass_epa"] - era["score_margin"]
+    era["epa_minus_score_rush"] = era["rush_epa"] - era["score_margin"]
+    return {"specs": specs, "summary": summary, "family": fam, "screen": screen, "era": era, "n_games": len(ids),
+            "config_hash": p2.hash()}
+
+
+def render_confirm_markdown(res: dict) -> str:
+    s, scr, era = res["summary"], res["screen"], res["era"]
+    L = ["# Frozen ratings vs Elo at the rating level (confirm window 2016-2021, final cutoff)", "",
+         f"Config hash {res['config_hash']}. Objective: walk-forward margin RMSE of `margin ~ edge`; one feature at a time; "
+         f"{res['n_games']} games common to all four models. No classifier is involved and nothing was tuned on these seasons.", "",
+         "Frozen specifications (chosen on 2009-2015 only):", ""]
+    for n, sp in res["specs"].items():
+        L.append(f"- `{n}`: half-life {sp.half_life_days:.0f} d, season carry {sp.season_carry}, lambda {sp.lam:.0f}"
+                 + ("  [EPA instrument lookahead possible, see docs/EPA_MEASUREMENT.md]" if sp.instrument_lookahead_possible else ""))
+    L += ["", "## RMSE by model", "", "| model | RMSE | 95% CI | bias |", "|---|---|---|---|"]
+    for m, v in s.items():
+        r = v["rmse"]
+        L.append(f"| {m} | {r['value']:.3f} | [{r['ci_low']:.3f}, {r['ci_high']:.3f}] | {v['bias']:+.3f} |")
+    L += ["", "## Paired difference in squared error vs Elo (negative = better than Elo)", "",
+          "Simultaneous intervals cover all three comparisons at once; `naive` intervals are shown for contrast only. The `passes` "
+          "column applies the tune-window screening rule (simultaneous upper bound < 0 and at least 70% of seasons better) for display. "
+          "Keep decisions are taken in step 5 on the feature groups, with the confirm-window rule, not on this rating-level table.", "",
+          "| model | mean diff | simultaneous 95% CI | naive 95% CI | Holm p | max-T p | seasons better than Elo | passes |",
+          "|---|---|---|---|---|---|---|---|"]
+    for m, x in scr.iterrows():
+        L.append(f"| {m} | {x['diff']:+.2f} | [{x['ci_sim_low']:+.2f}, {x['ci_sim_high']:+.2f}] | [{x['ci_ind_low']:+.2f}, {x['ci_ind_high']:+.2f}] | "
+                 f"{x['p_holm']:.3f} | {x['p_maxt']:.3f} | {x['season_share']:.0%} | {'yes' if x['pass'] else 'no'} |")
+    L += ["", "## Era persistence: RMSE by season (tune seasons are in-sample for the hyper-parameters; confirm seasons are not)", "",
+          "`pass-score` and `rush-score` are the RMSE of the EPA rating minus the RMSE of the score-based rating: positive = the "
+          "score-based rating is better. A pattern of EPA doing better in later seasons than earlier ones would be consistent with the "
+          "instrument-lookahead concern in docs/EPA_MEASUREMENT.md; a persistent gap in one direction would not.", "",
+          "| season | window | n | Elo | score | pass EPA | rush EPA | pass-score | rush-score |", "|---|---|---|---|---|---|---|---|---|"]
+    for _, x in era.iterrows():
+        L.append(f"| {x['season']} | {x['window']} | {x['n']} | {x['elo']:.3f} | {x['score_margin']:.3f} | {x['pass_epa']:.3f} | {x['rush_epa']:.3f} | "
+                 f"{x['epa_minus_score_pass']:+.3f} | {x['epa_minus_score_rush']:+.3f} |")
+    for w in ("tune", "confirm"):
+        e = era[era["window"] == w]
+        L.append("")
+        L.append(f"Mean {w} pass-score gap {e['epa_minus_score_pass'].mean():+.3f}, rush-score gap {e['epa_minus_score_rush'].mean():+.3f}.")
+    return "\n".join(L) + "\n"

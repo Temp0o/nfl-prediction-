@@ -77,3 +77,40 @@ def test_real_data_invariance_replay_and_sensitivity(dim_game, cfg, p2, cutoff, 
     assert pit_check.assert_pit_invariance(dim_game, groups, cutoff, p2, cfg.asof, T) > min_rows
     assert pit_check.assert_replay_invariance(dim_game, groups, cutoff, p2, cfg.asof, T) > min_rows
     assert "elo_diff" in pit_check.assert_harness_is_sensitive(dim_game, groups, cutoff, p2, cfg.asof, T)
+
+
+# ------------------------------------------------------------------ ratings (step 4) on the real tables
+@pytest.fixture(scope="module")
+def team_game(cfg):
+    return PregameData(cfg, REAL).table("team_game")
+
+
+@pytest.mark.parametrize("cutoff", ["early", "final"])
+@pytest.mark.parametrize("T,min_rows", [("2012-10-14 15:00", 3000), ("2018-11-04 15:00", 5000), ("2021-12-12 15:00", 5900)])
+def test_real_rating_groups_invariance_replay_and_sensitivity(dim_game, team_game, cfg, p2, cutoff, T, min_rows):
+    """Scramble both the scores and the play-by-play statistics that are NOT yet available at T: no rating of a game whose
+    cutoff is <= T may move. Deleting every game from T on must not move earlier ratings either. And scrambling what WAS
+    available must move them (otherwise the test proves nothing)."""
+    T = pd.Timestamp(T, tz="UTC")
+    groups = ["score_ridge", "epa_ratings"]
+    assert pit_check.assert_pit_invariance(dim_game, groups, cutoff, p2, cfg.asof, T, team_game=team_game) > min_rows
+    assert pit_check.assert_replay_invariance(dim_game, groups, cutoff, p2, cfg.asof, T, team_game=team_game) > min_rows
+    moved = pit_check.assert_harness_is_sensitive(dim_game, groups, cutoff, p2, cfg.asof, T, team_game=team_game)
+    assert any(c.startswith("score_margin") for c in moved) and any(c.startswith("pass_epa") for c in moved)
+
+
+def test_rating_groups_are_registered_with_the_lookahead_tag():
+    from nflpred.features import registry
+    g = registry.all_groups()
+    assert "instrument_lookahead_possible" in g["epa_ratings"].tags and g["epa_ratings"].tier == "stats"
+    assert g["score_ridge"].tags == () and g["score_ridge"].tier == "score"
+
+
+def test_rating_features_are_nan_before_history_and_finite_after_warmup(dim_game, team_game, cfg, p2):
+    ff = pit.build_frame(pit.make_context(dim_game, "final", p2, cfg.asof, team_game=team_game), ["score_ridge", "epa_ratings"])
+    d = ff.df.sort_values("kickoff_utc")
+    assert d.iloc[0][["score_margin_edge", "pass_epa_edge", "rush_epa_edge"]].isna().all()       # nothing known yet: NaN, not 0
+    later = d[d["season"] >= 2005]
+    assert later[["score_margin_edge", "pass_epa_edge", "rush_epa_edge"]].notna().all().all()
+    assert (later["score_margin_n_home"] > 0).all()
+    assert ff.df["score_margin_edge"].abs().max() < 40 and ff.df["pass_epa_edge"].abs().max() < 1.5     # plausible magnitudes

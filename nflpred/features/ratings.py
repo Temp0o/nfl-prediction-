@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 from ..data.asof import LeakageError
+from . import registry
 from .pit import BuildContext, to_ns
 
 DAY_NS = 86_400 * 10 ** 9
@@ -250,3 +251,49 @@ def rating_group_fn(spec: RatingSpec):
         return ratings_table(obs, spec, ctx.targets, tidx)
     fn.__name__ = f"ratings_{spec.name}"
     return fn
+
+
+# ------------------------------------------------------------------ frozen families (F1, F2)
+FAMILIES = {   # family -> (kind, recipe, tier, lambda grid key, instrument lookahead possible)
+    "pass_epa": ("offdef", "pass_epa", "stats", "epa_pass", True),
+    "rush_epa": ("offdef", "rush_epa", "stats", "epa_rush", True),
+    "score_margin": ("margin", "margin", "score", "score_margin", False),
+}
+
+
+def frozen_specs(p2) -> dict[str, RatingSpec]:
+    """The specifications frozen in [ratings.frozen] (chosen on the tune window only)."""
+    r = p2.raw["ratings"]
+    out = {}
+    for fam, (kind, recipe, tier, _, la) in FAMILIES.items():
+        f = r["frozen"][fam]
+        out[fam] = RatingSpec(fam, kind, recipe, tier, float(f["half_life_days"]), float(f["season_carry"]), float(f["lambda"]),
+                              int(r["max_seasons_back"]), la)
+    return out
+
+
+def _placeholder(fam: str) -> RatingSpec:
+    kind, recipe, tier, _, la = FAMILIES[fam]
+    return RatingSpec(fam, kind, recipe, tier, 1.0, 1.0, 1.0, 1, la)
+
+
+def _frozen_group(*fams: str):
+    def fn(ctx: BuildContext) -> pd.DataFrame:
+        specs = frozen_specs(ctx.p2)          # hyper-parameters are read from the frozen config at build time
+        return pd.concat([rating_group_fn(specs[f])(ctx) for f in fams], axis=1)
+    fn.__name__ = "ratings_" + "_".join(fams)
+    return fn
+
+
+registry.register(
+    name="score_ridge", version="1", fn=_frozen_group("score_margin"), tier="score",
+    columns=rating_columns(_placeholder("score_margin")),
+    description="Opponent-adjusted team ratings from final scores: time-decayed ridge on margin, one rating per team (F1)",
+    why="Adjusts for strength of schedule and recency, which a running Elo does only implicitly; uses scores only, so it carries no EPA-instrument risk")
+registry.register(
+    name="epa_ratings", version="1", fn=_frozen_group("pass_epa", "rush_epa"), tier="stats",
+    columns=rating_columns(_placeholder("pass_epa")) + rating_columns(_placeholder("rush_epa")),
+    description="Opponent-adjusted offence and defence ratings from pass and rush EPA per play, time-decayed ridge (F2). "
+                "TAGGED instrument_lookahead_possible: published EPA was regenerated retroactively (docs/EPA_MEASUREMENT.md)",
+    why="Play-level efficiency is less noisy than final scores; any gain must be corroborated by the score-based group before it is believed",
+    tags=("instrument_lookahead_possible",))

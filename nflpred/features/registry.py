@@ -12,7 +12,7 @@ from typing import Callable
 import pandas as pd
 
 TIERS = ("score", "stats", "schedule", "mixed")
-_MODULES = ("elo", "context")  # imported lazily by load_all(); later steps append their modules here
+_MODULES = ("elo", "context", "ratings")  # imported lazily by load_all(); later steps append their modules here
 
 
 @dataclass(frozen=True)
@@ -24,17 +24,19 @@ class GroupSpec:
     columns: tuple[str, ...]
     description: str
     why: str
+    tags: tuple[str, ...] = ()    # e.g. "instrument_lookahead_possible": the group's source statistic was regenerated retroactively
 
 
 _GROUPS: dict[str, GroupSpec] = {}
 
 
-def register(*, name: str, version: str, fn: Callable, tier: str, columns: tuple[str, ...], description: str, why: str) -> None:
+def register(*, name: str, version: str, fn: Callable, tier: str, columns: tuple[str, ...], description: str, why: str,
+             tags: tuple[str, ...] = ()) -> None:
     if tier not in TIERS:
         raise ValueError(f"unknown tier {tier!r}")
     if name in _GROUPS and _GROUPS[name].version == version and _GROUPS[name].fn is not fn:
         raise ValueError(f"feature group {name!r} v{version} registered twice")
-    _GROUPS[name] = GroupSpec(name, version, fn, tier, tuple(columns), description, why)
+    _GROUPS[name] = GroupSpec(name, version, fn, tier, tuple(columns), description, why, tuple(tags))
 
 
 def load_all() -> None:
@@ -56,5 +58,5 @@ def all_groups() -> dict[str, GroupSpec]:
 
 def catalog() -> pd.DataFrame:
     rows = [{"group": g.name, "version": g.version, "tier": g.tier, "columns": ", ".join(g.columns),
-             "description": g.description, "why": g.why} for g in all_groups().values()]
+             "description": g.description, "why": g.why, "tags": ", ".join(g.tags)} for g in all_groups().values()]
     return pd.DataFrame(rows).set_index("group")

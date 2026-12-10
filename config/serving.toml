@@ -1,0 +1,17 @@
+# Operational switches for the Phase 3 prediction service. Unlike config/phase3.toml (pre-registered constants, hashed into every artifact) these are
+# the controls the owner turns; every change is a git commit, so the history of who enabled what, and when, is the audit trail.
+
+[roles]
+# Which model may be returned as THE prediction (primary) and which are only logged for later evaluation (shadow). A model name that is not
+# listed here cannot be registered in either ledger. Promoting a shadow model means editing this file in a commit the owner approves; nothing in code does it.
+primary_model = "B0"
+shadow_models = ["B0+F1_score_ridge"]
+
+[issuance]
+# G2 hold: official entries are refused by the issuing command AND by the ledger while this is false. Provisional entries are unaffected.
+official_enabled = false
+# An entry's issued_at must be within this many seconds of the real time it is written (no backdating, no forward-dating).
+write_tolerance_seconds = 120
+
+[ledger]
+dir = "experiments/ledger"            # one hash chain per role: primary.jsonl and shadow.jsonl never share a chain

@@ -33,8 +33,12 @@ class RunInputs:
     team_game: pd.DataFrame
 
 
+def horizon_dir(cfg: Config):
+    return cfg.paths.experiments / "serving" / "horizons"
+
+
 def load_run_inputs(cfg: Config, store: SnapshotStore, snapshot_id: str, raw_dir) -> RunInputs:
-    info = snap.read_snapshot_info(store, snapshot_id, raw_dir)
+    info = snap.read_snapshot_info(store, snapshot_id, raw_dir, horizon_dir(cfg), now=utc_now())
     t = snap.load_tables(store, snapshot_id, ("dim_game", "team_game"))
     return RunInputs(info, t["dim_game"], t["team_game"])
 
@@ -58,17 +62,34 @@ def fit_live_artifact(cfg: Config, p3: Phase3Cfg, run: RunInputs, *, target_seas
                            frame_hash=fh, code_commit=commit, config_hash=p3.hash(), created_at=created_at, first_season=p3.live_first_season)
 
 
-def provisional_pass(cfg: Config, p3: Phase3Cfg, run: RunInputs, store: SnapshotStore, art: ModelArtifact, *, issued_at: datetime,
-                     commit: str, role: str = "primary") -> tuple[dict[str, Outcome], dict[str, dict], dict]:
-    """Predictions for every game that has not kicked off, built as of the snapshot's data horizon. In memory only."""
+@dataclass(frozen=True)
+class AsofPrep:
+    """Everything about one as-of point that does not depend on which model is being run: the as-of context, the schedule witness."""
+    as_of: datetime
+    ctx: pit.BuildContext
+    witness_snapshot_id: str | None
+    witness_reason: str
+    witness: pd.DataFrame
+
+
+def prepare_asof(cfg: Config, run: RunInputs, store: SnapshotStore, *, as_of: datetime | None = None) -> AsofPrep:
     p2 = load_phase2_config()
-    as_of = run.info.data_horizon
+    as_of = as_of or run.info.data_horizon
     ctx = pit.make_asof_context(run.dim_game, as_of, p2, cfg.asof, PHASE1_RULE, team_game=run.team_game)
     wid, wdg, why = snap.find_witness(store, run.info.snapshot_id, as_of)
     wit = prov.schedule_witness(run.dim_game, wdg, list(ctx.targets["game_id"]))
-    extracts = build_extracts(ctx, art.features, wit)
+    return AsofPrep(as_of, ctx, wid, why, wit)
+
+
+def provisional_pass(cfg: Config, p3: Phase3Cfg, run: RunInputs, store: SnapshotStore, art: ModelArtifact, *, issued_at: datetime,
+                     commit: str, role: str = "primary", prep: AsofPrep | None = None, builder=build_extracts,
+                     ) -> tuple[dict[str, Outcome], dict[str, dict], dict]:
+    """Predictions for every game that has not kicked off, built as of the snapshot's data horizon. In memory only.
+    `builder(ctx, features, witness)` makes the input extracts (B0's by default)."""
+    prep = prep or prepare_asof(cfg, run, store)
+    extracts = builder(prep.ctx, art.features, prep.witness)
     issue = IssueContext(issued_at=issued_at, data_snapshot_id=run.info.snapshot_id, snapshot_created_at=run.info.created_at,
-                         data_horizon=run.info.data_horizon, witness_snapshot_id=wid,
+                         data_horizon=run.info.data_horizon, witness_snapshot_id=prep.witness_snapshot_id,
                          final_minutes_before_kickoff=p3.final_minutes_before_kickoff, code_commit=commit, role=role)
     out, started = {}, []
     for gid, ex in extracts.items():
@@ -76,8 +97,9 @@ def provisional_pass(cfg: Config, p3: Phase3Cfg, run: RunInputs, store: Snapshot
             started.append(gid)          # kicked off before this run: nothing may be recorded for it
             continue
         out[gid] = build_prediction(art, ex, issue)
-    meta = {"as_of": as_of, "issued_at": issued_at, "witness_snapshot_id": wid, "witness_reason": why, "n_targets": len(extracts),
-            "started_before_issue": started, "n_history_games": next(iter(extracts.values()))["history"]["n_games"] if extracts else 0}
+    meta = {"as_of": prep.as_of, "issued_at": issued_at, "witness_snapshot_id": prep.witness_snapshot_id, "witness_reason": prep.witness_reason,
+            "n_targets": len(extracts), "started_before_issue": started,
+            "n_history_games": next(iter(extracts.values()))["history"]["n_games"] if extracts else 0}
     return out, extracts, meta
 
 

@@ -47,6 +47,11 @@ def run(cfg, store):
     return runner.load_run_inputs(cfg, store, SNAP, REAL.raw_dir)
 
 
+@pytest.fixture
+def hdir(tmp_path):
+    return tmp_path / "horizons"
+
+
 def test_snapshot_info_states_creation_and_data_horizon(run):
     i = run.info
     assert i.snapshot_id == SNAP and i.created_at == pd.Timestamp("2026-12-09T19:31:25Z")
@@ -61,20 +66,76 @@ def test_tables_are_read_from_the_snapshot_blobs(run, store):
     assert store.verify(SNAP) == []
 
 
-def test_a_snapshot_whose_raw_file_was_replaced_is_unusable(tmp_path, store, cfg):
-    """A sidecar that no longer matches the manifest hash means the fetch time of the snapshot's copy is unknown: refuse, never guess."""
-    import json
+def _raw_copy(tmp_path):
     import shutil
     raw = tmp_path / "raw"
     shutil.copytree(REAL.raw_dir, raw, ignore=shutil.ignore_patterns("*.csv", "*.gz", "_superseded", "_first_seen"))
+    return raw
+
+
+NOW = pd.Timestamp("2026-12-10T12:00:00Z").to_pydatetime()
+
+
+def test_a_snapshot_whose_raw_file_was_replaced_is_unusable(tmp_path, store, hdir):
+    """A sidecar that no longer matches the manifest hash means the fetch time of the snapshot's copy is unknown: refuse, never guess."""
+    import json
+    raw = _raw_copy(tmp_path)
     first = sorted(raw.rglob("*.meta.json"))[0]
     meta = json.loads(first.read_text())
     meta["sha256"] = "0" * 64
     first.write_text(json.dumps(meta))
     with pytest.raises(snap.SnapshotUnusable, match="replaced"):
-        snap.read_snapshot_info(store, SNAP, raw)
+        snap.read_snapshot_info(store, SNAP, raw, hdir, now=NOW)
     with pytest.raises(snap.SnapshotUnusable, match="sidecar"):
-        snap.read_snapshot_info(store, SNAP, tmp_path / "empty")
+        snap.read_snapshot_info(store, SNAP, tmp_path / "empty", hdir, now=NOW)
+    assert not list(hdir.glob("*.json")), "a failed derivation must not leave a horizon file behind"
+
+
+def test_the_horizon_file_keeps_an_old_snapshot_usable_after_a_data_refresh(tmp_path, store, hdir):
+    """The first read freezes the horizon while the sidecars still match; afterwards the raw sidecars may change (a data refresh) and the
+    snapshot still reads back the same horizon from the verified file."""
+    import json
+    raw = _raw_copy(tmp_path)
+    first = snap.read_snapshot_info(store, SNAP, raw, hdir, now=NOW)
+    assert (hdir / f"{SNAP}.json").is_file()
+    for side in raw.rglob("*.meta.json"):                       # simulate a refresh: every raw file replaced
+        m = json.loads(side.read_text())
+        m["sha256"], m["fetched_at"], m["fetch_kind"] = "f" * 64, "2026-12-10T10:00:00Z", "refresh"
+        side.write_text(json.dumps(m))
+    again = snap.read_snapshot_info(store, SNAP, raw, hdir, now=NOW)
+    assert again == first and again.data_horizon == pd.Timestamp("2026-12-09T18:45:42Z")
+
+
+def test_a_horizon_file_that_was_edited_is_refused(tmp_path, store, hdir):
+    import json
+    raw = _raw_copy(tmp_path)
+    snap.read_snapshot_info(store, SNAP, raw, hdir, now=NOW)
+    p = hdir / f"{SNAP}.json"
+    doc = json.loads(p.read_text())
+    doc["data_horizon"] = "2026-12-01T00:00:00.000000Z"            # pretend the data was older
+    p.write_text(json.dumps(doc))
+    with pytest.raises(snap.SnapshotUnusable, match="content hash"):
+        snap.read_snapshot_info(store, SNAP, raw, hdir, now=NOW)
+    doc = json.loads(p.read_text())                                 # re-hash after editing: the manifest binding still catches it
+    some = sorted(doc["raw"])[0]
+    doc["raw"][some]["sha256"] = "0" * 64
+    from nflpred.serving import horizon
+    doc["content_hash"] = horizon._content_hash(doc)
+    p.write_text(json.dumps(doc))
+    with pytest.raises(snap.SnapshotUnusable, match="manifest"):
+        snap.read_snapshot_info(store, SNAP, raw, hdir, now=NOW)
+
+
+def test_a_horizon_file_of_another_snapshot_is_refused(tmp_path, store, hdir):
+    import json
+    raw = _raw_copy(tmp_path)
+    snap.read_snapshot_info(store, SNAP, raw, hdir, now=NOW)
+    doc = json.loads((hdir / f"{SNAP}.json").read_text())
+    other = hdir / "snap-0000000000000000.json"
+    other.write_text(json.dumps(doc))
+    from nflpred.serving import horizon
+    with pytest.raises(horizon.HorizonError, match="does not describe"):
+        horizon.verify(json.loads(other.read_text()), store, "snap-0000000000000000")
 
 
 def test_no_earlier_snapshot_means_no_schedule_witness(store, run):

@@ -250,7 +250,7 @@ Planning figures use only the committed tune-window screening report: the F1 nai
 
 | Option | What it is | n | Power (full / half effect) | Cost and risk |
 |---|---|---|---|---|
-| **A (recommended; default of this plan)** | No Phase 3 test. B0 stays the published win/margin model. F1 becomes a frozen, hash-registered **shadow** model logged beside B0 in the ledger and judged only on games after the freeze, with a pre-declared rule (8.6) | 364 by end of 2027; 1,770 games for 80% power | 30% / 14% by end of 2027 | Honest and cheap, but probably never conclusive for an effect this small (about 7,100 games, 26 seasons, if the true effect is half the tune estimate) |
+| **A (recommended; default of this plan)** | No Phase 3 test. B0 stays the published win/margin model. F1 becomes a frozen, hash-registered **shadow** model logged beside B0 in the ledger and judged only on games after the freeze, with a pre-declared rule (8.6) | at most 363 by the end of the 2027 regular season; 1,770 games for 80% power (8.6a) | 80% / 34% at the 1,770-game decision point; the 30% / 14% quoted earlier for about 364 games is the power of a test the rule forbids (8.6a) | Honest and cheap, but slow (decision point December 2032 at best) and probably never conclusive for an effect this small (about 7,100 games, 26 seasons, if the true effect is half the tune estimate) |
 | B (owner decision D7) | One-shot backcast on 2005-2008: seasons never scored by any model, before F1's tuning and nomination, with observed game ends (1999-2004 are estimated). Thresholds unchanged, one look only | about 1,068 | 61% / 25% | Needs the owner to waive "warm-up never scored" for these four seasons for this single test; older era, shorter training history, Elo burn-in tail; a failure is ambiguous. Pass makes F1 eligible for a validation slot, nothing more |
 | C | Validation 2022-2023 as the single test | about 568 | 41% / 17% | Spends the reserve and a slot on a test that misses a tune-sized effect more often than not. Not recommended |
 | D | Drop F1 now | - | - | Simplest; discards the only borderline signal |
@@ -259,10 +259,39 @@ Planning figures use only the committed tune-window screening report: the F1 nai
 
 - At S2 a frozen `B0 + F1` artifact (live training rule of section 5, F1 ratings constants unchanged) is registered by hash **before the first entry is written**, and logged with `role = shadow` for every game that B0 logs. Shadow entries obey every
   provenance and status rule of section 9, are never returned by the service as "the" prediction, and are never used to tune anything.
-- Decision rule, declared now: no evaluation before **1,770 official shadow-paired games** (about 6.6 seasons; the point where a true effect equal to the tune estimate would be detected 80% of the time). At that point apply the original thresholds,
+- Decision rule, declared now: no evaluation before **1,770 official shadow-paired games** (about 6.5 seasons of regular-season games at 272 per season, 6.2 with playoffs; the point where a true effect equal to the tune estimate would be detected 80% of the time; arithmetic and dates in 8.6a). At that point apply the original thresholds,
   unchanged: negative point estimate of the log-loss difference, one-sided paired cluster-bootstrap p < 0.05, at least 70% of seasons improved, and no worse margin squared error and CRPS. Until then F1 is reported as "not demonstrated", and no promotion
   occurs unless the owner explicitly overrides, with that disclosure printed beside the result.
 - Cumulative variants logged so far: 86 (`experiments/phase2/variants_log.jsonl`); Phase 3 continues that counter.
+
+### 8.6a Sample size, completion date and power, reconciled (owner review of 2026-12-10)
+
+The earlier text quoted "364 by end of 2027" with 30% / 14% power next to "1,770 games for 80% power" without reconciling them. The reconciliation, reproducible with `nflpred/evaluation/power.py` and `tests/test_phase3_power.py`:
+
+**Model.** Paired per-game log-loss differences (B0 + F1 minus B0), treated as independent with standard deviation 0.0474, one-sided test at 5%, a true mean difference equal to the tune-window estimate (-0.0028), or half or a quarter of it. The sd is backed out of the committed
+tune table (naive 95% interval [-0.0050, -0.0007] on 1,866 games: standard error 0.0043 / (2 x 1.96) = 0.0011; times the square root of 1,866); that standard error comes from a week-clustered bootstrap, so clustering is already in it. Rounding of the published endpoints moves the sd by about 1%.
+Games needed for 80% power = ((1.645 + 0.842) x 0.0474 / 0.0028)^2 = 1,772, i.e. the 1,770 used here; half the effect needs four times as many (7,087), a quarter sixteen times (28,348).
+
+**Where the earlier figures came from, and the corrections.**
+
+- "364 by end of 2027" was 79 unplayed 2026 regular-season games + 13 playoff games + 272 games of the 2027 regular season. It assumed every one of them gets an official entry for both models, and it counted the Thursday game (MIN at NE, final cutoff 2026-12-10 23:45Z) that cannot be official because official
+  issuance is held until the owner clears G2. Corrected: at most 363 by the end of the 2027 regular season (78 + 13 + 272) and at most 376 after the 2027 playoffs.
+- The 30% / 14% power was the power of a test at about 364 games. The decision rule forbids any evaluation before 1,770 games, so that figure is a statement about a test that will not be run, not about the decision. It is withdrawn as a headline. Power at the pre-declared decision point is
+  **80% if the true effect equals the tune estimate, 34% if it is half of it, 15% if it is a quarter of it**. The estimate probably overstates the truth (it is the best of ten and was then nominated), so the likelier outcome is an inconclusive result.
+- "About 6.6 seasons" was loose. 1,770 / 272 = 6.5 seasons of regular-season games; 1,770 / 285 = 6.2 seasons with playoffs.
+
+**Completion date** (upper bound: a fraction `coverage` of all remaining games receives an official entry for both models; the 17-game schedule and 14-team playoff field persist; 2027 is the first full season):
+
+| coverage | cumulative after 2026 playoffs | after 2027 playoffs | reaches 1,770 | note |
+|---|---:|---:|---|---|
+| 100% | 91 | 376 | 2032 regular season, about week 17 (late December 2032) | needs a successful in-window run, a witness and a clean guard for every game, 78 of 79 of the remaining 2026 games included |
+| 90% | 82 | 338 | 2033 regular season, about week 11 (November 2033) | |
+| 75% | 68 | 282 | 2034 playoffs (January-February 2035) | |
+
+Coverage is not under the code's control: an official entry exists only if the command runs between the final cutoff and kickoff (section 9.2), and whether refresh, build and snapshot fit in the 90-minute window is measured in S2 (see the S2 report). A change in league schedule length would move these dates.
+Each season's counter is reported by `nflpred predict shadow-status`, which counts pairs and never scores them.
+
+**Consequences stated plainly.** Under Option A the F1 question is unlikely to be answered before 2032, and it is more likely than not to stay unanswered if the true effect is half the tune estimate or smaller. B0 stays the only official baseline for the whole period (section 8.6). No interim look, early-stopping rule or "informal" peek is allowed; the shadow results are not read before the decision point.
 
 ### 8.7 Contemporaneous window-use log (new safeguard)
 

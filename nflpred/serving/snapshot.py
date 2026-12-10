@@ -5,7 +5,6 @@ never used to date a record: a raw file's first fetch (`initial_load`) says noth
 """
 from __future__ import annotations
 
-import json
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -17,6 +16,7 @@ from ..data.schema import read_table
 from ..data.snapshot import SnapshotError, SnapshotStore
 from ..data.tables import registry
 from ..predictions.types import utc
+from . import horizon
 
 _SCHEMAS = {s.name: s for s in registry.ALL_SCHEMAS}
 
@@ -36,31 +36,19 @@ class SnapshotInfo:
     kind: str
 
 
-def read_snapshot_info(store: SnapshotStore, snapshot_id: str, raw_dir: Path) -> SnapshotInfo:
+def read_snapshot_info(store: SnapshotStore, snapshot_id: str, raw_dir: Path, horizon_dir: Path, *, now: datetime) -> SnapshotInfo:
+    """The snapshot's creation time and data horizon, from its durable horizon file (derived from the sidecars on first use, while they
+    still match the manifest). Raises SnapshotUnusable when the horizon cannot be established or no longer verifies."""
+    try:
+        doc, _ = horizon.ensure(horizon_dir, store, snapshot_id, raw_dir, now=now)
+    except (horizon.HorizonError, SnapshotError) as e:
+        raise SnapshotUnusable(str(e)) from e
     snap = store.load(snapshot_id)
-    problems = store.verify(snapshot_id)
-    if problems:
-        raise SnapshotUnusable(f"{snapshot_id}: " + "; ".join(problems))
-    src = snap.source or {}
-    raw = src.get("raw_sha256")
-    if not raw:
-        raise SnapshotUnusable(f"{snapshot_id} records no raw-file hashes (source.raw_sha256): its data horizon cannot be established")
-    fetched, kinds = [], {}
-    for key, sha in sorted(raw.items()):
-        side = Path(raw_dir) / (key + ".meta.json")
-        if not side.is_file():
-            raise SnapshotUnusable(f"{snapshot_id}: no fetch sidecar for raw file {key!r}")
-        meta = json.loads(side.read_text())
-        if meta.get("sha256") != sha:
-            raise SnapshotUnusable(f"{snapshot_id}: raw file {key!r} has been replaced since the snapshot (sidecar hash differs); "
-                                   "the fetch time of the snapshot's copy is unknown")
-        fetched.append(utc(meta["fetched_at"]))
-        kinds[meta.get("fetch_kind", "unknown")] = kinds.get(meta.get("fetch_kind", "unknown"), 0) + 1
-    created = utc(snap.created_at)
-    horizon = max(fetched)
-    if horizon > created:
-        raise SnapshotUnusable(f"{snapshot_id}: data horizon {horizon.isoformat()} is after the snapshot's creation {created.isoformat()}")
-    return SnapshotInfo(snapshot_id, created, horizon, len(raw), kinds, snap.note, str(src.get("kind", "")))
+    kinds: dict = {}
+    for v in doc["raw"].values():
+        kinds[v["fetch_kind"]] = kinds.get(v["fetch_kind"], 0) + 1
+    return SnapshotInfo(snapshot_id, utc(doc["snapshot_created_at"]), utc(doc["data_horizon"]), int(doc["n_raw_files"]), kinds, snap.note,
+                        str((snap.source or {}).get("kind", "")))
 
 
 def load_tables(store: SnapshotStore, snapshot_id: str, names=("dim_game", "team_game")) -> dict[str, pd.DataFrame]:

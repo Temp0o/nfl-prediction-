@@ -5,11 +5,13 @@ import json
 
 
 def register(sub) -> None:
-    p = sub.add_parser("phase3", help="Phase 3: live prediction serving (S1: artifact fit and read-only G1 pass; no ledger yet)")
+    p = sub.add_parser("phase3", help="Phase 3: live prediction serving (artifact fit, G1 report); `nflpred predict` writes the ledgers")
     ps = p.add_subparsers(dest="phase3_cmd", required=True)
     f = ps.add_parser("fit-live", help="fit the frozen B0 pair once on seasons < target season and save the artifact (fitting only; nothing is scored)")
     f.add_argument("--snapshot", required=True)
     f.add_argument("--target-season", type=int, default=2026)
+    f.add_argument("--model", choices=("B0", "B0+F1_score_ridge"), default="B0",
+                   help="which frozen specification to fit: the official baseline B0 (default) or the frozen shadow B0+F1_score_ridge")
     f.add_argument("--dry-run", action="store_true", help="fit and print the parameter hash without saving or requiring a clean tree")
     f.set_defaults(fn=cmd_fit_live)
     g = ps.add_parser("g1-report", help="read-only provisional pass over the unplayed games, written as a review report (not a ledger)")
@@ -32,7 +34,11 @@ def cmd_fit_live(a, cfg) -> int:
     from .serving import registry, runner
     store, run, p3, models = _setup(a, cfg)
     commit = runner.code_commit(cfg, require_clean=not a.dry_run)
-    art = runner.fit_live_artifact(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)
+    if a.model == "B0":
+        art = runner.fit_live_artifact(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)
+    else:
+        from .serving import shadow_f1
+        art = shadow_f1.fit_live_f1(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)
     print(f"model {art.model_id}  params {art.params_hash()}  seasons {art.train['first_season']}-{art.train['last_season']} "
           f"(n clf {art.train['n_classifier']}, n margin {art.train['n_margin']})  max training result known {art.train['max_known_at']}")
     print(f"modelled-missing features: {list(art.modelled_missing)}  margin sigma {art.margin['sigma']:.4f}")

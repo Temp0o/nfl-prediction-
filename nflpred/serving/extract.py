@@ -38,11 +38,12 @@ def _sched_value(name: str, v):
     return int(f) if f.is_integer() else f
 
 
-def build_extracts(ctx: pit.BuildContext, features: tuple[str, ...], witness: pd.DataFrame) -> dict[str, dict]:
-    """One extract per target game of an as-of context. `witness` is `provenance.schedule_witness(...)` for those games."""
+def build_extracts(ctx: pit.BuildContext, features: tuple[str, ...], witness: pd.DataFrame, groups: list[str] | None = None) -> dict[str, dict]:
+    """One extract per target game of an as-of context. `witness` is `provenance.schedule_witness(...)` for those games. `groups` are the
+    registered feature groups the model's features come from (default: B0's)."""
     if ctx.cutoff != "asof" or ctx.schedule is None:
         raise ValueError("extracts are built from an as-of context")
-    ff = pit.build_frame(ctx, B0_GROUPS).df.set_index("game_id")
+    ff = pit.build_frame(ctx, list(groups or B0_GROUPS)).df.set_index("game_id")
     pv = prov.provenance_table(ctx)
     ahead = prov.games_ahead(ctx)
     n_hist, h_hash = prov.history_fingerprint(ctx)

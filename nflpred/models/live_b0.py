@@ -38,12 +38,11 @@ def _margin_params(model) -> dict:
             "intercept": float(model._m.intercept_), "sigma": float(model._sigma)}
 
 
-def fit_b0_artifact(frame: pd.DataFrame, known_at: pd.Series, *, target_season: int, as_of_fit: datetime, data_snapshot_id: str,
-                    frame_hash: str, code_commit: str, config_hash: str, created_at: datetime, first_season: int = 1999,
-                    name: str = "B0") -> ModelArtifact:
-    """`frame`: labelled B0 feature frame (`season`, `game_id`, B0 features, `margin`, `home_win`, `tie`). `known_at`: when each game's
-    result became available, indexed by game_id."""
-    spec = G.b0()
+def fit_artifact(spec: G.LadderSpec, frame: pd.DataFrame, known_at: pd.Series, *, target_season: int, as_of_fit: datetime, data_snapshot_id: str,
+                 frame_hash: str, code_commit: str, config_hash: str, created_at: datetime, model_version: str, name: str,
+                 first_season: int = 1999) -> ModelArtifact:
+    """Fit one frozen Phase 2 ladder specification once and freeze it. `frame`: labelled feature frame (`season`, `game_id`, the spec's
+    features, `margin`, `home_win`, `tie`). `known_at`: when each game's result became available, indexed by game_id."""
     feats = list(spec.features)
     d = frame[(frame["season"] >= first_season) & (frame["season"] < target_season)]
     d = d[d["margin"].notna()]
@@ -61,6 +60,14 @@ def fit_b0_artifact(frame: pd.DataFrame, known_at: pd.Series, *, target_season: 
              "seasons": sorted(int(s) for s in d["season"].unique()), "n_classifier": int(len(cls_rows)), "n_margin": int(len(d)),
              "max_known_at": last.strftime("%Y-%m-%dT%H:%M:%S.%fZ"), "as_of_fit": pd.Timestamp(as_of_fit).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
              "target_season": int(target_season), "data_snapshot_id": data_snapshot_id, "frame_hash": frame_hash}
-    return ModelArtifact.create(model_name=name, model_version=MODEL_VERSION, features=tuple(feats), classifier=cparams,
+    return ModelArtifact.create(model_name=name, model_version=model_version, features=tuple(feats), classifier=cparams,
                                 margin=_margin_params(reg), modelled_missing=tuple(feats[i] for i in ind), train=train,
                                 created_at=created_at, code_commit=code_commit, config_hash=config_hash)
+
+
+def fit_b0_artifact(frame: pd.DataFrame, known_at: pd.Series, *, target_season: int, as_of_fit: datetime, data_snapshot_id: str,
+                    frame_hash: str, code_commit: str, config_hash: str, created_at: datetime, first_season: int = 1999,
+                    name: str = "B0") -> ModelArtifact:
+    return fit_artifact(G.b0(), frame, known_at, target_season=target_season, as_of_fit=as_of_fit, data_snapshot_id=data_snapshot_id,
+                        frame_hash=frame_hash, code_commit=code_commit, config_hash=config_hash, created_at=created_at,
+                        model_version=MODEL_VERSION, name=name, first_season=first_season)

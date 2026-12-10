@@ -43,3 +43,15 @@ family = [
   "F9_qb_expected_value",
   "F10_qb_uncertainty",
 ]
+
+[ratings]
+# Pre-registered hyper-parameter grids. Tuning objective: walk-forward margin RMSE of the rating itself on the
+# TUNE window (2009-2015), final cutoff, never the win-probability classifier. 24 configurations per family.
+# After tuning, the chosen values are written to [ratings.frozen] in a separate commit BEFORE the confirm window is scored.
+max_seasons_back = 4
+half_life_days = [180, 365, 730]
+season_carry = [0.6, 1.0]                 # extra weight multiplier per season boundary crossed
+[ratings.lambda]                          # ridge penalty, in units of weight (plays for EPA, games for points/margin)
+epa_pass = [50, 150, 450, 1350]
+epa_rush = [50, 150, 450, 1350]
+score_margin = [2, 6, 18, 54]

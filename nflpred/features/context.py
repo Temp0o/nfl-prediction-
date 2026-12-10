@@ -55,3 +55,47 @@ register(name="context", version="1", fn=context_features, tier="schedule",
          columns=("rest_diff", "neutral_site", "is_playoff", "div_game", "indoor_prior", "indoor_prior_n"),
          description="v0 schedule context (rest difference, neutral site, playoff, division) and a point-in-time indoor share",
          why="Known schedule effects (rest, neutral site); replaces at-kickoff roof state with the stadium's history")
+
+
+# ------------------------------------------------------------------ F8: further schedule context
+BYE_REST_DAYS = 10        # a team that has had at least this many days since its last game is coming off a bye
+SHORT_REST_DAYS = 5       # four or fewer full days of rest: Thursday game after a Sunday, etc.
+PRIMETIME_HOUR = 19.0     # local kickoff at or after 19:00
+
+
+def _games_before(t: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """Number of games each team is SCHEDULED to have played earlier in the same season (schedule knowledge, not results)."""
+    order = t.sort_values(["season", "kickoff_utc", "game_id"], kind="stable")
+    long = pd.concat([pd.DataFrame({"game_id": order["game_id"].to_numpy(), "season": order["season"].to_numpy(), "team": order["home_team"].to_numpy(),
+                                    "pos": np.arange(len(order)), "side": "h"}),
+                      pd.DataFrame({"game_id": order["game_id"].to_numpy(), "season": order["season"].to_numpy(), "team": order["away_team"].to_numpy(),
+                                    "pos": np.arange(len(order)), "side": "a"})]).sort_values(["season", "team", "pos"], kind="stable")
+    long["n"] = long.groupby(["season", "team"], sort=False).cumcount()
+    h = long[long["side"] == "h"].set_index("game_id")["n"].reindex(t["game_id"].to_numpy()).to_numpy(dtype="float64")
+    a = long[long["side"] == "a"].set_index("game_id")["n"].reindex(t["game_id"].to_numpy()).to_numpy(dtype="float64")
+    return h, a
+
+
+def context_extra_features(ctx: BuildContext) -> pd.DataFrame:
+    t = ctx.targets
+    out = pd.DataFrame(index=t["game_id"].to_numpy())
+    rh = t["home_rest"].astype("Float64").astype("float64").to_numpy()
+    ra = t["away_rest"].astype("Float64").astype("float64").to_numpy()
+    nan_h, nan_a = np.isnan(rh), np.isnan(ra)
+    out["home_bye"] = np.where(nan_h, np.nan, (rh >= BYE_REST_DAYS).astype("float64"))      # unknown rest stays NaN, never 0
+    out["away_bye"] = np.where(nan_a, np.nan, (ra >= BYE_REST_DAYS).astype("float64"))
+    out["home_short_week"] = np.where(nan_h, np.nan, (rh <= SHORT_REST_DAYS).astype("float64"))
+    out["away_short_week"] = np.where(nan_a, np.nan, (ra <= SHORT_REST_DAYS).astype("float64"))
+    et = pd.to_datetime(t["kickoff_utc"], utc=True).dt.tz_convert(ctx.asof.timezone)
+    hour = (et.dt.hour + et.dt.minute / 60).to_numpy(dtype="float64")
+    out["primetime"] = np.where(np.isnan(hour), np.nan, (hour >= PRIMETIME_HOUR).astype("float64"))
+    out["week_index"] = t["week"].astype("float64").to_numpy()
+    out["home_games_before"], out["away_games_before"] = _games_before(t)
+    return out
+
+
+register(name="context_additions", version="1", fn=context_extra_features, tier="schedule",
+         columns=("home_bye", "away_bye", "home_short_week", "away_short_week", "primetime", "week_index",
+                  "home_games_before", "away_games_before"),
+         description="Further schedule context (F8): coming off a bye, short rest, primetime kickoff, week index, games already scheduled this season",
+         why="Known schedule effects beyond the rest difference; also lets early-season ratings be trusted less (games before)")

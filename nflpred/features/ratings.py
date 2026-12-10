@@ -61,6 +61,21 @@ OFFDEF_RECIPES = {
 }
 
 
+def _plays(t: pd.DataFrame) -> pd.Series:
+    return t["off_dropback_n"].astype("float64") + t["off_rush_n"].astype("float64")
+
+
+OFFDEF_RECIPES.update({
+    "pass_explosive": (lambda t: _safe_ratio(t["off_explosive_pass"], t["off_dropback_n"]), lambda t: t["off_dropback_n"]),
+    "rush_explosive": (lambda t: _safe_ratio(t["off_explosive_rush"], t["off_rush_n"]), lambda t: t["off_rush_n"]),
+    "sack_rate": (lambda t: _safe_ratio(t["off_sacks"], t["off_dropback_n"]), lambda t: t["off_dropback_n"]),
+    "turnover_rate": (lambda t: _safe_ratio(t["off_interceptions"].astype("float64") + t["off_fumbles_lost"].astype("float64"), _plays(t)), _plays),
+    "penalty_rate": (lambda t: _safe_ratio(t["penalties"], _plays(t)), _plays),
+    "cpoe": (lambda t: _safe_ratio(t["off_cpoe_sum"], t["off_cpoe_n"]), lambda t: t["off_cpoe_n"]),
+    "air_yards": (lambda t: _safe_ratio(t["off_air_yards_sum"], t["off_air_yards_n"]), lambda t: t["off_air_yards_n"]),
+})
+
+
 @dataclass
 class Obs:
     """Observation table, sorted by availability time. Arrays only; no outcome of any target game is reachable here."""
@@ -272,28 +287,75 @@ def frozen_specs(p2) -> dict[str, RatingSpec]:
     return out
 
 
+# Families that reuse a frozen specification (no further tuning: every extra tuned knob would be an extra comparison).
+# The ridge shrinkage depends only on the penalty relative to the weights (plays), not on the units of the rate, so a
+# penalty of 150 plays means the same prior strength for EPA, sack rate or turnover rate alike.
+DERIVED = {   # family -> (recipe, frozen family whose hyper-parameters it reuses, instrument lookahead possible)
+    "pass_epa_early": ("pass_epa_early", "pass_epa", True),
+    "rush_epa_early": ("rush_epa_early", "rush_epa", True),
+    "pass_explosive": ("pass_explosive", "pass_epa", False),
+    "rush_explosive": ("rush_explosive", "rush_epa", False),
+    "sack_rate": ("sack_rate", "pass_epa", False),
+    "turnover_rate": ("turnover_rate", "pass_epa", False),
+    "penalty_rate": ("penalty_rate", "pass_epa", False),
+    "cpoe": ("cpoe", "pass_epa", True),
+    "air_yards": ("air_yards", "pass_epa", False),
+}
+
+
+def derived_specs(p2) -> dict[str, RatingSpec]:
+    from dataclasses import replace
+    base = frozen_specs(p2)
+    return {fam: replace(base[b], name=fam, recipe=recipe, instrument_lookahead_possible=la) for fam, (recipe, b, la) in DERIVED.items()}
+
+
+def all_frozen_specs(p2) -> dict[str, RatingSpec]:
+    return {**frozen_specs(p2), **derived_specs(p2)}
+
+
 def _placeholder(fam: str) -> RatingSpec:
+    if fam in DERIVED:
+        recipe, _, la = DERIVED[fam]
+        return RatingSpec(fam, "offdef", recipe, "stats", 1.0, 1.0, 1.0, 1, la)
     kind, recipe, tier, _, la = FAMILIES[fam]
     return RatingSpec(fam, kind, recipe, tier, 1.0, 1.0, 1.0, 1, la)
 
 
 def _frozen_group(*fams: str):
     def fn(ctx: BuildContext) -> pd.DataFrame:
-        specs = frozen_specs(ctx.p2)          # hyper-parameters are read from the frozen config at build time
+        specs = all_frozen_specs(ctx.p2)      # hyper-parameters are read from the frozen config at build time
         return pd.concat([rating_group_fn(specs[f])(ctx) for f in fams], axis=1)
     fn.__name__ = "ratings_" + "_".join(fams)
     return fn
 
 
-registry.register(
-    name="score_ridge", version="1", fn=_frozen_group("score_margin"), tier="score",
-    columns=rating_columns(_placeholder("score_margin")),
-    description="Opponent-adjusted team ratings from final scores: time-decayed ridge on margin, one rating per team (F1)",
-    why="Adjusts for strength of schedule and recency, which a running Elo does only implicitly; uses scores only, so it carries no EPA-instrument risk")
-registry.register(
-    name="epa_ratings", version="1", fn=_frozen_group("pass_epa", "rush_epa"), tier="stats",
-    columns=rating_columns(_placeholder("pass_epa")) + rating_columns(_placeholder("rush_epa")),
-    description="Opponent-adjusted offence and defence ratings from pass and rush EPA per play, time-decayed ridge (F2). "
-                "TAGGED instrument_lookahead_possible: published EPA was regenerated retroactively (docs/EPA_MEASUREMENT.md)",
-    why="Play-level efficiency is less noisy than final scores; any gain must be corroborated by the score-based group before it is believed",
-    tags=("instrument_lookahead_possible",))
+def _register(name: str, fams: tuple[str, ...], tier: str, description: str, why: str, tags: tuple[str, ...] = ()) -> None:
+    registry.register(name=name, version="1", fn=_frozen_group(*fams), tier=tier,
+                      columns=tuple(c for f in fams for c in rating_columns(_placeholder(f))), description=description, why=why, tags=tags)
+
+
+_LOOKAHEAD = ("instrument_lookahead_possible",)
+_register("score_ridge", ("score_margin",), "score",
+          "Opponent-adjusted team ratings from final scores: time-decayed ridge on margin, one rating per team (F1)",
+          "Adjusts for strength of schedule and recency, which a running Elo does only implicitly; uses scores only, so it carries no EPA-instrument risk")
+_register("epa_ratings", ("pass_epa", "rush_epa"), "stats",
+          "Opponent-adjusted offence and defence ratings from pass and rush EPA per play, time-decayed ridge (F2). "
+          "TAGGED instrument_lookahead_possible: published EPA was regenerated retroactively (docs/EPA_MEASUREMENT.md)",
+          "Play-level efficiency is less noisy than final scores; any gain must be corroborated by the score-based group before it is believed",
+          _LOOKAHEAD)
+_register("early_down", ("pass_epa_early", "rush_epa_early"), "stats",
+          "Early-down (1st/2nd down) pass and rush EPA ratings, same frozen ridge settings as F2 (F3). TAGGED instrument_lookahead_possible",
+          "Early downs are less shaped by game script and garbage time than full-game EPA", _LOOKAHEAD)
+_register("explosive_rates", ("pass_explosive", "rush_explosive"), "stats",
+          "Explosive-play rate ratings (pass and rush), same frozen ridge settings as F2 (F4)",
+          "Possible hidden signal for scoring variance; counts of long plays are noisy, so any value must survive shrinkage")
+_register("sack_rates", ("sack_rate",), "stats",
+          "Sack-rate rating (sacks per dropback taken by the offence, allowed/forced by the defence), frozen pass settings (F5)",
+          "Proxy for pass protection and pass rush, which EPA averages over")
+_register("turnover_penalty_rates", ("turnover_rate", "penalty_rate"), "stats",
+          "Turnover and penalty rate ratings, frozen pass settings (F6)",
+          "Mostly luck: included to test whether regression to the mean is handled, expected not to be kept")
+_register("cpoe_air_yards", ("cpoe", "air_yards"), "stats",
+          "Completion probability over expected and air-yards ratings, frozen pass settings (F7; data from 2006). "
+          "TAGGED instrument_lookahead_possible (CPOE comes from a fitted model)",
+          "Quarterback and receiver quality signal from tracked data", _LOOKAHEAD)

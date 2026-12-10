@@ -114,3 +114,14 @@ def test_rating_features_are_nan_before_history_and_finite_after_warmup(dim_game
     assert later[["score_margin_edge", "pass_epa_edge", "rush_epa_edge"]].notna().all().all()
     assert (later["score_margin_n_home"] > 0).all()
     assert ff.df["score_margin_edge"].abs().max() < 40 and ff.df["pass_epa_edge"].abs().max() < 1.5     # plausible magnitudes
+
+
+@pytest.mark.parametrize("cutoff", ["early", "final"])
+def test_real_derived_groups_invariance_replay_and_sensitivity(dim_game, team_game, cfg, p2, cutoff):
+    """F3-F8 on the real tables: scrambling statistics/scores unavailable at T moves nothing; deleting later games moves nothing."""
+    T = pd.Timestamp("2018-11-04 15:00", tz="UTC")
+    groups = ["early_down", "explosive_rates", "sack_rates", "turnover_penalty_rates", "cpoe_air_yards", "context_additions"]
+    assert pit_check.assert_pit_invariance(dim_game, groups, cutoff, p2, cfg.asof, T, team_game=team_game) > 5000
+    assert pit_check.assert_replay_invariance(dim_game, groups, cutoff, p2, cfg.asof, T, team_game=team_game) > 5000
+    moved = pit_check.assert_harness_is_sensitive(dim_game, groups, cutoff, p2, cfg.asof, T, team_game=team_game)
+    assert any(c.startswith("sack_rate") for c in moved) and any(c.startswith("cpoe") for c in moved)

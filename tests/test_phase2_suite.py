@@ -117,8 +117,9 @@ def test_epa_group_with_score_support_may_be_called_demonstrated(cfg, p2):
 
 # ------------------------------------------------------------------ guards
 def test_the_declared_family_cannot_be_run_partially(cfg, p2):
+    S.require_complete_family(p2.screening_family)                                  # all ten declared groups exist since step 6
     with pytest.raises(S.FamilyIncomplete):
-        S.run_screening(cfg, p2, frame_fn_for(toy()), log=False)                  # the real family still lacks F9/F10 until step 6
+        S.run_screening(cfg, p2, frame_fn_for(toy()), family=FAMILY + ("F99_nonexistent",), log=False)
     with pytest.raises(S.FamilyIncomplete):
         S.require_complete_family(("F1_score_ridge", "F99_nonexistent"))
 

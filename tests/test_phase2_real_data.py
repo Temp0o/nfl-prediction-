@@ -127,6 +127,37 @@ def test_real_derived_groups_invariance_replay_and_sensitivity(dim_game, team_ga
     assert any(c.startswith("sack_rate") for c in moved) and any(c.startswith("cpoe") for c in moved)
 
 
+@pytest.fixture(scope="module")
+def qb_inputs(cfg):
+    from nflpred.evaluation import qb_study
+    return qb_study.load_qb_inputs(cfg)
+
+
+@pytest.mark.parametrize("cutoff", ["early", "final"])
+@pytest.mark.parametrize("T", ["2012-10-14 15:00", "2018-11-04 15:00"])
+def test_real_qb_groups_invariance_replay_and_sensitivity(dim_game, cfg, p2, qb_inputs, cutoff, T):
+    """F9/F10 on the real tables: scramble who played and the injury reports that are NOT yet known at T; no feature of a game whose
+    cutoff is <= T may move. Deleting every game from T on must not move earlier features. Scrambling known data must move them."""
+    qg, inj = qb_inputs
+    T = pd.Timestamp(T, tz="UTC")
+    groups = ["elo", "qb_expected_value", "qb_uncertainty"]
+    kw = dict(qb_game=qg, injuries=inj[cutoff])
+    assert pit_check.assert_pit_invariance(dim_game, groups, cutoff, p2, cfg.asof, T, **kw) > 3000
+    assert pit_check.assert_replay_invariance(dim_game, groups, cutoff, p2, cfg.asof, T, **kw) > 3000
+    moved = pit_check.assert_harness_is_sensitive(dim_game, groups, cutoff, p2, cfg.asof, T, **kw)
+    assert any(c.startswith("qb_exp_value") for c in moved) and any(c.startswith("qb_sd") or c.startswith("qb_p_prior") for c in moved)
+
+
+def test_real_qb_features_are_nan_only_where_nothing_is_known_and_plausible(dim_game, cfg, p2, qb_inputs):
+    qg, inj = qb_inputs
+    ff = pit.build_frame(pit.make_context(dim_game, "final", p2, cfg.asof, qb_game=qg, injuries=inj["final"]), ["qb_expected_value", "qb_uncertainty"])
+    d = ff.df[ff.df["season"].between(2009, 2021)]
+    cols = ["qb_exp_value_diff", "qb_p_prior_home", "qb_p_prior_away", "qb_sd_home", "qb_sd_away", "qb_unc_x_elo"]
+    assert d[cols].isna().mean().max() < 0.01                                  # only each team's very first game of the data has no known starter
+    assert d["qb_p_prior_home"].between(0, 1).all() and d["qb_exp_value_diff"].abs().max() < 4.0
+    assert (d["qb_sd_home"] >= 0).all()
+
+
 def test_real_features_with_shuffled_outcomes_keep_nothing(dim_game, team_game, cfg, p2, v0_frame):
     """Placebo on the real feature frame (F1-F8): outcomes are shuffled within season, so any group passing would be a false
     positive. Exercises the whole screening path at scale (missing values, early cutoff) without exposing real outcomes."""

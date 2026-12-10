@@ -112,6 +112,4 @@ def test_every_declared_screening_group_that_exists_is_registered_under_its_fami
     known = registry.all_groups()
     for fid in p2.screening_family:
         num, name = fid.split("_", 1)
-        if int(num[1:]) >= 9:                 # QB groups (F9, F10) arrive in step 6; the family size K stays fixed
-            continue
         assert name in known, f"{fid} -> {name} is not a registered group"

@@ -16,6 +16,8 @@ def register(sub) -> None:
     sc = ps.add_parser("screen", help="screen the DECLARED feature-group family on the tune window, confirm survivors on the confirm window")
     sc.add_argument("--placebo", type=int, default=None, metavar="SEED", help="shuffle outcomes within season first; a sound pipeline keeps nothing")
     sc.set_defaults(fn=cmd_screen)
+    q = ps.add_parser("qb-calibration", help="Step 6 gate: score the expected-starter probabilities against the actual starters (labels only)")
+    q.set_defaults(fn=cmd_qb_calibration)
 
 
 def cmd_availability(a, cfg) -> int:
@@ -81,9 +83,12 @@ def cmd_screen(a, cfg) -> int:
     except S.FamilyIncomplete as e:
         print(f"refusing to run: {e}")
         return 2
+    from .evaluation import qb_study as QS
+
     dg, tg = rs.load_inputs(cfg)
+    qg, inj = QS.load_qb_inputs(cfg)
     v0_frame = load_frame(SnapshotStore(cfg.paths.store, cfg.paths.manifests), load_golden()["meta"]["snapshot_id"])
-    fn = S.make_frame_fn(cfg, p2, dg, tg, p2.screening_family)
+    fn = S.make_frame_fn(cfg, p2, dg, tg, p2.screening_family, qb_game=qg, injuries=inj)
     res = S.run_screening(cfg, p2, fn, v0_frame=v0_frame, placebo_seed=a.placebo, log=a.placebo is None)
     out = cfg.paths.experiments / "phase2"
     out.mkdir(parents=True, exist_ok=True)
@@ -96,3 +101,21 @@ def cmd_screen(a, cfg) -> int:
               open(out / f"{stem}_decision.json", "w"), indent=2, sort_keys=True)
     print(md)
     return 0
+
+
+def cmd_qb_calibration(a, cfg) -> int:
+    from .evaluation import qb_study as QS
+    from .evaluation import rating_study as rs
+    from .features.config import load_phase2_config
+
+    p2 = load_phase2_config()
+    dg, _ = rs.load_inputs(cfg)
+    qg, inj = QS.load_qb_inputs(cfg)
+    res = QS.run_gate(cfg, p2, dg, qg, inj)
+    out = cfg.paths.experiments / "phase2"
+    out.mkdir(parents=True, exist_ok=True)
+    md = QS.render_markdown(res)
+    (out / "qb_calibration.md").write_text(md)
+    json.dump({"gate": res["gate"], "pass": res["pass"], "phase2_config_hash": p2.hash()}, open(out / "qb_calibration_decision.json", "w"), indent=2, sort_keys=True)
+    print(md)
+    return 0 if res["pass"] else 3

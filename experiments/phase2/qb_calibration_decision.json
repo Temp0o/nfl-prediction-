@@ -1,0 +1,20 @@
+{
+  "gate": {
+    "confirm": {
+      "G1": true,
+      "G2": true,
+      "G3": false,
+      "G4": true,
+      "pass": false
+    },
+    "tune": {
+      "G1": true,
+      "G2": true,
+      "G3": true,
+      "G4": true,
+      "pass": true
+    }
+  },
+  "pass": false,
+  "phase2_config_hash": "7ae015e3863c"
+}

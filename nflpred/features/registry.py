@@ -12,7 +12,7 @@ from typing import Callable
 import pandas as pd
 
 TIERS = ("score", "stats", "schedule", "mixed")
-_MODULES = ("elo", "context", "ratings")  # imported lazily by load_all(); later steps append their modules here
+_MODULES = ("elo", "context", "ratings", "qb")  # imported lazily by load_all(); later steps append their modules here
 
 
 @dataclass(frozen=True)

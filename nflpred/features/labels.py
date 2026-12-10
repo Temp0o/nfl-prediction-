@@ -31,3 +31,14 @@ def oracle_starters(dim_game: pd.DataFrame) -> pd.DataFrame:
     """Actual starters (at-kickoff information). Diagnostics only: columns are named oracle_* so a ModelSpec can refuse them."""
     return dim_game[["game_id", "home_qb_id", "away_qb_id"]].rename(
         columns={"home_qb_id": "oracle_home_qb_id", "away_qb_id": "oracle_away_qb_id"})
+
+
+def actual_starters(qb_game: pd.DataFrame) -> pd.DataFrame:
+    """The quarterback who took the first dropback of each team-game (Phase 1 `started`): one row per (game_id, team).
+    LABELS ONLY: this is the answer the expected-starter model is judged against, and the source of explicitly marked
+    `oracle_*` diagnostics. Raises if a team-game does not have exactly one starter, so an ambiguity can never pass silently."""
+    s = qb_game[qb_game["started"].fillna(False).astype(bool)][["game_id", "team", "qb_id"]]
+    dup = s.duplicated(["game_id", "team"], keep=False)
+    if dup.any():
+        raise ValueError(f"{int(dup.sum())} team-games have more than one starter")
+    return s.rename(columns={"qb_id": "actual_qb_id"}).reset_index(drop=True)

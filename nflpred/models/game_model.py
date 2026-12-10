@@ -39,6 +39,8 @@ GROUP_FEATURES: dict[str, tuple[str, ...]] = {
     "sack_rates": ("sack_rate_edge",),
     "turnover_penalty_rates": ("turnover_rate_edge", "penalty_rate_edge"),
     "cpoe_air_yards": ("cpoe_edge", "air_yards_edge"),
+    "qb_expected_value": ("qb_exp_value_diff",),
+    "qb_uncertainty": ("qb_p_prior_home", "qb_p_prior_away", "qb_sd_home", "qb_sd_away", "qb_unc_x_elo"),
     "context_additions": ("home_bye", "away_bye", "home_short_week", "away_short_week", "primetime", "week_index",
                           "home_games_before", "away_games_before"),
 }

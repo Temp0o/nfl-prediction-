@@ -225,3 +225,27 @@ cannot be tuned after seeing results.
 8. **Placebo and guard checks.** The suite is tested on a synthetic league with planted truth (signal groups pass and are kept; noise groups are
    not; an EPA-only signal is flagged as not corroborated), on shuffled-outcome placebos (nothing kept, synthetic and real features), and for window
    scope (only tune and confirm are ever authorised; validation, contaminated and live are unreachable from the suite).
+
+## 15. Step 6 design (quarterback value and expected starter), recorded before any F9/F10 outcome was scored
+
+The actual starting quarterback is not knowable at either cutoff, so it never reaches a feature (R3). It is read only as a label (the starter
+model's training target and the calibration gate) and by the explicitly marked oracle diagnostic.
+
+1. **Quarterback value (F9).** Per quarterback-game efficiency is adjusted net yards per dropback, `(pass yards - sack yards + 20 TD - 45 INT) /
+   (attempts + sacks)`: counts and yards only, so F9/F10 carry no EPA-instrument tag. A value is the time-decayed (half-life 730 days, on the clock
+   of when each result became available), shrunk average of that efficiency above the league average: `(S + 300 mu_novice) / (N + 300) - mu_league`.
+   A quarterback never seen is valued at the novice mean (below the league mean). A game row with a missing field is dropped, never zero-filled; no
+   history gives NaN. All constants are fixed, none is tuned.
+2. **Expected starter.** For each team-game, c1 = starter of the team's latest game whose statistics were available at the cutoff (one game stale
+   at the early cutoff after a Monday game), c2 = the latest different starter within 800 days. P(c1 starts) is an empirical-Bayes table over
+   (injury category of c1, season opener, stale), fitted only on seasons completed before the target's season (a guard raises `LeakageError` if a
+   training label was not yet known at the season's first cutoff). The injury category keeps four situations apart: Out/Doubtful (shrunk toward a
+   structural 5%), Questionable, practice-flagged, listed healthy, **on a report that does not list him**, and **no usable report (`unknown`), which is
+   never read as healthy**. If c1 does not start, the replacement is c2 with the empirically estimated rate, otherwise an unknown quarterback.
+3. **Groups.** F9 `qb_expected_value`: `qb_exp_value_diff` (home minus away, mixture-expected value). F10 `qb_uncertainty`: probability each c1
+   starts, standard deviation of value under the mixture, and the interaction `elo_diff x total variance`.
+4. **Calibration gate (declared before running).** Final cutoff, tune and confirm windows: G1 log loss of P(c1 starts) below the earlier-seasons
+   constant rate; G2 calibration slope in [0.8, 1.25]; G3 |mean predicted - observed| <= 0.01; G4 |mean(p1 + p2) - observed coverage| <= 0.015.
+   Nothing in the starter model is tuned, so the confirm window is a check, not a second tuning set.
+5. **Oracle diagnostic.** `oracle_qb_value_diff` (value of the ACTUAL starters) exists only inside a `diagnostic_only` ladder spec, is renamed
+   `DIAGNOSTIC-oracle:...` in every record, and is never promotable.

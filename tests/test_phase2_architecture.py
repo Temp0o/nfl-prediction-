@@ -7,7 +7,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent / "nflpred"
 FEATURE_MODULES = sorted((ROOT / "features").glob("*.py"))
 PHASE2_LIBRARY = [p for d in ("features", "predictions", "observations") if (ROOT / d).exists() for p in sorted((ROOT / d).glob("*.py"))]
-PHASE2_LIBRARY += [ROOT / "evaluation" / n for n in ("regression.py", "calibration.py", "multiplicity.py", "phase2_suite.py")
+PHASE2_LIBRARY += [ROOT / "evaluation" / n for n in ("regression.py", "calibration.py", "multiplicity.py", "phase2_suite.py", "qb_study.py")
                    if (ROOT / "evaluation" / n).exists()]
 PHASE2_LIBRARY += [ROOT / "models" / n for n in ("game_model.py", "v0_honest.py") if (ROOT / "models" / n).exists()]
 

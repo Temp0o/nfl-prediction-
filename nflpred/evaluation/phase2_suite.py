@@ -66,17 +66,24 @@ def require_complete_family(family: tuple[str, ...]) -> None:
 
 # ------------------------------------------------------------------ frames and walks
 def build_frame(cfg: Config, p2: Phase2Cfg, dim_game: pd.DataFrame, team_game: pd.DataFrame, *, cutoff: str, last_season: int,
-                groups: list[str], rule: ScoreRule = PHASE1_RULE) -> tuple[pd.DataFrame, str]:
+                groups: list[str], rule: ScoreRule = PHASE1_RULE, qb_game: pd.DataFrame | None = None,
+                injuries: dict | None = None) -> tuple[pd.DataFrame, str]:
     """Labelled feature frame for every played game through `last_season`. Later seasons are not even loaded, so nothing
-    after the window can reach a feature (replay invariance is tested separately)."""
+    after the window can reach a feature (replay invariance is tested separately). `injuries` maps cutoff -> (status, rows)."""
     dg = dim_game[dim_game["season"].astype("int64") <= last_season]
-    tg = team_game[team_game["game_id"].isin(dg["game_id"])]
-    ff = pit.build_frame(pit.make_context(dg, cutoff, p2, cfg.asof, rule, team_game=tg), list(groups))
+    keep = dg["game_id"]
+    tg = team_game[team_game["game_id"].isin(keep)]
+    qg = None if qb_game is None else qb_game[qb_game["game_id"].isin(keep)]
+    inj = None
+    if injuries is not None:
+        st, rows = injuries[cutoff]
+        inj = (st[st["game_id"].isin(keep)], rows[rows["game_id"].isin(keep)])
+    ff = pit.build_frame(pit.make_context(dg, cutoff, p2, cfg.asof, rule, team_game=tg, qb_game=qg, injuries=inj), list(groups))
     return labels.attach_labels(ff.df, dg), ff.content_hash()
 
 
 def make_frame_fn(cfg: Config, p2: Phase2Cfg, dim_game: pd.DataFrame, team_game: pd.DataFrame, family: tuple[str, ...], *,
-                  last_season: int | None = None) -> FrameFn:
+                  last_season: int | None = None, qb_game: pd.DataFrame | None = None, injuries: dict | None = None) -> FrameFn:
     """Frame factory over the Phase 1 tables (memoised per cutoff and availability rule). Seasons after the confirm window are never loaded."""
     groups = ["elo", "context"] + [group_of(f) for f in family]
     last = p2.window("confirm")[1] if last_season is None else last_season
@@ -84,7 +91,8 @@ def make_frame_fn(cfg: Config, p2: Phase2Cfg, dim_game: pd.DataFrame, team_game:
 
     def fn(cutoff: str, rule: ScoreRule):
         if (cutoff, rule) not in cache:
-            cache[(cutoff, rule)] = build_frame(cfg, p2, dim_game, team_game, cutoff=cutoff, last_season=last, groups=groups, rule=rule)
+            cache[(cutoff, rule)] = build_frame(cfg, p2, dim_game, team_game, cutoff=cutoff, last_season=last, groups=groups, rule=rule,
+                                                qb_game=qb_game, injuries=injuries)
         return cache[(cutoff, rule)]
     return fn
 

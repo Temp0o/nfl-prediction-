@@ -56,8 +56,33 @@ def scramble_team_game(team_game: pd.DataFrame, dim_game: pd.DataFrame, p2: Phas
     return _scramble(t, rows, cols, seed + 2)
 
 
-def _frame(dg, groups, cutoff, p2, asof, rule, team_game=None) -> FeatureFrame:
-    return build_frame(make_context(dg, cutoff, p2, asof, rule, team_game=team_game), groups)
+def scramble_qb_game(qb_game: pd.DataFrame, dim_game: pd.DataFrame, p2: Phase2Cfg, T: pd.Timestamp, *, available: bool, seed: int = 0,
+                     rule: ScoreRule = PHASE1_RULE) -> pd.DataFrame:
+    """Permute who played and every statistic among quarterback rows whose game's stats tier is >= T (available=False) or < T
+    (available=True). Starters are permuted among starter rows and relievers among reliever rows, so every team-game keeps exactly one
+    starter row (the data guarantee `labels.actual_starters` enforces); only the game_id/team/season/week keys and the flag stay put."""
+    av = game_availability(dim_game.reset_index(drop=True), rule, p2).set_index("game_id")["stats_available_at"]
+    q = qb_game.reset_index(drop=True)
+    when = q["game_id"].map(av)
+    mask = ((when < T) if available else (when >= T)).fillna(False).to_numpy()
+    keys = {"game_id", "team", "season", "week", "started"}
+    cols = [c for c in q.columns if c not in keys]
+    flag = q["started"].fillna(False).astype(bool).to_numpy()
+    out = _scramble(q, np.flatnonzero(mask & flag), cols, seed + 3)
+    return _scramble(out, np.flatnonzero(mask & ~flag), cols, seed + 5)
+
+
+def scramble_injuries(injuries: tuple, T: pd.Timestamp, *, available: bool, seed: int = 0) -> tuple:
+    """Permute the report content among injury rows known at/after T (available=False) or before T (available=True)."""
+    status, rows = injuries
+    r = rows.reset_index(drop=True)
+    mask = (r["known_at"] < T) if available else (r["known_at"] >= T)
+    cols = [c for c in ("gsis_id", "position_group", "report_status", "practice_status") if c in r.columns]
+    return status, _scramble(r, np.flatnonzero(mask.to_numpy()), cols, seed + 4)
+
+
+def _frame(dg, groups, cutoff, p2, asof, rule, team_game=None, qb_game=None, injuries=None) -> FeatureFrame:
+    return build_frame(make_context(dg, cutoff, p2, asof, rule, team_game=team_game, qb_game=qb_game, injuries=injuries), groups)
 
 
 def _compare(a: pd.DataFrame, b: pd.DataFrame, cols: list[str], label: str, T) -> list[str]:
@@ -70,13 +95,16 @@ def _compare(a: pd.DataFrame, b: pd.DataFrame, cols: list[str], label: str, T) -
 
 
 def assert_pit_invariance(dim_game, groups, cutoff, p2: Phase2Cfg, asof: AsOfCfg, T, *, rule: ScoreRule = PHASE1_RULE,
-                          seed: int = 0, team_game: pd.DataFrame | None = None) -> int:
+                          seed: int = 0, team_game: pd.DataFrame | None = None, qb_game: pd.DataFrame | None = None,
+                          injuries: tuple | None = None) -> int:
     """Raise LeakageError if features of games with cutoff <= T depend on results unavailable at T. Returns rows checked.
-    With team_game, the statistics of games whose stats tier is unavailable at T are scrambled as well."""
+    With team_game / qb_game / injuries, the statistics, starters and reports not yet available at T are scrambled as well."""
     T = pd.Timestamp(T)
-    base = _frame(dim_game, groups, cutoff, p2, asof, rule, team_game)
+    base = _frame(dim_game, groups, cutoff, p2, asof, rule, team_game, qb_game, injuries)
     tg = None if team_game is None else scramble_team_game(team_game, dim_game, p2, T, available=False, seed=seed, rule=rule)
-    pert = _frame(scramble_results(dim_game, p2, T, available=False, seed=seed, rule=rule), groups, cutoff, p2, asof, rule, tg)
+    qg = None if qb_game is None else scramble_qb_game(qb_game, dim_game, p2, T, available=False, seed=seed, rule=rule)
+    inj = None if injuries is None else scramble_injuries(injuries, T, available=False, seed=seed)
+    pert = _frame(scramble_results(dim_game, p2, T, available=False, seed=seed, rule=rule), groups, cutoff, p2, asof, rule, tg, qg, inj)
     rows = (base.df["cutoff_utc"] <= T).to_numpy()
     if not rows.any():
         raise ValueError("no game has a cutoff on or before T")
@@ -87,13 +115,16 @@ def assert_pit_invariance(dim_game, groups, cutoff, p2: Phase2Cfg, asof: AsOfCfg
 
 
 def assert_replay_invariance(dim_game, groups, cutoff, p2: Phase2Cfg, asof: AsOfCfg, T, *, rule: ScoreRule = PHASE1_RULE,
-                             team_game: pd.DataFrame | None = None) -> int:
+                             team_game: pd.DataFrame | None = None, qb_game: pd.DataFrame | None = None, injuries: tuple | None = None) -> int:
     """Features of games whose cutoff is < T must be identical when every game kicking off at/after T is deleted."""
     T = pd.Timestamp(T)
-    base = _frame(dim_game, groups, cutoff, p2, asof, rule, team_game)
+    base = _frame(dim_game, groups, cutoff, p2, asof, rule, team_game, qb_game, injuries)
     cut = dim_game[dim_game["kickoff_utc"] < T]
-    tg = None if team_game is None else team_game[team_game["game_id"].isin(cut["game_id"])]
-    trunc = _frame(cut, groups, cutoff, p2, asof, rule, tg)
+    keep = cut["game_id"]
+    tg = None if team_game is None else team_game[team_game["game_id"].isin(keep)]
+    qg = None if qb_game is None else qb_game[qb_game["game_id"].isin(keep)]
+    inj = None if injuries is None else (injuries[0][injuries[0]["game_id"].isin(keep)], injuries[1][injuries[1]["game_id"].isin(keep)])
+    trunc = _frame(cut, groups, cutoff, p2, asof, rule, tg, qg, inj)
     ids = base.df.loc[base.df["cutoff_utc"] < T, "game_id"]
     ids = ids[ids.isin(trunc.df["game_id"])]
     a = base.df.set_index("game_id").loc[ids].reset_index()
@@ -105,12 +136,15 @@ def assert_replay_invariance(dim_game, groups, cutoff, p2: Phase2Cfg, asof: AsOf
 
 
 def assert_harness_is_sensitive(dim_game, groups, cutoff, p2: Phase2Cfg, asof: AsOfCfg, T, *, rule: ScoreRule = PHASE1_RULE,
-                                seed: int = 0, team_game: pd.DataFrame | None = None) -> list[str]:
+                                seed: int = 0, team_game: pd.DataFrame | None = None, qb_game: pd.DataFrame | None = None,
+                                injuries: tuple | None = None) -> list[str]:
     """Negative control: scrambling results that WERE available must move features of some game with cutoff >= T."""
     T = pd.Timestamp(T)
-    base = _frame(dim_game, groups, cutoff, p2, asof, rule, team_game)
+    base = _frame(dim_game, groups, cutoff, p2, asof, rule, team_game, qb_game, injuries)
     tg = None if team_game is None else scramble_team_game(team_game, dim_game, p2, T, available=True, seed=seed, rule=rule)
-    pert = _frame(scramble_results(dim_game, p2, T, available=True, seed=seed, rule=rule), groups, cutoff, p2, asof, rule, tg)
+    qg = None if qb_game is None else scramble_qb_game(qb_game, dim_game, p2, T, available=True, seed=seed, rule=rule)
+    inj = None if injuries is None else scramble_injuries(injuries, T, available=True, seed=seed)
+    pert = _frame(scramble_results(dim_game, p2, T, available=True, seed=seed, rule=rule), groups, cutoff, p2, asof, rule, tg, qg, inj)
     rows = (base.df["cutoff_utc"] >= T).to_numpy()
     moved = _compare(base.df[rows], pert.df[rows], base.feature_columns, "sensitivity", T)
     if not moved:

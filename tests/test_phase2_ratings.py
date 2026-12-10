@@ -270,3 +270,18 @@ def test_a_rating_that_ignores_availability_is_caught(world, p2):
     T = dg["kickoff_utc"].sort_values().iloc[len(dg) // 2]
     with pytest.raises(LeakageError):
         pit_check.assert_pit_invariance(dg, ["leaky_margin"], "final", p2, cfg.asof, T, team_game=tg)
+
+
+def test_frozen_ratings_equal_the_recorded_tuning_winners(p2):
+    """The frozen hyper-parameters must be exactly what the pre-registered selection rule picked on the tune window."""
+    import json
+    from pathlib import Path
+    best = json.loads((Path(__file__).resolve().parents[1] / "experiments/phase2/rating_tuning_best.json").read_text())
+    frozen = p2.raw["ratings"]["frozen"]
+    for fam in ("pass_epa", "rush_epa", "score_margin"):
+        b = best[fam]["best"]
+        assert (frozen[fam]["half_life_days"], frozen[fam]["season_carry"], frozen[fam]["lambda"]) == (b["half_life_days"], b["season_carry"], b["lam"])
+        grid = p2.raw["ratings"]
+        assert frozen[fam]["half_life_days"] in grid["half_life_days"] and frozen[fam]["season_carry"] in grid["season_carry"]
+        key = {"pass_epa": "epa_pass", "rush_epa": "epa_rush", "score_margin": "score_margin"}[fam]
+        assert frozen[fam]["lambda"] in grid["lambda"][key]

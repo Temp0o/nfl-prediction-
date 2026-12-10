@@ -55,3 +55,20 @@ season_carry = [0.6, 1.0]                 # extra weight multiplier per season b
 epa_pass = [50, 150, 450, 1350]
 epa_rush = [50, 150, 450, 1350]
 score_margin = [2, 6, 18, 54]
+
+# Frozen BEFORE the confirm window (2016-2021) was scored. Chosen by the pre-registered rule: lowest tune-window (2009-2015)
+# walk-forward margin RMSE of the rating edge, final cutoff; ties to the larger penalty, then the longer half-life.
+# Source of record: experiments/phase2/rating_tuning.md and rating_tuning_best.json (tuning-time config hash c4ff69e09a33).
+# Three winners sit at an edge of their pre-registered grid (see the tuning report); the grids are NOT extended after the fact.
+[ratings.frozen.pass_epa]
+half_life_days = 180
+season_carry = 1.0
+lambda = 150
+[ratings.frozen.rush_epa]
+half_life_days = 730
+season_carry = 0.6
+lambda = 150
+[ratings.frozen.score_margin]
+half_life_days = 180
+season_carry = 1.0
+lambda = 2

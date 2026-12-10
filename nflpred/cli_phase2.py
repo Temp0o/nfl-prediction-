@@ -18,6 +18,8 @@ def register(sub) -> None:
     sc.set_defaults(fn=cmd_screen)
     q = ps.add_parser("qb-calibration", help="Step 6 gate: score the expected-starter probabilities against the actual starters (labels only)")
     q.set_defaults(fn=cmd_qb_calibration)
+    d = ps.add_parser("features-doc", help="regenerate docs/FEATURES.md from the feature registry and the recorded screening decision")
+    d.set_defaults(fn=cmd_features_doc)
 
 
 def cmd_availability(a, cfg) -> int:
@@ -119,3 +121,15 @@ def cmd_qb_calibration(a, cfg) -> int:
     json.dump({"gate": res["gate"], "pass": res["pass"], "phase2_config_hash": p2.hash()}, open(out / "qb_calibration_decision.json", "w"), indent=2, sort_keys=True)
     print(md)
     return 0 if res["pass"] else 3
+
+
+def cmd_features_doc(a, cfg) -> int:
+    from pathlib import Path
+
+    from .features import docs
+
+    root = Path(cfg.paths.data).resolve().parent
+    path = root / "docs" / "FEATURES.md"
+    path.write_text(docs.render(root), encoding="utf-8")
+    print(f"wrote {path}")
+    return 0

@@ -1,7 +1,9 @@
 # Phase 3 plan: a reliable, consistent, honestly evaluated prediction engine (APPROVED)
 
-Status: approved by the project owner with decisions D1-D6 and adjustments A1-A6 below (2026-12-10). No Phase 3 code, configuration
-or data has been written or run. Implementation proceeds in the order of section 14 and stops at every gate.
+Status: approved by the project owner with decisions D1-D6 and adjustments A1-A6 below (2026-12-10). **Amended the same day after owner review**:
+the F1 confirmation gate is withdrawn because the confirm window is contaminated for F1 (section 8), and the input-provenance requirements are
+strengthened (section 9). Step S1 is authorised. **S2 and any scoring of a reserved or confirm window are held** until the owner approves
+this amendment (decisions D7 and D8 below). Implementation proceeds in the order of section 14 and stops at every gate.
 Priority: actual predictive accuracy, calibration, data integrity and reproducibility, not additional features or complexity.
 A null result is a valid outcome. Where a new model does not beat its baseline, the baseline is what the engine publishes, labelled as such.
 
@@ -18,7 +20,7 @@ margin signal (F1) are worth publishing.
 | D1 | Scope: engine, outputs and evaluation. The team/player query layer and the FastAPI adapter are Phase 4. | sections 3, 15 |
 | D2 | Multi-week-ahead targets are labelled projections (`games_ahead`), with no Elo roll-forward through unplayed games. | sections 5, 9 |
 | D3 | Additive schema bump on the frozen `OfficialPrediction` (new optional fields, schema version, v1 ids still verify). | section 12 |
-| D4 | F1 (score-margin ridge) is the single pre-declared margin candidate. | section 8 |
+| D4 | F1 (score-margin ridge) is the single pre-declared margin candidate. (Revised: its confirmation window is contaminated; it proceeds as a frozen shadow model, D7.) | section 8 |
 | D5 | Start a prospective prediction ledger for the remaining 2026 games. Logging only, no tuning. | section 9 |
 | D6 | After the candidates are frozen, one descriptive report on 2024-2025, labelled contaminated, never used for selection. | section 10 |
 
@@ -29,7 +31,12 @@ margin signal (F1) are worth publishing.
 | A3 | The 2026 ledger distinguishes provisional from official predictions. Every entry records its real `issued_at`, `as_of`, `model_id` and `data_snapshot_id`. Never backdate. Never call a prediction official before its required cutoff. | Section 9: status is computed by code from the clock and the data, never chosen by the caller. |
 | A4 | Define the seasons that train the model used for 2026 predictions. The tune window is not automatically the live window. Use only information available before `as_of`. | Section 5. |
 | A5 | Compare Gaussian and empirical residual distributions on genuinely out-of-sample predictions. Prefer the simpler option unless the alternative shows a meaningful improvement. | Section 6.3: nested out-of-sample residual pools and a pre-declared adoption rule. |
-| A6 | F1 stays the single candidate. It must pass the confirmation gate. Thresholds are not relaxed and the candidate is not changed after seeing results. | Section 8. |
+| A6 | F1 stays the single candidate. It must pass the confirmation gate. Thresholds are not relaxed and the candidate is not changed after seeing results. | Section 8. **Revised:** the window-use register (8.1) shows 2016-2021 was already used for F1's rating and informed its nomination, so it cannot be an independent confirmation. The gate thresholds are unchanged and are applied at a pre-declared forward horizon instead (8.6). |
+
+| # | Decision pending owner approval (raised in the 2026-12-10 review) | Where it lands |
+|---|---|---|
+| D7 | F1 path. Recommended: Option A (no Phase 3 test; frozen shadow model judged on post-freeze games only). Option B (one-shot backcast on 2005-2008) needs a waiver of "warm-up never scored" for those four seasons. | section 8.5-8.6 |
+| D8 | The input-provenance rules P1-P8, the closed availability-basis registry, the schedule witness, and the in-ledger input extract. | section 9.1 |
 
 Preserved without change: B0 and v0 (`src/*`, `baseline_v0.py`, `tests/golden/*`, `config/default.toml`), the Phase 1 tables and code, the Phase 2 frozen
 ratings, the reserved-window rules (validation 2022-2023 unused, 2024-2025 contaminated, 2026 informational), and `main`. All work stays on
@@ -65,7 +72,7 @@ ratings, the reserved-window rules (validation 2022-2023 unused, 2024-2025 conta
 ## 3. Scope
 
 In scope: engine hardening (artifacts, provenance, input guard, projection flag, schema bump); the prospective ledger; a joint (margin, total) predictive distribution; score, total and
-interval outputs *only where they earn publication*; the F1 candidate test; evaluation against B0 and, separately, against the market; reports and docs.
+interval outputs *only where they earn publication*; the F1 shadow model (section 8); evaluation against B0 and, separately, against the market; reports and docs.
 
 Out of scope (deferred or refused): the FastAPI adapter, the team/player query layer, dashboards, Ollama (Phase 4+); LightGBM, neural networks, bivariate Poisson and any new model class; market lines as model input (Phase 6);
 weather forecasts and timestamped market snapshots (new sources); Elo roll-forward through unplayed games; in-season refitting; exact-score (integer) probability models; any further feature-family screening.
@@ -78,23 +85,37 @@ weather forecasts and timestamped market snapshots (new sources); Elo roll-forwa
 4. Every prediction carries its provenance (`issued_at`, `as_of`, `model_id`, `data_snapshot_id`). No silent imputation of an input the model never saw missing.
 5. Official and scenario predictions stay architecturally separate (Phase 2 contract). A provisional prediction is neither.
 
-## 5. Definitions: as_of, issued_at, status, and the live training window
+## 5. Definitions: times, status, and the live training window
 
-**Times.** `issued_at` is the wall-clock UTC time at which the prediction was actually computed and written. It comes from the system clock at write time and cannot be set by a caller.
-`as_of` is the information time the prediction represents: every input has `known_at <= as_of`. `data_snapshot_id` identifies the Phase 1 snapshot the features were built from, and the snapshot records when its data
-fetch completed (field to be confirmed against the manifest format in S1). Always `as_of <= issued_at`.
+**Times.**
 
-**Status (computed by code, never chosen).**
+- `issued_at`: the wall-clock UTC time at which the prediction was actually computed and written. It comes from the system clock at write time and cannot be set by a caller.
+- `snapshot_created_at`: the creation time recorded in the Phase 1 snapshot manifest (`experiments/snapshots/<id>.json`, field `created_at`) that the features were built from. It is read from the stored manifest, never supplied by a caller.
+- `data_horizon`: the latest `fetched_at` among the raw files that snapshot was built from. It bounds what the data can *contain*. It is **not evidence of when any record first became available**: the first copy of a file
+  (`fetch_kind = initial_load`) carries a fetch time that says nothing about when its rows first existed (section 9.1).
+- `as_of`: the information time the prediction represents. Every record that reached a feature has an allowed availability basis and `known_at < as_of`. Provisional: `as_of = data_horizon` (the data are complete through the horizon).
+  Official: `as_of = final_cutoff_utc` of the game.
+- Invariants, checked in code and again by the audit command: `as_of <= issued_at`; `snapshot_created_at <= issued_at`; for provisional entries `as_of <= data_horizon`.
 
-- `provisional`: anything that is not official. This includes every multi-week-ahead projection (`games_ahead > 0` for either team), every prediction issued before the game's final cutoff, and every
-  prediction whose snapshot was completed before the final cutoff.
-- `official`: only if **all** hold: `issued_at >= final_cutoff_utc(game)` (kickoff - 90 min); `issued_at < kickoff_utc`; the snapshot's fetch completed at or after `final_cutoff_utc`
-  (so everything known at the cutoff was in the data); `games_ahead = 0` for both teams; the input guard passed; the model artifact was created before `issued_at`. Official features are built at the game's
-  final cutoff (`as_of = final_cutoff_utc`), exactly the B0 evaluation definition.
-- A game has at most one official entry, and it is immutable. If no official entry is written between the final cutoff and kickoff, the game has no official prediction. Nothing is written for a game
-  after its kickoff, and nothing is filled in afterwards ("missed window" is recorded, not repaired).
+**Status (computed by code, never chosen by the caller).**
 
-**Provisional features.** A new "as-of" builder mode sets the cutoff to `as_of` for every target (instead of the per-game `early`/`final` cutoffs). Property to test: with `as_of` equal to a game's final cutoff and
+- `provisional`: anything that is not official. This includes every multi-week-ahead projection (`games_ahead > 0` for either team), every prediction issued before the game's final cutoff, every prediction whose data horizon is earlier
+  than the final cutoff, and every prediction that fails any official condition below. A provisional entry is never upgraded afterwards.
+- `official`: only if **all** hold:
+  1. `issued_at >= final_cutoff_utc`, where the final cutoff (kickoff - 90 min) is computed from the **witnessed** kickoff (section 9.1, P5);
+  2. `issued_at < kickoff_utc`;
+  3. `data_horizon >= final_cutoff_utc` (the data had the chance to contain everything known by the cutoff);
+  4. `snapshot_created_at <= issued_at`, verified against the stored manifest;
+  5. every record that reached a feature satisfies the provenance rules P2-P4 (allowed basis, `known_at < as_of`);
+  6. the schedule facts used are witnessed (P5);
+  7. `games_ahead = 0` for both teams;
+  8. the input guard passed;
+  9. the model artifact was created before `issued_at`.
+  Official features are built at the game's final cutoff (`as_of = final_cutoff_utc`), exactly the B0 evaluation definition. Data fetched after the cutoff may be present in the snapshot; it cannot reach the prediction (section 9.1, P5).
+- A game has at most one official entry per role, and it is immutable. If no official entry is written between the final cutoff and kickoff, the game has no official prediction. Nothing is written for a game after its kickoff, and nothing
+  is filled in afterwards ("missed window" is recorded, not repaired).
+
+**Provisional features.** A new "as-of" builder mode sets the cutoff to `as_of` for every target that has not kicked off (instead of the per-game `early`/`final` cutoffs). Property to test: with `as_of` equal to a game's final cutoff and
 complete data, the as-of frame row equals the `final` frame row to 1e-12.
 
 **`games_ahead`** (new, per team) counts that team's scheduled games before the target kickoff whose result does not exist at `as_of`. It is separate from the existing `elo_*_stale` (result exists but is not yet available
@@ -111,7 +132,7 @@ under the 36-hour rule). Elo is never rolled forward through unplayed games.
 
 Consequences, stated plainly. The live fit uses 2022-2025 as **ordinary training history**. This is training use, not evaluation use. Two guards keep the reserve meaningful: (1) the evaluation harness refuses to
 score an artifact on any season listed in its `train_seasons`; (2) validation candidates are separate artifacts trained on seasons < 2022 only. A live artifact is never used to evaluate 2022-2025.
-Considered and rejected: training the live model only through 2021 until validation is resolved. It would deploy a model unlike B0's definition and throw away four recent seasons. The owner can veto this definition before S1.
+Considered and rejected: training the live model only through 2021 until validation is resolved. It would deploy a model unlike B0's definition and throw away four recent seasons.
 A promoted Phase 3 candidate gets its own live artifact with the same rule, only after the promotion decision.
 
 ## 6. Joint predictive distribution (A1, A5)
@@ -167,7 +188,7 @@ All comparisons are walk-forward, out of sample, on identical game sets, with fi
 
 | Target | Baselines (pre-declared) | Candidate |
 |---|---|---|
-| Margin M | Bm0 expanding mean of prior seasons' margins (constant home edge); Bm1 frozen B0 margin model | F1 (section 8) |
+| Margin M | Bm0 expanding mean of prior seasons' margins (constant home edge); Bm1 frozen B0 margin model | none confirmed; F1 is a frozen shadow model (section 8) |
 | Total T | Bt0 expanding mean of prior seasons' totals; Bt1 mean of the last 3 prior seasons; Bt2 naive team pace: Bt1 plus each team's prior-game average total this season, shrunk toward the league with n0 = 8 games | T1: offense/defense points ridge (the existing `offdef` kind, recipe `points`) giving expected home and away points, with M and T derived from the same ratings; T2 adds pace/drive features, only if the gate below is met |
 | Home points H, away points A | Bh0/Ba0 expanding home/away means; Bh1 naive team averages (home team's average points scored and away team's average points allowed, shrunk n0 = 8, plus home edge) | H, A derived from the joint model |
 
@@ -184,53 +205,140 @@ All comparisons are walk-forward, out of sample, on identical game sets, with fi
 - **Market, separately:** margin vs `spread_line`, total vs `total_line`, win probability vs the de-vigged moneyline, reported next to (not instead of) the B0 comparison. The market's capture time is unknown, so it is an upper-bound
   context benchmark, never a selection criterion.
 
-## 8. The F1 candidate (A6, D4)
+## 8. The F1 candidate: window-use register, contamination finding and the honest alternative (A6, D4; revised after owner review 2026-12-10)
 
-Specification, frozen by reference to Phase 2 (`config/phase2.toml [ratings.frozen.score_margin]`: half-life 180 days, season carry 1.0, penalty 2): the model **B0 + F1** adds the F1 score-margin ridge `edge` to B0's six features, for both
-the classifier and the margin model. Nothing else changes: no re-tuned ratings, no new C or alpha, no extra variant. It is the **single** pre-declared margin candidate for Phase 3.
+The first version of this section proposed a confirmation gate for F1 on 2016-2021. The owner asked for the exact history of that window for F1. This is the answer, and it removes the gate.
 
-**Confirmation gate** (the Phase 2 "keep" rule and the Phase 0 consistency rule, applied once with a kept set of size one; thresholds are not changed, relaxed or reinterpreted):
+### 8.1 Register of everything run on 2016-2021 so far
 
-1. Final cutoff, confirm window 2016-2021, pooled: the point estimate of the log-loss difference (B0 + F1 minus B0) is negative.
-2. One-sided paired cluster-bootstrap p-value (Holm over the kept set of one) < 0.05, bootstrap n = 4000.
-3. At least 70% of confirm seasons improved (with six seasons: at least five).
-4. No-harm check on the margin model: confirm margin squared error and CRPS point estimates not worse than B0's.
+| # | What was run | Reference | Result inspected? | Involves F1? |
+|---|---|---|---|---|
+| W1 | **Rating-level confirmation check**: the three frozen rating specifications (`pass_epa`, `rush_epa`, `score_margin`, the last being F1's rating) against Elo, one rating at a time (`margin ~ edge`, `GaussianLinear(1.0)`, walk-forward), via `nflpred phase2 confirm-ratings` | Commit `f2ef9db` (2026-12-10 03:00:37Z); report `experiments/phase2/rating_confirm.md`; Phase 2 config hash `7ae015e3863c`; **no run record and no run id exist** (`rating_study.confirm_ratings` writes none); logged afterwards in `experiments/phase2/variants_log.jsonl` as a `backfilled` entry (stage `step4_rating_confirm`, 3 variants, ts 03:15:42Z). The same function also walked the tune window (era table). | **Yes.** Printed and written to the report, quoted in `docs/PHASE2_REPORT.md` ("rating-level evidence"), and seen by the owner and by the author of this plan during the Phase 3 audit | **Yes**: F1's rating is the `score_margin` row |
+| W2 | Starter-model calibration gate on the confirm window | `experiments/phase2/qb_calibration.md`, `docs/PHASE2_PLAN.md` section 15a | Yes | No (F9/F10 only) |
+| W3 | Phase 0 `official_dev` runs of the v0 models, pooled over 2009-2021 (3,481 games, spanning tune and confirm) | `experiments/runs/20261209T182005Z_*official_dev*`, `20261209T182006Z_*official_dev*` | Pooled values inspected | No (v0 models only) |
 
-**Pass** means eligibility to be one of at most three frozen candidates for validation. It does not promote anything. Promotion would additionally require the Phase 0 promotion rule on validation (90% paired CI excludes zero, >= 70% of seasons) and an owner decision.
-**Fail** means F1 is dropped, reported "not demonstrated", and B0 stays the margin and win model.
+**W1 metrics (confirm window 2016-2021, 1,622 games common to all four models, final cutoff).** RMSE: Elo 13.328 (bias +0.993), `pass_epa` 13.357, `rush_epa` 13.886, **`score_margin` 13.218 (bias +0.080)**. Paired squared-error difference
+against Elo for `score_margin`: -2.91; simultaneous 95% CI [-5.89, +0.07]; naive 95% CI [-5.46, -0.41]; Holm p 0.039; max-T p 0.029; better than Elo in 6 of 6 seasons (per-season RMSE in `rating_confirm.md`).
 
-Disclosures that will accompany the result:
+**Not run on 2016-2021:** B0 or B0 + F1 log loss; any classifier for any feature group (the 11 screening run records in `experiments/phase2/runs/` all have `window: tune`); any total, residual-dependence or distribution-shape
+statistic; any margin model for B0 + F1. The Phase 2 report's sentence "the confirm window was never scored for any feature group" is therefore true for the family screening, but it is narrower than the window's actual exposure: W1 scored F1's rating there.
+Pooled descriptive statistics of 1999-2008 *outcomes* (margin and total distributions, correlations) were also inspected during the Phase 3 audit; no model was ever scored on those seasons.
 
-- F1 **did not pass Phase 2 screening** (log loss -0.0028, 6/7 seasons, Holm p 0.063, simultaneous upper bound +0.0002). It reaches confirm by explicit owner decision, not by the Phase 2 rule.
-- It was nominated after being the best of K = 10 on the tune window (winner's-curse risk), and the confirm window has already been used once at the rating level for the F1 *ratings* (margin squared error against Elo, -2.91, Holm p 0.039, 6/6
-  seasons). The confirm window is therefore not pristine for the rating question. It has never been scored for B0 + F1 log loss.
+### 8.2 What W1 influenced
+
+- **F1's design: not influenced.** The rating hyper-parameters (`half_life_days = 180`, `season_carry = 1.0`, `lambda = 2`) were frozen in commit `b6392f4` (2026-12-10 02:53:25Z) from tune-window results only, seven minutes before W1, and
+  `[ratings.frozen.score_margin]` has not changed in any later commit. F1's membership in the K = 10 screening family was declared in Step 0, before any scoring.
+- **F1's nomination as the single Phase 3 candidate: influenced.** F1 was nominated (decision D4) after W1 was known. F9 had a comparable tune-window result (-0.0018, Holm p 0.088) and was not nominated; F1 differed by having W1 as supporting
+  margin-level evidence. W1 is evidence about the very edge that B0 + F1 would add, measured on the very games a confirmation gate would score, so a later pass could not be separated from that selection.
+
+### 8.3 Finding
+
+**2016-2021 is not an independent confirmation window for F1.** The earlier text of this plan called it "not pristine for the rating question" but "never scored for B0 + F1 log loss", and kept a confirmation gate there. That treated the log-loss test as fresh
+when the margin-level result on the same games had already been seen and had informed the nomination. The gate is withdrawn.
+
+### 8.4 Policy consequences
+
+- The window is labelled **contaminated for F1**, and **partially exposed (scale and bias only) for margin comparisons involving Elo-based or score-ridge predictions**, because W1 revealed those numbers. It stays usable for questions W1 did not
+  touch: totals, residual dependence, distribution shape, the joint release gate. Each such use is logged (8.7) and is the only scoring the window will see.
+- F1 gets no confirmation gate in Phase 3 and cannot enter a validation slot on the strength of tune and confirm evidence. Nothing about F1 is tuned or changed; it remains exactly the frozen specification of Phase 2.
+- The Phase 2 report is not edited. This register is the correction of record; the Phase 2 record keeps its original wording.
+
+### 8.5 Alternatives (power figures are planning numbers)
+
+Planning figures use only the committed tune-window screening report: the F1 naive interval implies a per-game standard deviation of the paired log-loss difference of about 0.047 (n = 1,866), a one-sided 5% test, and a true effect equal to the tune estimate
+(-0.0028), which a winner's curse probably overstates. The second power figure assumes half that effect.
+
+| Option | What it is | n | Power (full / half effect) | Cost and risk |
+|---|---|---|---|---|
+| **A (recommended; default of this plan)** | No Phase 3 test. B0 stays the published win/margin model. F1 becomes a frozen, hash-registered **shadow** model logged beside B0 in the ledger and judged only on games after the freeze, with a pre-declared rule (8.6) | 364 by end of 2027; 1,770 games for 80% power | 30% / 14% by end of 2027 | Honest and cheap, but probably never conclusive for an effect this small (about 7,100 games, 26 seasons, if the true effect is half the tune estimate) |
+| B (owner decision D7) | One-shot backcast on 2005-2008: seasons never scored by any model, before F1's tuning and nomination, with observed game ends (1999-2004 are estimated). Thresholds unchanged, one look only | about 1,068 | 61% / 25% | Needs the owner to waive "warm-up never scored" for these four seasons for this single test; older era, shorter training history, Elo burn-in tail; a failure is ambiguous. Pass makes F1 eligible for a validation slot, nothing more |
+| C | Validation 2022-2023 as the single test | about 568 | 41% / 17% | Spends the reserve and a slot on a test that misses a tune-sized effect more often than not. Not recommended |
+| D | Drop F1 now | - | - | Simplest; discards the only borderline signal |
+
+### 8.6 F1 under Option A
+
+- At S2 a frozen `B0 + F1` artifact (live training rule of section 5, F1 ratings constants unchanged) is registered by hash **before the first entry is written**, and logged with `role = shadow` for every game that B0 logs. Shadow entries obey every
+  provenance and status rule of section 9, are never returned by the service as "the" prediction, and are never used to tune anything.
+- Decision rule, declared now: no evaluation before **1,770 official shadow-paired games** (about 6.6 seasons; the point where a true effect equal to the tune estimate would be detected 80% of the time). At that point apply the original thresholds,
+  unchanged: negative point estimate of the log-loss difference, one-sided paired cluster-bootstrap p < 0.05, at least 70% of seasons improved, and no worse margin squared error and CRPS. Until then F1 is reported as "not demonstrated", and no promotion
+  occurs unless the owner explicitly overrides, with that disclosure printed beside the result.
 - Cumulative variants logged so far: 86 (`experiments/phase2/variants_log.jsonl`); Phase 3 continues that counter.
 
-## 9. The prospective ledger (A3, D5, D2)
+### 8.7 Contemporaneous window-use log (new safeguard)
 
-Purpose: begin clean forward evidence. It is logging only: no tuning, selection or threshold ever depends on it. With 79 games left in 2026 it is too small to be statistical evidence; its first value is operational (proving the pipeline,
-provenance and timing rules).
+`experiments/phase3/window_use.jsonl` is append-only. The Phase 3 window-authorisation function writes an `authorised` line (UTC time, window, purpose, reason, candidate ids and hashes, comparison family, git commit, config hash) **before** any scoring and refuses to
+score if the line cannot be written; the run then appends a `completed` line with its run id. W1-W3 above are entered as `backfilled` lines so the register and the log agree. Phase 2's variants counter was backfilled for W1; that is not repeated.
+
+## 9. Input provenance and the prospective ledger (A3, D5, D2; strengthened after owner review 2026-12-10)
+
+### 9.1 Input provenance: point-in-time proof for every record
+
+Principle: a prediction may not use information that was unavailable at its declared `as_of`, and "available" must be *defensible per record*, not asserted for the snapshot as a whole. A snapshot generated after `as_of` is normal for an official
+prediction (it is created after the cutoff and before kickoff); it therefore contains post-`as_of` information, and the filters below, not the snapshot's date, are what keep that information out.
+
+**P1. Snapshot timing.** Every prediction records `data_snapshot_id`, `snapshot_created_at` and `data_horizon` (section 5). `snapshot_created_at <= issued_at` is verified against the stored manifest; a snapshot id that is not in the store is refused.
+`data_horizon` is used only as an upper bound on what the data can contain. It is never used as a record's availability time.
+
+**P2. Closed registry of availability bases.** Every record that can reach a feature carries a `basis` and a `known_at`. The registry is closed; anything else is `none`.
+
+| basis | Meaning | Where it exists today | Allowed in official? |
+|---|---|---|---|
+| `rule_event_lag` | event time observed from the data (play-by-play last play) plus a documented conservative lag (game end + 36 h). A *modelled* availability time, not an observation | `dim_game.result_available_at` with basis `rule_game_end_plus_buffer` (scores, Elo, prior-game roof) | Yes |
+| `rule_event_lag_estimated` | same rule, but the event time itself is a fallback estimate (kickoff + typical duration) | basis `rule_kickoff_plus_fallback` | Yes, counted and listed in `degraded` |
+| `source_timestamp` | the source's own timestamp for the record (injury report time, 2025+ depth-chart snapshot). A record whose latest modification time is after `as_of` is excluded; it is never assumed to have existed earlier in an earlier version | `injury_report.known_at_basis = source_timestamp`, `depth_chart` 2025+ | Yes (not used by B0) |
+| `observed_live` | our own refresh ledger: first seen in a genuine refresh (`fetch_kind = refresh`), `known_at = max(first_seen, event time)` | basis `observed_ingest`, `first_seen_live` | Yes |
+| `schedule_witnessed` | schedule and static facts (teams, kickoff, stadium, neutral site, game type, division flag, schedule-derived rest) have no per-record timestamps; they are current-state attributes. Established only if a **witness snapshot** completed before `as_of` holds identical values (P5) | `dim_game` static / pre-game columns | Yes, with a witness |
+| `initial_load_backfill` | any timestamp that comes from the first copy of a file | `data/v1/raw/...` first copies; `fetch_kind = initial_load` | **Never evidence of availability** |
+| `none` | availability cannot be established | untimed injury rows, weekly depth charts before 2025, anything else | Never: the record is unavailable |
+
+**P3. Per-record rule and a provenance table.** The builder returns, with every feature row, a provenance table: for each input the record ids, `basis`, `known_at`, plus counts of records excluded because `known_at >= as_of`, untimed, or
+`initial_load_backfill`. A record reaches a feature only if its basis is allowed and `known_at < as_of` strictly. `max_input_known_at` is **computed from this table**, not passed in from outside; the existing guard `assert_prediction_asof` then runs on it.
+
+**P4. Unverifiable records.** A record whose availability cannot be established is treated as unavailable: excluded, never imputed as healthy or zero, counted in the provenance table and listed in `degraded`. Where the model has no missing-value indicator for the
+affected feature (B0's `elo_diff`, `rest_diff`, `neutral_site`, `is_playoff`, `div_game`), the prediction is refused for official use (it stays provisional with `degraded`) or refused outright by the input guard, depending on whether any defensible value exists.
+Nothing is silently imputed.
+
+**P5. No post-`as_of` information, including mutable current-state attributes.** Result, roof and similar records are kept out by P3. Schedule attributes are different: they are overwritten in place, so their current value need not be their value at `as_of`.
+An official prediction therefore requires a **witness**: the most recent snapshot with `snapshot_created_at < as_of` must contain identical values for every schedule field the prediction used (teams, `kickoff_utc`, stadium, neutral site, game type, division flag,
+`home_rest`, `away_rest`). Identical values -> basis `schedule_witnessed` with the witness's creation time as `known_at`. A missing witness, a missing game in the witness, or any difference -> the schedule is unwitnessed, the entry stays provisional, and the
+reason is listed. The final cutoff itself is computed from the witnessed kickoff. For historical evaluation only the final schedule exists; this is a stated limitation (a flexed kickoff or rest day is taken at its final value), not a hidden one.
+
+**P6. Value vintage.** Values in a snapshot are those current at the snapshot's data horizon. For B0's inputs (final scores, schedule, roof of past games) revision is negligible. Play-by-play-derived and injury-derived inputs are subject to re-scraping and
+regenerated models (docs/EPA_MEASUREMENT.md) and are **not allowed in a live official prediction** in Phase 3; only B0's inputs are. The snapshot id pins the vintage of each entry.
+
+**P7. Reproducibility without the store.** `data/` is git-ignored and the container is ephemeral, so snapshot blobs may not survive. Every ledger entry therefore embeds an **input extract**: the feature row (values and indicators); each team's Elo with its source game id,
+`known_at` and basis; the previous-game ids and kickoffs behind the rest values; the roof-history source ids behind `indoor_prior`; the schedule fields, their hash and the witness snapshot id; and the model artifact id. The prediction must be recomputable from the extract and
+the artifact alone, and from the snapshot when it is still available.
+
+**P8. Audit.** `nflpred predict audit` verifies, for every entry: the hash chain; `as_of <= issued_at` and `snapshot_created_at <= issued_at`; the status rule; that every extract record has an allowed basis and `known_at < as_of`; that the prediction recomputes bit-for-bit from
+the extract and the artifact; and, against any later snapshot, that the schedule fields of an official entry did not change (`schedule_changed_after_issue` is reported, and such an entry is excluded from scoring).
+
+### 9.2 The prospective ledger
+
+Purpose: begin clean forward evidence. It is logging only: no tuning, selection or threshold ever depends on it. With 79 games left in 2026 it is too small to be statistical evidence; its first value is operational (proving the pipeline, provenance and timing rules).
 
 | Field | Meaning |
 |---|---|
 | `entry_hash`, `prev_hash` | Hash chain over the canonical JSON of each entry; tampering or deletion is detectable |
-| `game_id`, `season`, `week`, `kickoff_utc`, `final_cutoff_utc` | The game and its timing |
+| `game_id`, `season`, `week`, `kickoff_utc`, `final_cutoff_utc` | The game and its timing (the cutoff from the witnessed kickoff) |
+| `role` | `primary` (what the service returns) or `shadow` (logged for later evaluation, e.g. F1; never returned as the prediction) |
 | `status` | `provisional` or `official` (computed, section 5) |
-| `issued_at` | Real system-clock UTC at write time |
-| `as_of` | Information time; `as_of <= issued_at` |
+| `issued_at`, `as_of` | Real system-clock UTC at write time; the information time (section 5) |
+| `data_snapshot_id`, `snapshot_created_at`, `data_horizon`, `witness_snapshot_id` | The snapshot used, its timing and the schedule witness |
 | `model_id`, `model_name`, `train_seasons`, `code_commit` | The artifact content hash and what trained it |
-| `data_snapshot_id`, `snapshot_completed_at` | The Phase 1 snapshot used |
-| `feature_hash`, `games_ahead_home`, `games_ahead_away`, `projection`, `degraded`, `evidence_tier` | Inputs and honesty flags |
+| `feature_hash`, `input_extract`, `provenance_summary` | The features, the P7 extract, and counts by basis (excluded after `as_of`, untimed, estimated) |
+| `games_ahead_home`, `games_ahead_away`, `projection`, `degraded`, `evidence_tier` | Honesty flags |
 | `outputs` | B0 `p_home_win`, `margin_mean`, `margin_sd`; the historical-baseline total labelled `baseline_historical`; scores and score intervals withheld until section 6.4 passes |
 
 Rules:
 
 - **No backdating.** The CLI has no clock override. Tests use an injectable clock against a temporary ledger; entries made with a simulated clock cannot be written to the real ledger path.
-- **Official only inside the window** [final cutoff, kickoff), with the full section 5 conditions. After kickoff nothing is written for that game. Missed windows stay missing.
-- **Many provisional entries per game are allowed; at most one official entry.** Revision stability (how much predictions change between provisional and official) is analysed. Only official entries are ever scored, informationally.
+- **Official only inside the window** [final cutoff, kickoff), with every section 5 condition. After kickoff nothing is written for that game. Missed windows stay missing.
+- **Many provisional entries per game are allowed; at most one official entry per role.** Revision stability (how much predictions change between provisional and official) is analysed. Only official entries are ever scored, informationally.
 - **Replays are not ledger entries.** Historical replays are written under `experiments/phase3/`, flagged `replay` with a simulated `as_of`.
 - **Durability.** The ledger is a git-tracked append-only file (`experiments/ledger/predictions.jsonl`), and ledger commits are pushed so the commit time is independent evidence. The repository cannot make an unattended run happen:
   an official entry exists only if the command actually runs between the final cutoff and kickoff, by a person or by a scheduled task the owner authorises. Nothing in this plan promises official entries for any specific week.
+  Whether a data refresh, build and snapshot can complete inside the 90-minute window has **not been measured** and is a gate item for S2.
 - **Input guard** (closes silent failure B): a feature never missing in training but missing at prediction raises `MissingInputError` (no prediction, no ledger entry), and an unseen team raises. Features that were missing in training keep their indicator and
   are allowed. Nothing is silently imputed.
 
@@ -238,10 +346,10 @@ Rules:
 
 | Window | Seasons | Phase 3 use |
 |---|---|---|
-| Warm-up | 1999-2008 | Elo burn-in; 2003-2008 also residual-pool members (6.3); never scored or reported as results |
+| Warm-up | 1999-2008 | Elo burn-in; 2003-2008 also residual-pool members (6.3); never scored or reported as results (2005-2008 only for F1 Option B, if the owner waives this, once) |
 | Tune | 2009-2015 | Diagnostics, baseline selection, T1 tuning, distribution-family choice, dependence study. Never the live training limit |
-| Confirm | 2016-2021 | The F1 gate, the baseline-beating rule, the family re-check, the joint release gate. Used once per declared comparison |
-| Validation | 2022-2023 | At most three hash-registered frozen candidates, each once, trained on seasons < 2022. Skipped entirely if no candidate passes confirm |
+| Confirm | 2016-2021 | The baseline-beating rule for totals and scores, the family re-check, the joint release gate. **Contaminated for F1** and partially exposed (scale and bias only) for Elo-based and score-ridge margin comparisons (section 8). Used once per declared comparison, each logged before scoring (8.7) |
+| Validation | 2022-2023 | At most three hash-registered frozen candidates, each once, trained on seasons < 2022. A candidate needs a pass on an uncontaminated window; F1 is not eligible unless the owner decides otherwise (8.5). Skipped entirely if nothing qualifies |
 | Contaminated | 2024-2025 | One descriptive report after freeze (D6), logged in `lockbox_access.jsonl` as `pristine: false`, never for selection |
 | Live | 2026+ | Informational ledger only; nothing is tuned |
 
@@ -259,7 +367,8 @@ Rules:
 | Residual pool | out-of-sample only, expanding, from season 2003 through S - 1 |
 | Empirical-family adoption | >= 1.0% energy-score reduction on tune and confirm, CI excludes 0 on confirm, >= 70% of seasons, no CRPS or coverage degradation |
 | Coverage levels / tolerance | 50/80/90%; pooled +-2 binomial SE, per-season +-3 SE |
-| Beat-the-baseline / F1 gate | positive point estimate; Holm p < 0.05; >= 70% of seasons; F1 also no worse on margin |
+| Beat-the-baseline rule (totals, scores) | positive point estimate; Holm p < 0.05; >= 70% of seasons |
+| F1 shadow evaluation | not before 1,770 official shadow-paired games; then the original thresholds unchanged (negative estimate, one-sided p < 0.05, >= 70% of seasons, margin no worse) |
 | T1 grid | 24 configurations, objective tune walk-forward total RMSE |
 | Win-logit temperature | allowed only if tune calibration slope is outside [0.9, 1.1] (B0's Phase 2 slope was 1.06) |
 | Bootstrap | n = 4000, level 0.95, clusters (season, week) |
@@ -286,6 +395,7 @@ Create:
 |---|---|
 | `config/phase3.toml` | Pre-registered constants (section 10), family K3, windows by reference, live-training rule, ledger settings. Committed before any scoring |
 | `nflpred/predictions/artifact.py` | Fitted-model artifact, content-hash `model_id`, registry, refusal of rows violating section 5 |
+| `nflpred/predictions/inputs.py` | Closed availability-basis registry, provenance table, schedule witness, data-horizon derivation from the raw sidecars, input extract (section 9.1) |
 | `nflpred/predictions/guard.py` | Input guard, `games_ahead`, status computation |
 | `nflpred/predictions/engine.py` | `predict` implementation behind the existing Protocol; provisional/official issuance |
 | `nflpred/predictions/ledger.py` | Append-only hash-chained ledger with the section 9 rules |
@@ -293,9 +403,9 @@ Create:
 | `nflpred/evaluation/distribution.py` | CRPS, energy score, interval score, coverage, PIT, residual pools |
 | `nflpred/evaluation/market.py` | Evaluation-only isolated market reader |
 | `nflpred/evaluation/phase3_splits.py` | Window authorisation for Phase 3 (modelled on `phase2_splits.py`; adds the residual-pool authorisation and the contaminated-descriptive purpose; Phase 0/2 guards untouched) |
-| `nflpred/evaluation/phase3_suite.py`, `cli_phase3.py` | Baselines, T1, F1 gate, joint gates, reports; `nflpred phase3 ...` and `nflpred predict ...` commands |
+| `nflpred/evaluation/phase3_suite.py`, `cli_phase3.py` | Baselines, T1, joint gates, F1 shadow evaluator, reports; `nflpred phase3 ...` and `nflpred predict ...` commands (including `predict audit`) |
 | `nflpred/features/drives.py`, Phase 1-style table | Only if the T2 gate is met |
-| `experiments/phase3/`, `experiments/ledger/`, `experiments/models/`, `docs/PHASE3_REPORT.md` | Reports, ledger, artifacts |
+| `experiments/phase3/` (reports, `window_use.jsonl`), `experiments/ledger/`, `experiments/models/`, `docs/PHASE3_REPORT.md` | Reports, the contemporaneous window-use log (8.7), ledger, artifacts |
 | `tests/test_phase3_*.py` | Section 13 |
 
 Modify (additively): `nflpred/predictions/types.py` (D3: new optional fields `issued_at`, `as_of`, `data_snapshot_id`, `model_id`, `status`, `games_ahead_*`, total/score/interval fields, `withheld_reason`, `schema_version`;
@@ -310,11 +420,21 @@ Dependencies: **none new.** `statistics.NormalDist` and `math.erf` cover Gaussia
 - Identities: H - A = M and H + A = T for all families; win probability monotone in M; intervals nest (50 within 80 within 90); quantiles monotone; implied H/A covariance matches Sigma.
 - Joint distribution: synthetic data with planted correlation (0.0, +0.3, -0.3) is recovered and the independent comparator is rejected when it should be; planted non-linear dependence is caught by the diagnostics and kept by the empirical family.
 - Metric correctness: CRPS against numerical integration; energy score against a brute-force estimate; coverage against a synthetic truth within binomial tolerance; residual pools contain no in-sample residual (planted test).
+- **Point-in-time proof (section 9.1).** Each has a negative control showing it would fail if the guard were removed.
+  - *Planted future records:* for a set of games and `as_of` times, add records that became available or were first observed after `as_of` (a result whose availability is >= `as_of`, a game played after `as_of`, a prior-game roof record, injury rows, rows
+    with an `initial_load` timestamp) to the data; the feature row, `feature_hash`, probabilities and provenance table are bit-identical with and without them. The same records placed *before* `as_of` do change the prediction (so the test can fail).
+  - *Late snapshot:* an official-style prediction built from a snapshot that contains post-`as_of` data equals the prediction built from data truncated to what existed at `as_of`, for many (game, `as_of`) pairs across seasons.
+  - *Backfill is never evidence:* a record whose only timestamp is an `initial_load` fetch time is unavailable; deriving a `known_at` from an `initial_load` `fetched_at` raises; a `refresh`-ledger record with the same time is available (control).
+  - *Mutation:* moving any used record's availability across `as_of` flips the feature, and `assert_known_by` fails on a forged `known_at`.
+  - *Schedule witness:* a changed kickoff, teams, neutral flag or rest between the witness and the issue snapshot, a missing witness, or a game absent from the witness leaves the entry provisional; unchanged values yield `schedule_witnessed`.
+  - *Provenance completeness:* every feature row has a provenance entry for every input, and `max_input_known_at < as_of` is computed from it, not supplied.
+  - *Unverifiable inputs:* an input with basis `none` is excluded and listed in `degraded`; a B0 feature with no indicator and no defensible value makes the prediction non-official or refused, never imputed.
+  - *Audit:* `predict audit` recomputes every entry bit-for-bit from its extract and artifact alone and flags any entry whose later schedule changed.
 - Leakage and replay: scrambling post-cutoff data leaves predictions unchanged; a prediction from the full store at `as_of = t` equals one from a store truncated at `t`; as-of mode at a game's final cutoff reproduces the `final` frame row to 1e-12.
 - Training window: the live fit refuses rows with `season >= Y` or `result_available_at >= as_of`; the evaluation harness refuses to score an artifact on any season in its `train_seasons`.
 - Artifacts: a save/load round trip is bit-identical; the B0 artifact for season S reproduces the frozen walk-forward B0 probabilities exactly.
 - Guard and projection: NaN in a never-missing feature and an unseen team raise; `games_ahead` correct for weeks 14-18 of the current snapshot; projections can never be official.
-- Status and ledger: official is refused before the cutoff, at or after kickoff, with an early snapshot, or with `games_ahead > 0`; `as_of <= issued_at`; no clock override on the CLI; a simulated-clock entry cannot reach the real ledger; the hash chain
+- Status and ledger: official is refused before the cutoff, at or after kickoff, when `data_horizon` is before the cutoff, when `snapshot_created_at` is after `issued_at`, without a witness, or with `games_ahead > 0`; `as_of <= issued_at`; no clock override on the CLI; a simulated-clock entry cannot reach the real ledger; the hash chain
   detects edits, reordering and deletion; at most one official entry per game; nothing is written after kickoff.
 - Isolation: AST test that no module under `nflpred/models`, `nflpred/features` or `nflpred/predictions` imports the market reader or reads market tables; no I/O, network, database or FastAPI imports in `predictions/`.
 - Reserves: validation scoring requires a hash-registered frozen candidate list of at most three; contaminated and live scoring are unreachable except through the purposes in section 10; shuffled-outcome placebos show no skill for every Phase 3 candidate.
@@ -325,13 +445,13 @@ Dependencies: **none new.** `statistics.NormalDist` and `math.erf` cover Gaussia
 | Step | Work | Gate |
 |---|---|---|
 | S0 | Save this plan with the decisions (this document) | Committed and pushed |
-| S1 | `config/phase3.toml` (constants only); `ARCHITECTURE.md` refresh; artifact/registry, input guard, `games_ahead`, as-of builder mode, additive types; the live B0 artifact trained on 1999-2025 | **G1:** deterministic engine predicts all 79 unplayed 2026 games from the current snapshot with correct flags; round trip and replay tests pass; 28/28 intact |
-| S2 | Ledger, `nflpred predict` commands, first **provisional** entries for the unplayed games | **G2:** owner reviews the entries and the official-eligibility rule before official issuance is enabled |
+| S1 (authorised) | `config/phase3.toml` (constants only); `ARCHITECTURE.md` refresh; availability-basis registry, provenance table and data-horizon derivation (`inputs.py`); artifact/registry, input guard, `games_ahead`, as-of builder mode, additive types; the live B0 artifact trained on 1999-2025 (fitting only: nothing is scored); the section 13 point-in-time tests that apply below the ledger | **G1:** deterministic engine predicts all 79 unplayed 2026 games from the current snapshot with correct flags and a provenance table; planted-future, late-snapshot, backfill and mutation tests pass; round trip and tune-window parity tests pass; 28/28 intact. **Stop for owner review.** |
+| S2 (**held until D7 and D8 are approved**) | Ledger, `nflpred predict` commands including `audit`, the frozen shadow artifact (Option A), first **provisional** entries for the unplayed games; measure whether refresh + build + snapshot fits inside the 90-minute window | **G2:** owner reviews the entries and the official-eligibility rule before official issuance is enabled |
 | S3 | `joint.py`: heads, distribution families, identities, synthetic tests | Identity and synthetic-recovery tests pass |
 | S4 | Evaluation modules, residual pools, isolated market reader, placebos | Metric-correctness and placebo tests pass |
 | S5 | **Tune window only:** baselines, T1 tuning, dependence study, Gaussian vs empirical, B0 margin RMSE, T2 gate | **G3:** owner reviews the tune report before any confirm scoring |
 | S6 | Drives table (only if the T2 gate was met) | Phase 1 validation extended; otherwise skipped |
-| S7 | **Confirm window, once per declared comparison:** F1 gate, baseline-beating rule, family re-check, joint release gate, B0 and market comparisons | **G4:** owner reviews pass/fail and the freeze list |
+| S7 | **Confirm window, once per declared comparison, each logged before scoring (8.7):** baseline-beating rule for totals and scores, family re-check, joint release gate, B0 and market comparisons. No F1 gate | **G4:** owner reviews pass/fail and the freeze list |
 | S8 | Validation, at most three frozen candidates, once each | Skipped if nothing passes confirm; owner confirms the hash-registered list first |
 | S9 | Contaminated descriptive report (D6), report, docs, final verification, push | Everything green; the report states plainly which outputs are published, withheld or baseline |
 
@@ -343,7 +463,8 @@ A failed test, a failed gate or a design question stops the work for an owner de
 - **Consistency.** All identities hold exactly. Withheld outputs are `None` with a reason, never zero-filled.
 - **Quality on confirm.** Published win probabilities are within +0.002 log loss of B0 (non-inferiority); published margin and total intervals meet the section 6.4 coverage tolerances; every published model output has beaten its baseline under section 7,
   otherwise the baseline is published and labelled.
-- **F1.** Passes the section 8 gate unchanged or is dropped and reported "not demonstrated".
+- **F1.** Reported "not demonstrated". It is not promoted in Phase 3 unless the owner chooses Option B and it passes that one-shot test, or overrides explicitly with the disclosure of section 8.6.
+- **Provenance.** Every prediction can be audited: `as_of <= issued_at`, `snapshot_created_at <= issued_at`, every input has an allowed basis and `known_at < as_of`, the schedule is witnessed for official entries, and every entry recomputes from its extract and artifact. No `initial_load` timestamp is ever used as availability evidence.
 - **Reserves and baselines.** B0 and legacy files unchanged; validation used at most once with at most three frozen candidates, or explicitly not used; 2024-2025 never used for selection; nothing tuned on 2026.
 - **Ledger.** Every entry carries real `issued_at`, `as_of`, `model_id` and `data_snapshot_id`; no official entry exists outside its window; no backfill; ledger commits pushed.
 - **Honest reporting.** The report restates the stop-rule outcome, reports B0-relative and market-relative results separately, and says which outputs are published, withheld or baseline.
@@ -351,7 +472,10 @@ A failed test, a failed gate or a design question stops the work for an owner de
 ## 16. Risks and expected outcomes
 
 - Totals are close to unpredictable (the market beats a constant by 0.56 points). The most likely outcome is "baseline total published, no demonstrated model skill". That is an acceptable result.
-- F1 failed Phase 2 screening and is a post-hoc nomination; failing the confirmation gate is a plausible, acceptable outcome.
+- F1 failed Phase 2 screening, is a post-hoc nomination, and cannot be confirmed on an independent window now. Even prospectively, a true effect near the tune estimate needs about 1,770 games and one half that size about 7,100; "not demonstrated" may be its permanent state.
+- Whether data refresh, build and snapshot fit inside the 90-minute window before kickoff is unmeasured. If they do not, official entries are impossible and the ledger will hold provisional entries only; that is a real operational finding, not a failure to be papered over.
+- The store (`data/`) is git-ignored and the container is ephemeral, so snapshot blobs may not survive; the in-ledger input extract (P7) is what keeps entries auditable.
+- Schedule changes after issue (flexed kickoffs) can invalidate an official entry in hindsight; the audit flags and excludes them.
 - The joint gate may fail, leaving score intervals withheld while margin and total intervals are published.
 - The ledger needs a process to run inside the final-cutoff window; the container is ephemeral, so entries must be committed and pushed. The first final cutoff is 2026-12-13 16:30Z; official entries for week 14 exist only if S1-S2 are complete and the command runs in that window.
 - The market capture time is unknown, so every market comparison is an upper-bound benchmark.

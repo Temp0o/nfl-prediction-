@@ -1,0 +1,72 @@
+# Phase 3 settings: CONSTANTS ONLY, declared before any Phase 3 scoring (docs/PHASE3_PLAN.md section 10).
+# Changing a value after a result has been seen is a protocol violation. config/default.toml and config/phase2.toml are not modified;
+# their windows and frozen rating constants are used by reference.
+
+[plan]
+document = "docs/PHASE3_PLAN.md"
+amended = "2026-12-10"            # F1 gate withdrawn, provenance rules strengthened
+
+[windows]
+source = "config/phase2.toml"     # [windows] there is authoritative: tune, confirm, validation, contaminated, live_start
+
+[live_training]
+# The live model for season Y is the frozen B0 recipe fitted ONCE on every game of seasons first_season .. Y-1 (docs section 5).
+first_season = 1999
+classifier_excludes_ties = true
+refit = "once_per_season"
+# A training row is used only if its result became available strictly before the prediction's as_of.
+
+[status]
+final_minutes_before_kickoff = 90          # must equal [asof] final_minutes_before_kickoff in config/default.toml (asserted by a test)
+official_requires_schedule_witness = true
+official_requires_games_ahead_zero = true
+
+[availability]
+allowed_official_bases = ["rule_event_lag", "rule_event_lag_estimated", "source_timestamp", "observed_live", "schedule_witnessed"]
+never_evidence = ["initial_load_backfill", "none"]
+
+[baselines]
+trailing_seasons = 3                        # Bt1
+shrink_games = 8                            # Bt2, Bh1
+
+[residual_pool]
+start_season = 2003                         # first season with at least four earlier training seasons
+
+[distribution]
+adoption_min_relative_gain = 0.01           # empirical family replaces Gaussian only for >= 1.0% energy-score reduction
+adoption_min_season_share = 0.70
+
+[coverage]
+levels = [0.5, 0.8, 0.9]
+pooled_tolerance_se = 2.0
+season_tolerance_se = 3.0
+
+[calibration]
+temperature_allowed_if_slope_outside = [0.9, 1.1]
+
+[inference]
+bootstrap_n = 4000
+ci_level = 0.95
+holm_alpha = 0.05
+min_season_consistency = 0.70
+
+[t1_grid]                                   # tuned on the TUNE window only, objective walk-forward total RMSE
+half_life_days = [180, 365, 730]
+season_carry = [0.6, 1.0]
+lambda = [2, 6, 18, 54]
+
+[f1_shadow]
+frozen_ratings = "config/phase2.toml [ratings.frozen.score_margin]"
+min_official_paired_games = 1770            # no evaluation before this many official shadow-paired games
+
+[family]
+# The Phase 3 comparison family (K3). Adding a comparison requires a commit BEFORE it is run.
+version = 1
+comparisons = [
+  "total_T1_vs_best_baseline",
+  "home_score_vs_best_baseline",
+  "away_score_vs_best_baseline",
+  "margin_B0_vs_constant",
+  "distribution_empirical_vs_gaussian_energy",
+  "joint_dependence_vs_independent_energy",
+]

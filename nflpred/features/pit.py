@@ -51,6 +51,7 @@ class BuildContext:
     team_game: pd.DataFrame | None = None   # post-game team statistics; reach them only through availability (stats tier)
     qb_game: pd.DataFrame | None = None     # post-game per-quarterback statistics and starter flags (stats tier); same rule
     injuries: tuple | None = None           # (status, rows) from PregameData.injuries_asof(cutoff): reports already limited to known_at < cutoff
+    schedule: pd.DataFrame | None = None    # as-of mode only: every scheduled game (id, season, kickoff, teams, is_played, game_end_utc), for `games_ahead`
     scratch: dict = field(default_factory=dict, init=False, compare=False, repr=False)   # per-context memo shared by groups; replaced with the context
 
 
@@ -69,6 +70,34 @@ def make_context(dim_game: pd.DataFrame, cutoff: str, p2: Phase2Cfg, asof: AsOfC
         raise LeakageError("a played game has no availability time")
     return BuildContext(targets=targets, history=history, cutoff=cutoff, rule=rule, p2=p2, asof=asof, team_game=team_game,
                         qb_game=qb_game, injuries=injuries)
+
+
+def make_asof_context(dim_game: pd.DataFrame, as_of, p2: Phase2Cfg, asof: AsOfCfg, rule: ScoreRule = PHASE1_RULE,
+                      team_game: pd.DataFrame | None = None, qb_game: pd.DataFrame | None = None,
+                      injuries: tuple | None = None) -> BuildContext:
+    """As-of mode (docs/PHASE3_PLAN.md section 5): one cutoff, `as_of`, for every target, and the targets are the games that have NOT kicked
+    off by `as_of`. Everything else is the Phase 2 machinery unchanged: a result reaches a feature only if its availability time is strictly
+    before `as_of`. A game's `final` frame row equals the as-of row computed at that game's own final cutoff (tested to 1e-12)."""
+    as_of = pd.Timestamp(as_of)
+    if as_of.tzinfo is None:
+        raise ValueError("as_of must be timezone-aware (UTC): naive timestamps hide leakage bugs")
+    as_of = as_of.tz_convert("UTC")
+    dg = dim_game.sort_values(["gameday", "game_id"], kind="stable").reset_index(drop=True)
+    avail = game_availability(dg, rule, p2)
+    upcoming = dg["kickoff_utc"] > as_of
+    targets = dg.loc[upcoming, _schedule_columns()].copy().reset_index(drop=True)
+    targets["cutoff_utc"] = as_of
+    # A result can only be known after its game has ended, so a game that had not ended at as_of is dropped from the history BEFORE any
+    # feature code runs. A snapshot generated later (which holds those games) and one that stopped at as_of therefore give the same context.
+    played = dg[dg["is_played"].fillna(False).astype(bool) & (dg["game_end_utc"] < as_of)]
+    if played.empty:
+        raise ValueError(f"no game had ended by as_of {as_of}: there is no history to predict from")
+    history = played.merge(avail, on="game_id", validate="1:1")
+    if history["stats_available_at"].isna().any() or history["score_available_at"].isna().any():
+        raise LeakageError("a played game has no availability time")
+    schedule = dg[["game_id", "season", "kickoff_utc", "home_team", "away_team", "is_played", "game_end_utc"]].copy()
+    return BuildContext(targets=targets, history=history, cutoff="asof", rule=rule, p2=p2, asof=asof, team_game=team_game,
+                        qb_game=qb_game, injuries=injuries, schedule=schedule)
 
 
 def available_prefix(chain: pd.DataFrame, targets: pd.DataFrame, key: str):

@@ -4,6 +4,9 @@ Two kinds of forecast exist and they are different TYPES with different id prefi
 
   OfficialPrediction  id `off-...`  what the system would publish for a game at a cutoff. Built only from information known strictly
                                     before that cutoff; the as-of rule is checked when the object is constructed and a violation raises.
+                                    Schema version 2 (Phase 3) adds a `status`: an `official` record carries `off-` and is only possible
+                                    inside the game's window [final cutoff, kickoff); everything else is `provisional`, carries `prv-`
+                                    and can never be mistaken for it. Version 1 records (no new fields) still verify unchanged.
   ScenarioPrediction  id `scn-...`  a what-if: an official prediction plus explicit, listed assumptions. It is never a forecast, carries
                                     `is_official = False`, and can only be created by `predictions.scenario`, which has no handle to
                                     any official record.
@@ -24,9 +27,16 @@ from typing import Any
 from ..data.asof import LeakageError
 
 OFFICIAL_PREFIX = "off-"
+PROVISIONAL_PREFIX = "prv-"
 SCENARIO_PREFIX = "scn-"
 CUTOFFS = ("early", "final")
-EVIDENCE_TIERS = ("not_demonstrated", "dev_significant", "validation_consistent", "live_accumulating")
+SCHEMA_VERSION = 2
+STATUSES = ("provisional", "official")
+ROLES = ("primary", "shadow")
+EVIDENCE_TIERS = ("baseline", "not_demonstrated", "dev_significant", "validation_consistent", "live_accumulating")
+# Fields added in schema version 2. A version 1 record must hold their defaults and they are left out of its content hash, so v1 ids still verify.
+V2_FIELDS = ("schema_version", "status", "role", "issued_at", "as_of", "data_snapshot_id", "snapshot_created_at", "data_horizon",
+             "witness_snapshot_id", "model_id", "games_ahead_home", "games_ahead_away", "projection")
 
 
 class ContractError(ValueError):
@@ -111,15 +121,41 @@ class OfficialPrediction:
     factors: tuple[FactorContribution, ...] = ()
     degraded: tuple[str, ...] = ()    # inputs that were unavailable/missing and how that was handled (never silent)
     evidence_tier: str = "not_demonstrated"
+    # ---- schema version 2 (Phase 3): provenance and status. All optional so that version 1 records are unchanged.
+    schema_version: int = 1
+    status: str = "official"
+    role: str = "primary"
+    issued_at: datetime | None = None            # real wall-clock time the prediction was computed and written
+    as_of: datetime | None = None                # information time: every input known strictly before it
+    data_snapshot_id: str | None = None
+    snapshot_created_at: datetime | None = None
+    data_horizon: datetime | None = None         # latest fetch time in the snapshot: bounds what the data can contain, proves nothing about first availability
+    witness_snapshot_id: str | None = None       # earlier snapshot that holds identical schedule facts
+    model_id: str | None = None                  # content hash of the fitted model artifact
+    games_ahead_home: int | None = None
+    games_ahead_away: int | None = None
+    projection: bool = False
     is_official: bool = field(default=True, init=False)
+
+    def _prefix(self) -> str:
+        return OFFICIAL_PREFIX if self.status == "official" else PROVISIONAL_PREFIX
 
     def __post_init__(self) -> None:
         for name in ("cutoff_utc", "kickoff_utc", "max_input_known_at"):
             object.__setattr__(self, name, utc(getattr(self, name)))
-        if not self.prediction_id.startswith(OFFICIAL_PREFIX):
-            raise ContractError(f"an official prediction id must start with {OFFICIAL_PREFIX!r}, got {self.prediction_id!r}")
-        if self.cutoff not in CUTOFFS:
-            raise ContractError(f"cutoff must be one of {CUTOFFS}")
+        for name in ("issued_at", "as_of", "snapshot_created_at", "data_horizon"):
+            if getattr(self, name) is not None:
+                object.__setattr__(self, name, utc(getattr(self, name)))
+        if self.status not in STATUSES:
+            raise ContractError(f"status must be one of {STATUSES}")
+        if self.role not in ROLES:
+            raise ContractError(f"role must be one of {ROLES}")
+        object.__setattr__(self, "is_official", self.status == "official")
+        if not self.prediction_id.startswith(self._prefix()):
+            raise ContractError(f"a {self.status} prediction id must start with {self._prefix()!r}, got {self.prediction_id!r}")
+        self._check_version()
+        if self.cutoff not in CUTOFFS + (("asof",) if self.schema_version >= 2 and self.status == "provisional" else ()):
+            raise ContractError(f"cutoff must be one of {CUTOFFS} (a provisional version 2 record may also use 'asof')")
         if self.evidence_tier not in EVIDENCE_TIERS:
             raise ContractError(f"evidence_tier must be one of {EVIDENCE_TIERS}")
         if not (self.p_home_win is not None and math.isfinite(self.p_home_win) and 0.0 < self.p_home_win < 1.0):
@@ -134,13 +170,61 @@ class OfficialPrediction:
         object.__setattr__(self, "factors", tuple(self.factors))
         object.__setattr__(self, "degraded", tuple(self.degraded))
 
+    def _check_version(self) -> None:
+        defaults = {"schema_version": 1, "status": "official", "role": "primary", "issued_at": None, "as_of": None, "data_snapshot_id": None,
+                    "snapshot_created_at": None, "data_horizon": None, "witness_snapshot_id": None, "model_id": None, "games_ahead_home": None,
+                    "games_ahead_away": None, "projection": False}
+        if self.schema_version == 1:
+            used = [k for k, v in defaults.items() if getattr(self, k) != v]
+            if used:
+                raise ContractError(f"a schema version 1 record cannot carry {used}; use schema_version=2")
+            return
+        if self.schema_version != SCHEMA_VERSION:
+            raise ContractError(f"unknown schema_version {self.schema_version!r}")
+        missing = [k for k in ("issued_at", "as_of", "data_snapshot_id", "snapshot_created_at", "data_horizon", "model_id",
+                               "games_ahead_home", "games_ahead_away") if getattr(self, k) is None]
+        if missing:
+            raise ContractError(f"a version 2 prediction needs {missing}")
+        if self.as_of > self.issued_at:
+            raise LeakageError(f"as_of {iso(self.as_of)} is after issued_at {iso(self.issued_at)}")
+        if self.snapshot_created_at > self.issued_at:
+            raise LeakageError(f"the snapshot was created at {iso(self.snapshot_created_at)}, after the prediction was issued at {iso(self.issued_at)}")
+        if self.issued_at >= self.kickoff_utc:
+            raise LeakageError("a prediction cannot be issued at or after kickoff")
+        if self.projection != (self.games_ahead_home > 0 or self.games_ahead_away > 0):
+            raise ContractError("`projection` must be true exactly when a team has unplayed games ahead")
+        if self.status == "official":
+            problems = []
+            if self.cutoff != "final":
+                problems.append("an official prediction is built at the final cutoff")
+            if self.issued_at < self.cutoff_utc:
+                problems.append(f"issued at {iso(self.issued_at)}, before its final cutoff {iso(self.cutoff_utc)}")
+            if self.as_of != self.cutoff_utc:
+                problems.append("official as_of must equal the final cutoff")
+            if self.data_horizon < self.cutoff_utc:
+                problems.append(f"the data horizon {iso(self.data_horizon)} is before the cutoff {iso(self.cutoff_utc)}: the data could not contain everything known by then")
+            if self.projection:
+                problems.append("a projection (games ahead) is never official")
+            if not self.witness_snapshot_id:
+                problems.append("official predictions need a schedule witness snapshot")
+            if problems:
+                raise LeakageError("cannot be official: " + "; ".join(problems))
+        else:
+            if self.cutoff != "asof" or self.cutoff_utc != self.as_of:
+                raise ContractError("a provisional version 2 record has cutoff 'asof' and cutoff_utc == as_of")
+            if self.as_of > self.data_horizon:
+                raise LeakageError("provisional as_of cannot be later than the data horizon")
+
     def _payload(self) -> dict:
         d = to_jsonable(self)
         d.pop("prediction_id")
+        if self.schema_version == 1:                 # keep v1 content hashes exactly as they were issued
+            for k in V2_FIELDS:
+                d.pop(k, None)
         return d
 
     def expected_id(self) -> str:
-        return content_id(OFFICIAL_PREFIX, self._payload())
+        return content_id(self._prefix(), self._payload())
 
     def verify(self) -> bool:
         return self.prediction_id == self.expected_id()
@@ -148,7 +232,8 @@ class OfficialPrediction:
     @classmethod
     def create(cls, **kw) -> "OfficialPrediction":
         """Build with the content-derived id (the only way to get an id that verifies)."""
-        draft = cls(prediction_id=OFFICIAL_PREFIX + "0" * 20, **kw)
+        prefix = OFFICIAL_PREFIX if kw.get("status", "official") == "official" else PROVISIONAL_PREFIX
+        draft = cls(prediction_id=prefix + "0" * 20, **kw)
         return replace(draft, prediction_id=draft.expected_id())
 
     def to_dict(self) -> dict:
@@ -157,8 +242,9 @@ class OfficialPrediction:
     @classmethod
     def from_dict(cls, d: dict) -> "OfficialPrediction":
         d = dict(d)
-        if d.pop("is_official", True) is not True:
-            raise ContractError("not an official prediction")
+        flag = d.pop("is_official", True)
+        if flag != (d.get("status", "official") == "official"):
+            raise ContractError("is_official disagrees with status")
         d["factors"] = tuple(FactorContribution(**f) for f in d.get("factors", ()))
         d["degraded"] = tuple(d.get("degraded", ()))
         out = cls(**d)
@@ -239,6 +325,8 @@ def assert_prediction_asof(cutoff_utc: datetime, kickoff_utc: datetime, max_inpu
 def require_official(x: object) -> OfficialPrediction:
     if not isinstance(x, OfficialPrediction):
         raise TypeError(f"expected an OfficialPrediction, got {type(x).__name__} (a scenario is never accepted where an official prediction is required)")
+    if x.status != "official":
+        raise ContractError("a provisional prediction is not official and is refused where an official prediction is required")
     if not x.verify():
         raise ContractError("official prediction failed its content-hash check")
     return x

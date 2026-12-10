@@ -94,6 +94,8 @@ def main(argv=None) -> int:
     cli_data.register(sub)
     from . import cli_phase2
     cli_phase2.register(sub)
+    from . import cli_phase3
+    cli_phase3.register(sub)
     a = p.parse_args(argv)
     return a.fn(a, load_config(a.config)) or 0
 

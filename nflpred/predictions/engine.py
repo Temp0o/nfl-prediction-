@@ -1,0 +1,132 @@
+"""Pure prediction builder: an input extract + a fitted artifact + issue metadata -> a labelled prediction (or a recorded refusal).
+
+The input extract is a plain JSON-able dict that holds every input the model saw, where each came from and when it became known
+(docs/PHASE3_PLAN.md section 9.1). It is embedded in every ledger entry, so an entry can be audited without the git-ignored data store:
+`predict_from_extract` recomputes the probability, margin and feature hash from the extract and the artifact alone, bit-for-bit.
+
+Nothing here reads a file, a clock or a network. The caller supplies `issued_at`; the as-of rules are enforced by `status.decide_status`
+and by the `OfficialPrediction` constructor, so a prediction that breaks them cannot be built.
+"""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Mapping
+
+from ..data.asof import LeakageError
+from .artifact import ArtifactError, ModelArtifact, RawPrediction
+from .guard import InputGuard, MissingInputError
+from .status import StatusInputs, decide_status
+from .types import ContractError, OfficialPrediction, canonical_json, iso, utc
+
+EXTRACT_VERSION = 1
+REQUIRED_KEYS = ("version", "game_id", "home_team", "away_team", "kickoff_utc", "as_of", "features", "elo", "indoor", "history", "schedule",
+                 "schedule_hash", "schedule_witnessed", "schedule_witness_reason", "games_ahead", "bases_allowed", "n_estimated_inputs",
+                 "n_history_after_cutoff", "max_input_known_at")
+
+
+@dataclass(frozen=True)
+class IssueContext:
+    issued_at: datetime
+    data_snapshot_id: str
+    snapshot_created_at: datetime
+    data_horizon: datetime
+    witness_snapshot_id: str | None
+    final_minutes_before_kickoff: int
+    code_commit: str
+    role: str = "primary"
+    evidence_tier: str = "baseline"
+
+
+@dataclass(frozen=True)
+class Outcome:
+    game_id: str
+    status: str                            # "official" | "provisional" | "withheld"
+    reasons: tuple[str, ...]               # why it is not official, or why it was withheld
+    prediction: OfficialPrediction | None
+
+
+def feature_hash(artifact: ModelArtifact, features: Mapping[str, float | None]) -> str:
+    rows = [[f, None if features[f] is None else float(features[f])] for f in artifact.features]
+    return hashlib.sha256(canonical_json(rows).encode()).hexdigest()[:16]
+
+
+def validate_extract(extract: Mapping) -> None:
+    missing = [k for k in REQUIRED_KEYS if k not in extract]
+    if missing:
+        raise ContractError(f"input extract is missing {missing}")
+    if extract["version"] != EXTRACT_VERSION:
+        raise ContractError(f"unknown extract version {extract['version']!r}")
+
+
+def provenance_summary(extract: Mapping) -> dict:
+    """The small, human-readable account of where the inputs came from, stored next to every prediction."""
+    bases: dict[str, int] = {}
+    for side in ("home", "away"):
+        b = extract["elo"][side]["basis"]
+        bases[b] = bases.get(b, 0) + 1
+    return {"elo_bases": bases, "estimated_input_records": int(extract["n_estimated_inputs"]),
+            "excluded_post_as_of_records_present_in_snapshot": int(extract["n_history_after_cutoff"]),
+            "elo_stale": {s: int(extract["elo"][s]["stale"]) for s in ("home", "away")},
+            "indoor_prior_records": int(extract["indoor"]["n_avail"]), "history_games": int(extract["history"]["n_games"]),
+            "max_input_known_at": extract["max_input_known_at"], "schedule_witnessed": bool(extract["schedule_witnessed"]),
+            "schedule_witness_reason": extract["schedule_witness_reason"], "bases_allowed": bool(extract["bases_allowed"])}
+
+
+def predict_from_extract(artifact: ModelArtifact, extract: Mapping) -> tuple[RawPrediction, str]:
+    """Recompute the model output and the feature hash from the extract alone."""
+    validate_extract(extract)
+    return artifact.predict(extract["features"]), feature_hash(artifact, extract["features"])
+
+
+def _degraded(extract: Mapping, guard_notes: tuple[str, ...]) -> tuple[str, ...]:
+    out = list(guard_notes)
+    if extract["n_estimated_inputs"]:
+        out.append(f"{extract['n_estimated_inputs']} input record(s) rely on a fallback (estimated) availability time")
+    for side in ("home", "away"):
+        if extract["elo"][side]["stale"]:
+            out.append(f"{side} team's previous result was not yet available at as_of (36-hour rule); its rating is from an earlier game")
+    return tuple(out)
+
+
+def build_prediction(artifact: ModelArtifact, extract: Mapping, issue: IssueContext) -> Outcome:
+    """Raises LeakageError for an impossible combination (nothing may be recorded); otherwise returns an official, a provisional or a withheld outcome."""
+    validate_extract(extract)
+    if not artifact.verify():
+        raise ArtifactError("model artifact failed its content-hash check")
+    gid = extract["game_id"]
+    as_of, kickoff = utc(extract["as_of"]), utc(extract["kickoff_utc"])
+    games_ahead = extract["games_ahead"]
+    guard = InputGuard(artifact.features, artifact.modelled_missing)
+    guard_ok, guard_notes, withheld = True, (), None
+    try:
+        guard_notes = guard.check(extract["features"])
+        guard.check_teams(extract["elo"]["home"]["src_game_id"], extract["elo"]["away"]["src_game_id"])
+        if not extract["max_input_known_at"]:
+            raise MissingInputError("no input record with a known availability time reached the model")
+    except MissingInputError as e:
+        guard_ok, withheld = False, f"{type(e).__name__}: {e}"
+    known = utc(extract["max_input_known_at"]) if extract["max_input_known_at"] else None
+    provenance_ok = bool(extract["bases_allowed"]) and known is not None and known < as_of
+    decision = decide_status(StatusInputs(
+        issued_at=issue.issued_at, as_of=as_of, snapshot_created_at=issue.snapshot_created_at, data_horizon=issue.data_horizon,
+        kickoff_utc=kickoff, final_minutes_before_kickoff=issue.final_minutes_before_kickoff, games_ahead_home=int(games_ahead["home"]),
+        games_ahead_away=int(games_ahead["away"]), schedule_witnessed=bool(extract["schedule_witnessed"]), provenance_ok=provenance_ok,
+        guard_ok=guard_ok, artifact_created_at=artifact.created_at, artifact_max_train_known_at=artifact.max_train_known_at))
+    if withheld is not None:
+        return Outcome(gid, "withheld", (withheld,), None)
+    if known is not None and known >= as_of:
+        raise LeakageError(f"{gid}: an input known at {iso(known)} reached a prediction with as_of {iso(as_of)}")
+    raw, fh = predict_from_extract(artifact, extract)
+    wit = issue.witness_snapshot_id if extract["schedule_witnessed"] else None
+    pred = OfficialPrediction.create(
+        game_id=gid, cutoff="final" if decision.status == "official" else "asof", cutoff_utc=as_of, kickoff_utc=kickoff, max_input_known_at=known,
+        model_name=artifact.model_name, model_version=artifact.model_version, feature_hash=fh, code_commit=issue.code_commit,
+        p_home_win=raw.p_home_win, margin_mean=raw.margin_mean, margin_sd=raw.margin_sd, factors=raw.factors,
+        degraded=_degraded(extract, guard_notes), evidence_tier=issue.evidence_tier, schema_version=2, status=decision.status,
+        role=issue.role, issued_at=issue.issued_at, as_of=as_of, data_snapshot_id=issue.data_snapshot_id,
+        snapshot_created_at=issue.snapshot_created_at, data_horizon=issue.data_horizon, witness_snapshot_id=wit, model_id=artifact.model_id,
+        games_ahead_home=int(games_ahead["home"]), games_ahead_away=int(games_ahead["away"]),
+        projection=bool(games_ahead["home"] or games_ahead["away"]))
+    return Outcome(gid, decision.status, decision.reasons, pred)

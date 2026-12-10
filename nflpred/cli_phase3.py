@@ -1,0 +1,63 @@
+"""`nflpred phase3 ...` subcommands: thin wrappers only. All logic lives in library modules, which never import this file."""
+from __future__ import annotations
+
+import json
+
+
+def register(sub) -> None:
+    p = sub.add_parser("phase3", help="Phase 3: live prediction serving (S1: artifact fit and read-only G1 pass; no ledger yet)")
+    ps = p.add_subparsers(dest="phase3_cmd", required=True)
+    f = ps.add_parser("fit-live", help="fit the frozen B0 pair once on seasons < target season and save the artifact (fitting only; nothing is scored)")
+    f.add_argument("--snapshot", required=True)
+    f.add_argument("--target-season", type=int, default=2026)
+    f.add_argument("--dry-run", action="store_true", help="fit and print the parameter hash without saving or requiring a clean tree")
+    f.set_defaults(fn=cmd_fit_live)
+    g = ps.add_parser("g1-report", help="read-only provisional pass over the unplayed games, written as a review report (not a ledger)")
+    g.add_argument("--snapshot", required=True)
+    g.add_argument("--model", required=True, help="model_id of a saved artifact")
+    g.set_defaults(fn=cmd_g1_report)
+
+
+def _setup(a, cfg):
+    from .data.settings import load_data_cfg
+    from .data.snapshot import SnapshotStore
+    from .phase3_config import load_phase3_config
+    from .serving import runner
+    store = SnapshotStore(cfg.paths.store, cfg.paths.manifests)
+    run = runner.load_run_inputs(cfg, store, a.snapshot, load_data_cfg(cfg).raw_dir)
+    return store, run, load_phase3_config(), cfg.paths.experiments / "models"
+
+
+def cmd_fit_live(a, cfg) -> int:
+    from .serving import registry, runner
+    store, run, p3, models = _setup(a, cfg)
+    commit = runner.code_commit(cfg, require_clean=not a.dry_run)
+    art = runner.fit_live_artifact(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)
+    print(f"model {art.model_id}  params {art.params_hash()}  seasons {art.train['first_season']}-{art.train['last_season']} "
+          f"(n clf {art.train['n_classifier']}, n margin {art.train['n_margin']})  max training result known {art.train['max_known_at']}")
+    print(f"modelled-missing features: {list(art.modelled_missing)}  margin sigma {art.margin['sigma']:.4f}")
+    if a.dry_run:
+        print("dry run: nothing saved")
+        return 0
+    print(f"saved {registry.save_artifact(models, art)}")
+    return 0
+
+
+def cmd_g1_report(a, cfg) -> int:
+    from .serving import registry, report, runner
+    store, run, p3, models = _setup(a, cfg)
+    art = registry.load_artifact(models, a.model)
+    commit = runner.code_commit(cfg, require_clean=False)
+    issued = runner.utc_now()
+    outcomes, extracts, meta = runner.provisional_pass(cfg, p3, run, store, art, issued_at=issued, commit=commit)
+    text = report.render_g1(art, outcomes, extracts, meta, run.info)
+    out = cfg.paths.experiments / "phase3" / "g1"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "g1_report.md").write_text(text)
+    rows = [{"game_id": o.game_id, "status": o.status, "reasons": list(o.reasons),
+             "prediction": None if o.prediction is None else o.prediction.to_dict(), "extract": extracts[o.game_id]} for o in outcomes.values()]
+    (out / "g1_provisional.json").write_text(json.dumps({"note": "in-memory G1 review output; NOT a ledger; every entry is provisional",
+                                                         "model_id": art.model_id, "rows": rows}, indent=1, sort_keys=True))
+    print(text)
+    print(f"wrote {out / 'g1_report.md'} and {out / 'g1_provisional.json'}")
+    return 0

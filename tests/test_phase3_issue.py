@@ -246,12 +246,13 @@ def test_official_eligible_games_are_held_while_closed_and_issued_when_open(cfg,
     assert pd.Timestamp(off[0]["input_extract"]["max_input_known_at"]) < pd.Timestamp(p["as_of"])
 
 
-def test_no_witness_means_no_official_even_with_everything_else_in_place(cfg, p3, run, store, b0, f1, tmp_path):
+def test_no_witness_means_no_official_even_with_everything_else_in_place(cfg, p3, run, store, b0, f1, tmp_path, monkeypatch):
+    monkeypatch.setattr(snap, "find_witness", lambda s, cur, as_of: (None, None, "no_earlier_phase1_snapshot"))     # as on 2026-12-09, before a second snapshot existed
     created = pd.Timestamp("2026-12-10T23:49:00Z")
     run2 = dataclasses.replace(run, info=dataclasses.replace(run.info, created_at=created.to_pydatetime(),
                                                              data_horizon=(created - pd.Timedelta(minutes=1)).to_pydatetime()))
     led, _, _ = setup_ledgers(tmp_path, b0, f1, now=created + pd.Timedelta(minutes=2), enabled=True, shadow=False)
-    r = issue_everything(cfg, p3, run2, store, led, b0, f1)["primary"]          # no earlier Phase 1 snapshot exists in this repository
+    r = issue_everything(cfg, p3, run2, store, led, b0, f1)["primary"]
     assert not r.held_official and all(s == "provisional" for _, s, _ in r.written)
     thursday = next(e for e in led["primary"].predictions() if e["game_id"] == "2026_14_MIN_NE")
     assert thursday["prediction"]["status"] == "provisional" and thursday["input_extract"]["schedule_witnessed"] is False

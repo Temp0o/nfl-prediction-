@@ -1,0 +1,9 @@
+[2026-12-10T15:20:18Z] START update: python -m nflpred.cli data update --through 2026
+[2026-12-10T15:20:31Z] END   update rc=0 seconds=12.6
+[2026-12-10T15:20:31Z] START build: python -m nflpred.cli data build
+[2026-12-10T15:21:07Z] END   build rc=0 seconds=36.5
+[2026-12-10T15:21:07Z] START validate: python -m nflpred.cli data validate
+[2026-12-10T15:22:19Z] END   validate rc=0 seconds=72.1
+[2026-12-10T15:22:19Z] START snapshot: python -m nflpred.cli data snapshot --note Phase 3 S2 window-timing measurement (live refresh)
+[2026-12-10T15:22:21Z] END   snapshot rc=0 seconds=1.2
+[2026-12-10T15:22:21Z] DONE

@@ -67,9 +67,15 @@ def test_tables_are_read_from_the_snapshot_blobs(run, store):
 
 
 def _raw_copy(tmp_path):
-    import shutil
+    """Sidecars exactly as they were when SNAP was taken, rebuilt from its committed horizon file, so these tests do not depend on what the
+    live raw directory looks like after later data refreshes."""
+    import json
+    doc = json.loads((load_config().paths.experiments / "serving" / "horizons" / f"{SNAP}.json").read_text())
     raw = tmp_path / "raw"
-    shutil.copytree(REAL.raw_dir, raw, ignore=shutil.ignore_patterns("*.csv", "*.gz", "_superseded", "_first_seen"))
+    for key, v in doc["raw"].items():
+        p = raw / (key + ".meta.json")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"sha256": v["sha256"], "fetched_at": v["fetched_at"], "fetch_kind": v["fetch_kind"]}))
     return raw
 
 

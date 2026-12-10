@@ -187,4 +187,7 @@ def test_a_rating_input_with_an_unusable_basis_blocks_official_eligibility(cfg, 
     rp = shadow_f1.rating_provenance(ctx, 4)
     assert rp["bases_allowed"] is False and rp["bases"].get("none", 0) >= 1
     pv = prov.provenance_table(ctx)
-    assert pv["bases_allowed"].all()                                                       # B0's own inputs did not use that record
+    # B0 is affected only where its own inputs used that record: its stadium's roof history (the Elo sources are later games). Elsewhere B0 is untouched.
+    t = ctx.targets.set_index("game_id")
+    at_stadium = (t["stadium_id"] == used["stadium_id"]).reindex(pv.index).fillna(False)
+    assert not pv.loc[at_stadium, "bases_allowed"].any() and pv.loc[~at_stadium, "bases_allowed"].all()

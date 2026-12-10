@@ -75,6 +75,13 @@ def test_each_condition_alone_prevents_official(art, kw, reason):
     assert not o.prediction.is_official
 
 
+def test_a_horizon_that_is_only_the_latest_fetch_prevents_official(art):
+    """Everything else official, but the snapshot's data horizon was not verified for every source (a legacy horizon): provisional, with the reason."""
+    o = E.build_prediction(art, extract(), dataclasses.replace(issue(), horizon_verified=False))
+    assert o.status == "provisional" and o.reasons == ("data_horizon_not_all_sources_verified",) and o.prediction.prediction_id.startswith("prv-")
+    assert E.build_prediction(art, extract(), issue()).status == "official"            # the default (verified) context is unchanged
+
+
 def test_artifact_creation_after_issue_downgrades(art):
     late = dataclasses.replace(art, created_at=(CUT + 30 * MIN).to_pydatetime())
     late = dataclasses.replace(late, model_id=late.expected_id())
@@ -267,9 +274,9 @@ def test_choose_as_of_prefers_the_final_cutoff_only_when_it_can_be_official():
 def test_decide_status_returns_every_reason_at_once():
     x = StatusInputs(issued_at=CUT - 60 * MIN, as_of=CUT - 61 * MIN, snapshot_created_at=CUT - 61 * MIN + 30 * pd.Timedelta(seconds=1), data_horizon=CUT - 61 * MIN,
                      kickoff_utc=K, final_minutes_before_kickoff=90, games_ahead_home=2, games_ahead_away=0, schedule_witnessed=False,
-                     provenance_ok=False, guard_ok=False, artifact_created_at=CUT, artifact_max_train_known_at=CUT - 100 * pd.Timedelta(days=1))
+                     provenance_ok=False, guard_ok=False, artifact_created_at=CUT, artifact_max_train_known_at=CUT - 100 * pd.Timedelta(days=1), horizon_verified=False)
     d = decide_status(x)
-    assert d.status == "provisional" and len(d.reasons) == 8 and d.as_of == CUT - 61 * MIN
+    assert d.status == "provisional" and len(d.reasons) == 9 and d.as_of == CUT - 61 * MIN
 
 
 # ------------------------------------------------------------------ integration on the synthetic league (real as-of context and extracts)

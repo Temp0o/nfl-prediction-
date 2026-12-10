@@ -13,8 +13,9 @@ Bases:
   initial_load_backfill     a timestamp taken from the first copy of a file: NEVER evidence of availability
   none                      availability cannot be established
 
-`data_horizon` (the latest fetch time in a snapshot) bounds what the data can CONTAIN. It says nothing about when any record first
-became available, and `known_at_from_fetch` refuses to turn an initial_load fetch time into a `known_at`.
+`data_horizon` (how current a snapshot's sources were verified to be; see serving/horizon.py) bounds what the data can CONTAIN. It says nothing
+about when any record first became available: a first copy (`initial_load`) or a later "unchanged" confirmation is never a `known_at`, and
+`known_at_from_fetch` refuses to turn an initial_load fetch time into one. This module does not know the horizon or the confirmations exist.
 """
 from __future__ import annotations
 
@@ -123,27 +124,33 @@ def provenance_table(ctx: BuildContext) -> pd.DataFrame:
 
     # indoor prior: the stadium's earlier games whose result was available at the cutoff
     h = hist[hist["stadium_id"].notna()]
-    est = (basis_of_result(h["result_available_basis"]) == RULE_EVENT_LAG_ESTIMATED).to_numpy().astype("int64")
+    h_basis = basis_of_result(h["result_available_basis"])
+    est = (h_basis == RULE_EVENT_LAG_ESTIMATED).to_numpy().astype("int64")
+    bad = (~h_basis.isin(list(ALLOWED_OFFICIAL))).to_numpy().astype("int64")          # a record whose availability is not defensibly established
     chain_s = pd.DataFrame({"stadium_id": h["stadium_id"].to_numpy(), "game_id": h["game_id"].to_numpy(),
-                            "kickoff_utc": h["kickoff_utc"].to_numpy(), "known_at": h["stats_available_at"].to_numpy(), "est": est})
+                            "kickoff_utc": h["kickoff_utc"].to_numpy(), "known_at": h["stats_available_at"].to_numpy(), "est": est, "bad": bad})
     tt = pd.DataFrame({"game_id": t["game_id"].to_numpy(), "stadium_id": t["stadium_id"].to_numpy(),
                        "kickoff_utc": t["kickoff_utc"].to_numpy(), "cutoff_utc": t["cutoff_utc"].to_numpy()})
     tt = tt[tt["stadium_id"].notna()]
     ind_n = pd.Series(0, index=out.index, dtype="int64")
     ind_est = pd.Series(0, index=out.index, dtype="int64")
+    ind_bad = pd.Series(0, index=out.index, dtype="int64")
     ind_max = pd.Series(pd.NaT, index=out.index, dtype="datetime64[ns, UTC]")
     if len(tt) and len(chain_s):
         cs, r = available_prefix(chain_s, tt, "stadium_id")
         lo, hi = r["start"].to_numpy(), (r["start"] + r["n_avail"]).to_numpy()
         cest = np.concatenate([[0], np.cumsum(cs["est"].to_numpy())])
+        cbad = np.concatenate([[0], np.cumsum(cs["bad"].to_numpy())])
         ids = tt["game_id"].to_numpy()
         ind_n = pd.Series(hi - lo, index=ids).reindex(out.index).fillna(0).astype("int64")
         ind_est = pd.Series(cest[hi] - cest[lo], index=ids).reindex(out.index).fillna(0).astype("int64")
+        ind_bad = pd.Series(cbad[hi] - cbad[lo], index=ids).reindex(out.index).fillna(0).astype("int64")
         last = np.where(hi > lo, hi - 1, 0)
         mk = pd.Series(pd.to_datetime(cs["known_at"].to_numpy()[last], utc=True))
         mk[hi <= lo] = pd.NaT
         ind_max = pd.Series(mk.to_numpy(), index=ids).reindex(out.index)
     out["indoor_n_avail"], out["indoor_max_known_at"], out["indoor_n_estimated"] = ind_n.to_numpy(), ind_max.to_numpy(), ind_est.to_numpy()
+    out["indoor_n_disallowed_basis"] = ind_bad.to_numpy()
     known_cols.append("indoor_max_known_at")
 
     # games that ended before the cutoff but whose result was not yet available (the 36-hour rule): present, excluded by the availability filter
@@ -157,7 +164,7 @@ def provenance_table(ctx: BuildContext) -> pd.DataFrame:
     out["max_input_known_at"] = _latest(out, known_cols)
     bases = out[["elo_home_src_basis", "elo_away_src_basis"]]
     out["n_estimated_inputs"] = (bases == RULE_EVENT_LAG_ESTIMATED).sum(axis=1).to_numpy() + out["indoor_n_estimated"].to_numpy()
-    out["bases_allowed"] = bases.isin(list(ALLOWED_OFFICIAL)).all(axis=1).to_numpy()
+    out["bases_allowed"] = (bases.isin(list(ALLOWED_OFFICIAL)).all(axis=1) & (out["indoor_n_disallowed_basis"] == 0)).to_numpy()
     assert_known_by(out.dropna(subset=["max_input_known_at"]), "max_input_known_at", "cutoff_utc")
     return out
 

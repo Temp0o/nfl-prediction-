@@ -197,3 +197,68 @@ def test_injury_ledger_records_new_and_changed_row_versions(site, dcfg):
     statuses = sorted(r["report_status"] for r in led["row"])
     assert statuses == ["Out", "Questionable"]  # the changed row is a new version; the old one stays in the raw archive
     assert set(led.fetch_kind) == {"refresh"}
+
+
+# ---------------------------------------------------------------- source checks (Phase 3 D9-B, additive)
+def _checks(dcfg):
+    return [json.loads(l) for l in dcfg.source_checks.read_text().splitlines()] if dcfg.source_checks.exists() else []
+
+
+def test_an_unchanged_confirmation_is_logged_with_the_confirmed_copys_hash_and_changes_nothing_else(site, dcfg):
+    site.put("/pbp/p_2026.csv.gz", gz("game_id,play_id\ng1,1\n"), '"a"')
+    it = item(site)
+    first = dl.update_item(dcfg, it, now="2026-12-10T10:00:00Z")
+    side, ingest, raw = dl.sidecar_path(dl.raw_path(dcfg, it)), dcfg.ingest_log, dl.raw_path(dcfg, it)
+    before = (side.read_bytes(), ingest.read_bytes(), raw.read_bytes())
+    out = dl.update_item(dcfg, it, now="2026-12-10T12:00:00Z")
+    assert out.action == "unchanged"
+    assert (side.read_bytes(), ingest.read_bytes(), raw.read_bytes()) == before        # sidecar, ingest log and the file itself are untouched
+    last = _checks(dcfg)[-1]
+    assert last == {"at": "2026-12-10T12:00:00Z", "key": it.key, "result": "unchanged", "method": "etag", "sha256": first.sha256, "etag": '"a"'}
+    assert dl.read_sidecar(raw)["fetch_kind"] == "initial_load"                        # a confirmation never turns a first copy into a refresh
+
+
+def test_every_successful_outcome_leaves_one_check_line_and_failures_leave_none(site, dcfg):
+    site.put("/pbp/p_2026.csv.gz", gz("game_id,play_id\ng1,1\n"), '"a"')
+    it = item(site)
+    dl.update_item(dcfg, it, now="2026-12-10T10:00:00Z")                                # downloaded
+    dl.update_item(dcfg, it, now="2026-12-10T11:00:00Z")                                # unchanged
+    body2 = gz("game_id,play_id\ng1,1\ng2,1\n")
+    site.put("/pbp/p_2026.csv.gz", body2, '"b"')
+    refreshed = dl.update_item(dcfg, it, now="2026-12-10T12:00:00Z")                    # downloaded (refresh)
+    site.put("/pbp/p_2026.csv.gz", body2, '"c"')
+    dl.update_item(dcfg, it, now="2026-12-10T13:00:00Z")                                # same_content
+    dl.update_item(dcfg, item(site, season=2027), now="2026-12-10T14:00:00Z")           # absent: not a confirmation of anything
+    site.put("/pbp/p_2026.csv.gz", gz("game_id,play_id\n" + "g1,1\n" * 500), '"d"')
+    site.truncate.add("/pbp/p_2026.csv.gz")
+    assert dl.update_item(dcfg, it, now="2026-12-10T15:00:00Z").action == "error"      # failed download: nothing confirmed
+    got = [(c["at"], c["result"], c["method"]) for c in _checks(dcfg)]
+    assert got == [("2026-12-10T10:00:00Z", "downloaded", "download"), ("2026-12-10T11:00:00Z", "unchanged", "etag"),
+                   ("2026-12-10T12:00:00Z", "downloaded", "download"), ("2026-12-10T13:00:00Z", "same_content", "content_hash")]
+    assert _checks(dcfg)[2]["sha256"] == refreshed.sha256
+
+
+def test_a_confirmation_names_the_copy_it_confirmed_so_it_cannot_vouch_for_a_later_version(site, dcfg):
+    site.put("/pbp/p_2026.csv.gz", gz("game_id,play_id\ng1,1\n"), '"a"')
+    it = item(site)
+    a = dl.update_item(dcfg, it, now="2026-12-10T10:00:00Z")
+    dl.update_item(dcfg, it, now="2026-12-10T11:00:00Z")
+    site.put("/pbp/p_2026.csv.gz", gz("game_id,play_id\ng1,1\ng2,1\n"), '"b"')
+    b = dl.update_item(dcfg, it, now="2026-12-10T12:00:00Z")
+    by_sha = {}
+    for c in _checks(dcfg):
+        by_sha.setdefault(c["sha256"], []).append(c["at"])
+    assert by_sha[a.sha256] == ["2026-12-10T10:00:00Z", "2026-12-10T11:00:00Z"] and by_sha[b.sha256] == ["2026-12-10T12:00:00Z"]
+
+
+def test_the_weaker_last_modified_method_is_recorded_as_such(site, dcfg):
+    site.put("/pbp/p_2026.csv.gz", gz("game_id,play_id\ng1,1\n"), '"a"')
+    it = item(site)
+    dl.update_item(dcfg, it, now="2026-12-10T10:00:00Z")
+    p = dl.raw_path(dcfg, it)
+    meta = dl.read_sidecar(p)
+    meta["etag"] = None                                                                 # a source that sends no ETag
+    dl.sidecar_path(p).write_text(json.dumps(meta))
+    site.files["/pbp/p_2026.csv.gz"]["etag"] = '"zzz"'
+    out = dl.update_item(dcfg, it, now="2026-12-10T11:00:00Z")
+    assert out.action == "unchanged" and _checks(dcfg)[-1]["method"] == "last_modified+length"

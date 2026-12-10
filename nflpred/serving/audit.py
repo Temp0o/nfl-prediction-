@@ -111,7 +111,7 @@ def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_di
         if utc(e["written_at"]) >= pred.kickoff_utc:
             F.append(Finding("error", where, "written at or after kickoff"))
         try:
-            again = lg.recompute(art, ex, pred, policy.final_minutes_before_kickoff)
+            again = lg.recompute(art, ex, pred, policy.final_minutes_before_kickoff, horizon_basis=e.get("data_horizon_basis", horizon.BASIS_LATEST_FETCH))
             if again.prediction is None or again.prediction.prediction_id != pred.prediction_id:
                 F.append(Finding("error", where, "the prediction does not rebuild identically from its stored extract and the registered artifact"))
         except Exception as exc:                     # noqa: BLE001 - any failure to rebuild is itself the finding
@@ -131,7 +131,8 @@ def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_di
             F.append(Finding("error", where, "max_input_known_at is not the latest of the records' known_at"))
         if pred.status == "official":
             bad = [s for s in ("home", "away") if ex["elo"][s]["basis"] not in prov.ALLOWED_OFFICIAL]
-            if bad or not ex["bases_allowed"] or not ex["schedule_witnessed"] or ex["games_ahead"] != {"home": 0, "away": 0}:
+            if (bad or not ex["bases_allowed"] or not ex["schedule_witnessed"] or ex["games_ahead"] != {"home": 0, "away": 0}
+                    or ex["indoor"].get("n_disallowed_basis", 0) or (ex.get("ratings") and not ex["ratings"]["provenance"]["bases_allowed"])):
                 F.append(Finding("error", where, "official entry whose inputs do not meet the official rule"))
             if seen_official.get(pred.game_id) is not None:
                 F.append(Finding("error", where, f"second official entry for {pred.game_id}"))
@@ -147,6 +148,12 @@ def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_di
                 F.append(Finding("error", where, f"no durable horizon file for {pred.data_snapshot_id}"))
             elif utc(doc["data_horizon"]) != pred.data_horizon or utc(doc["snapshot_created_at"]) != pred.snapshot_created_at:
                 F.append(Finding("error", where, "data_horizon / snapshot_created_at differ from the snapshot's horizon file"))
+            else:
+                recorded = e.get("data_horizon_basis", horizon.BASIS_LATEST_FETCH)
+                if recorded != horizon.basis_of(doc):
+                    F.append(Finding("error", where, f"the entry records horizon basis {recorded!r} but the snapshot's horizon file is {horizon.basis_of(doc)!r}"))
+                if pred.status == "official" and horizon.basis_of(doc) != horizon.BASIS_ALL_VERIFIED:
+                    F.append(Finding("error", where, "official entry on a snapshot whose horizon is not verified for every source"))
         if pred.witness_snapshot_id:
             try:
                 w = manifests.load(pred.witness_snapshot_id)

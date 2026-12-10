@@ -90,7 +90,8 @@ def provisional_pass(cfg: Config, p3: Phase3Cfg, run: RunInputs, store: Snapshot
     extracts = builder(prep.ctx, art.features, prep.witness)
     issue = IssueContext(issued_at=issued_at, data_snapshot_id=run.info.snapshot_id, snapshot_created_at=run.info.created_at,
                          data_horizon=run.info.data_horizon, witness_snapshot_id=prep.witness_snapshot_id,
-                         final_minutes_before_kickoff=p3.final_minutes_before_kickoff, code_commit=commit, role=role)
+                         final_minutes_before_kickoff=p3.final_minutes_before_kickoff, code_commit=commit, role=role,
+                         horizon_verified=run.info.horizon_verified)
     out, started = {}, []
     for gid, ex in extracts.items():
         if pd.Timestamp(ex["kickoff_utc"]) <= pd.Timestamp(issued_at):

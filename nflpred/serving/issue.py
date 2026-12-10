@@ -74,7 +74,8 @@ def issue_role(cfg: Config, p3: Phase3Cfg, run: runner.RunInputs, store: Snapsho
                 continue
             issue = IssueContext(issued_at=now, data_snapshot_id=run.info.snapshot_id, snapshot_created_at=run.info.created_at,
                                  data_horizon=run.info.data_horizon, witness_snapshot_id=prep.witness_snapshot_id,
-                                 final_minutes_before_kickoff=minutes, code_commit=commit, role=ledger.role)
+                                 final_minutes_before_kickoff=minutes, code_commit=commit, role=ledger.role,
+                                 horizon_verified=run.info.horizon_verified)
             out = build_prediction(art, ex, issue)
             if out.prediction is None:
                 res.withheld.append((gid, "; ".join(out.reasons)))
@@ -92,7 +93,7 @@ def issue_role(cfg: Config, p3: Phase3Cfg, run: runner.RunInputs, store: Snapsho
             if dry_run:
                 res.written.append((gid, pred.status, pred.prediction_id + " (dry run)"))
                 continue
-            e = ledger.append_prediction(pred, ex, art)
+            e = ledger.append_prediction(pred, ex, art, horizon_basis=run.info.horizon_basis)
             existing.append(e)
             res.written.append((gid, pred.status, pred.prediction_id))
     res.seconds = time.time() - t0

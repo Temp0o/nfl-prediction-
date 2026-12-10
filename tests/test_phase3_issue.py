@@ -11,6 +11,7 @@ from nflpred.data.settings import load_data_cfg
 from nflpred.data.snapshot import SnapshotStore
 from nflpred.phase3_config import load_phase3_config
 from nflpred.serving import audit as au
+from nflpred.serving import horizon as hz
 from nflpred.serving import issue as iss
 from nflpred.serving import ledger as lg
 from nflpred.serving import registry, runner, shadow_f1
@@ -222,6 +223,13 @@ def test_edits_with_a_repaired_hash_chain_are_still_caught(cfg, issued, store, t
             e["artifact_sha256"] = "0" * 64
     _rechain(work, swap_artifact)
     assert any("SHA-256" in m for m in errors())
+    shutil.copy(led["primary"].path, work)
+
+    def claim_a_verified_horizon(i, e):
+        if i == 5:
+            e["data_horizon_basis"] = hz.BASIS_ALL_VERIFIED                      # the snapshot's committed horizon file is a legacy one
+    _rechain(work, claim_a_verified_horizon)
+    assert any("horizon basis" in m for m in errors())
 
 
 # ------------------------------------------------------------------ official eligibility end to end (claimed snapshot, patched witness)
@@ -229,7 +237,8 @@ def test_official_eligible_games_are_held_while_closed_and_issued_when_open(cfg,
     """The Thursday game's final cutoff is 2026-12-10T23:45Z. With a (simulated) snapshot completed after it and an earlier witness snapshot, the game is
     official-eligible: the closed G2 switch holds it back, the open switch writes it. Every other game stays provisional."""
     created = pd.Timestamp("2026-12-10T23:49:00Z")
-    info = dataclasses.replace(run.info, created_at=created.to_pydatetime(), data_horizon=(created - pd.Timedelta(minutes=1)).to_pydatetime())
+    info = dataclasses.replace(run.info, created_at=created.to_pydatetime(), data_horizon=(created - pd.Timedelta(minutes=1)).to_pydatetime(),
+                               horizon_basis=hz.BASIS_ALL_VERIFIED)                 # a claimed version 2 snapshot: every source verified after the cutoff
     run2 = dataclasses.replace(run, info=info)
     monkeypatch.setattr(snap, "find_witness", lambda s, cur, as_of: ("snap-test-witness", run.dim_game, "found"))
     now = created + pd.Timedelta(minutes=2)
@@ -250,12 +259,29 @@ def test_no_witness_means_no_official_even_with_everything_else_in_place(cfg, p3
     monkeypatch.setattr(snap, "find_witness", lambda s, cur, as_of: (None, None, "no_earlier_phase1_snapshot"))     # as on 2026-12-09, before a second snapshot existed
     created = pd.Timestamp("2026-12-10T23:49:00Z")
     run2 = dataclasses.replace(run, info=dataclasses.replace(run.info, created_at=created.to_pydatetime(),
-                                                             data_horizon=(created - pd.Timedelta(minutes=1)).to_pydatetime()))
+                                                             data_horizon=(created - pd.Timedelta(minutes=1)).to_pydatetime(),
+                                                             horizon_basis=hz.BASIS_ALL_VERIFIED))
     led, _, _ = setup_ledgers(tmp_path, b0, f1, now=created + pd.Timedelta(minutes=2), enabled=True, shadow=False)
     r = issue_everything(cfg, p3, run2, store, led, b0, f1)["primary"]
     assert not r.held_official and all(s == "provisional" for _, s, _ in r.written)
     thursday = next(e for e in led["primary"].predictions() if e["game_id"] == "2026_14_MIN_NE")
     assert thursday["prediction"]["status"] == "provisional" and thursday["input_extract"]["schedule_witnessed"] is False
+
+
+def test_a_legacy_latest_fetch_horizon_is_never_enough_for_official(cfg, p3, run, store, b0, f1, tmp_path, monkeypatch):
+    """Everything else is in place (snapshot completed after the cutoff, a witness, the switch open) but the snapshot's horizon is only its latest
+    fetch time: a version 1 horizon cannot show that every source was current, so the game stays provisional and the entry says why."""
+    monkeypatch.setattr(snap, "find_witness", lambda s, cur, as_of: ("snap-test-witness", run.dim_game, "found"))
+    created = pd.Timestamp("2026-12-10T23:49:00Z")
+    run2 = dataclasses.replace(run, info=dataclasses.replace(run.info, created_at=created.to_pydatetime(),
+                                                             data_horizon=(created - pd.Timedelta(minutes=1)).to_pydatetime(),
+                                                             horizon_basis=hz.BASIS_LATEST_FETCH))
+    led, _, _ = setup_ledgers(tmp_path, b0, f1, now=created + pd.Timedelta(minutes=2), enabled=True, shadow=False)
+    r = issue_everything(cfg, p3, run2, store, led, b0, f1)["primary"]
+    assert not r.held_official and all(s == "provisional" for _, s, _ in r.written)
+    thursday = next(e for e in led["primary"].predictions() if e["game_id"] == "2026_14_MIN_NE")
+    assert thursday["prediction"]["status"] == "provisional" and thursday["data_horizon_basis"] == hz.BASIS_LATEST_FETCH
+    assert thursday["input_extract"]["schedule_witnessed"] is True            # the witness was fine: the horizon basis alone kept it provisional
 
 
 # ------------------------------------------------------------------ condition 5: no 2026 outcome reaches any model

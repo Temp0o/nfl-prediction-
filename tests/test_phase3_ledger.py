@@ -10,10 +10,12 @@ from nflpred.data.asof import LeakageError
 from nflpred.predictions import engine as E
 from nflpred.predictions.types import canonical_json
 from nflpred.serving import audit as au
+from nflpred.serving import horizon as H
 from nflpred.serving import ledger as lg
 from test_phase3_artifact import CREATED, fit, synth
 from test_phase3_engine import CUT, FEATS, K, MIN, extract as _extract, issue as _issue
 
+VERIFIED = H.BASIS_ALL_VERIFIED
 PRIMARY = ("B0",)
 SHADOW = ("B0+F1_score_ridge",)
 
@@ -46,11 +48,11 @@ def shadow_art():
     return fit(synth(), name="B0+F1_score_ridge")
 
 
-def pred_for(art, ex, issued, *, created=None, horizon=None, role="primary", witness="snap-witness"):
+def pred_for(art, ex, issued, *, created=None, horizon=None, role="primary", witness="snap-witness", verified=True):
     issued = pd.Timestamp(issued)
     created = pd.Timestamp(created) if created is not None else issued - 2 * MIN
     horizon = pd.Timestamp(horizon) if horizon is not None else created - MIN
-    iss = dataclasses.replace(_issue(issued=issued, created=created, horizon=horizon, witness=witness), role=role)
+    iss = dataclasses.replace(_issue(issued=issued, created=created, horizon=horizon, witness=witness), role=role, horizon_verified=verified)
     return E.build_prediction(art, ex, iss).prediction
 
 
@@ -65,7 +67,7 @@ def make(tmp_path, art, *, role="primary", enabled=True, now=CUT + 5 * MIN, name
 def test_a_registered_model_can_write_an_official_entry_and_the_chain_verifies(tmp_path, art):
     led, clock = make(tmp_path, art)
     pred = pred_for(art, extract(), clock.now())
-    e = led.append_prediction(pred, extract(), art)
+    e = led.append_prediction(pred, extract(), art, horizon_basis=VERIFIED)
     ents = led.entries()
     assert [x["kind"] for x in ents] == ["registration", "prediction"] and e["seq"] == 1 and e["prev_hash"] == ents[0]["entry_hash"]
     assert ents[0]["prev_hash"] == lg.genesis_hash("primary") and e["prediction"]["status"] == "official"
@@ -76,7 +78,7 @@ def test_a_registered_model_can_write_an_official_entry_and_the_chain_verifies(t
 def test_any_edit_deletion_or_reordering_breaks_the_chain(tmp_path, art):
     led, clock = make(tmp_path, art)
     for _ in range(1):
-        led.append_prediction(pred_for(art, extract(), clock.now()), extract(), art)
+        led.append_prediction(pred_for(art, extract(), clock.now()), extract(), art, horizon_basis=VERIFIED)
     lines = led.path.read_text().split("\n")[:-1]
     # control: untouched file verifies
     assert len(lg.read_entries(led.path, "primary")) == 2
@@ -106,7 +108,7 @@ def test_any_edit_deletion_or_reordering_breaks_the_chain(tmp_path, art):
 
 def test_truncating_the_file_is_caught_against_the_committed_version(tmp_path, art):
     led, clock = make(tmp_path, art)
-    led.append_prediction(pred_for(art, extract(), clock.now()), extract(), art)
+    led.append_prediction(pred_for(art, extract(), clock.now()), extract(), art, horizon_basis=VERIFIED)
     run = lambda *a: subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)           # noqa: E731
     run("init", "-q")
     run("config", "user.email", "t@example.com")
@@ -147,12 +149,12 @@ def test_a_backdated_or_forward_dated_entry_is_refused(tmp_path, art):
     now = pd.Timestamp(clock.now())
     late = pred_for(art, ex, now - 10 * MIN, created=now - 20 * MIN, horizon=now - 21 * MIN)       # claims it was issued 10 minutes ago
     with pytest.raises(lg.LedgerError, match="within"):
-        led.append_prediction(late, ex, art)
+        led.append_prediction(late, ex, art, horizon_basis=VERIFIED)
     ahead = pred_for(art, ex, now + 10 * MIN, created=now + 5 * MIN, horizon=now)                  # claims a future issue time
     with pytest.raises(lg.LedgerError, match="within"):
-        led.append_prediction(ahead, ex, art)
+        led.append_prediction(ahead, ex, art, horizon_basis=VERIFIED)
     ok = pred_for(art, ex, now - pd.Timedelta(seconds=60), created=now - 5 * MIN, horizon=now - 6 * MIN)
-    led.append_prediction(ok, ex, art)                                                              # within the 120 s tolerance
+    led.append_prediction(ok, ex, art, horizon_basis=VERIFIED)                                                              # within the 120 s tolerance
 
 
 def test_nothing_is_written_for_a_game_that_has_started(tmp_path, art):
@@ -161,10 +163,10 @@ def test_nothing_is_written_for_a_game_that_has_started(tmp_path, art):
     pred = pred_for(art, ex, K - MIN, created=K - 2 * MIN, horizon=K - 3 * MIN)
     clock.t = K + MIN                                                                           # the entry is offered after kickoff
     with pytest.raises(lg.LedgerError):
-        led.append_prediction(pred, ex, art)
+        led.append_prediction(pred, ex, art, horizon_basis=VERIFIED)
     clock.t = K                                                                                  # exactly at kickoff
     with pytest.raises(lg.LedgerError):
-        led.append_prediction(pred_for(art, ex, K - MIN, created=K - 2 * MIN, horizon=K - 3 * MIN), ex, art)
+        led.append_prediction(pred_for(art, ex, K - MIN, created=K - 2 * MIN, horizon=K - 3 * MIN), ex, art, horizon_basis=VERIFIED)
     with pytest.raises(LeakageError):                                                            # and the prediction itself cannot be built
         pred_for(art, ex, K, created=K - MIN, horizon=K - 2 * MIN)
 
@@ -175,17 +177,17 @@ def test_official_entries_need_the_g2_switch_a_witness_and_are_unique(tmp_path, 
     off = pred_for(art, ex, clock.now())
     assert off.status == "official"
     with pytest.raises(lg.LedgerError, match="G2 hold"):
-        led.append_prediction(off, ex, art)                                                      # switch off: refused by the ledger itself
+        led.append_prediction(off, ex, art, horizon_basis=VERIFIED)                                                      # switch off: refused by the ledger itself
     on = lg.Ledger(led.path, policy("primary", True), clock)
-    on.append_prediction(off, ex, art)
+    on.append_prediction(off, ex, art, horizon_basis=VERIFIED)
     clock.t = CUT + 6 * MIN
     with pytest.raises(lg.LedgerError, match="already"):
-        on.append_prediction(pred_for(art, ex, clock.now()), ex, art)                           # a second official entry for the same game
+        on.append_prediction(pred_for(art, ex, clock.now()), ex, art, horizon_basis=VERIFIED)                           # a second official entry for the same game
     prov_ex = extract(witnessed=False)
     p2 = pred_for(art, prov_ex, clock.now(), witness=None)
     assert p2.status == "provisional"
     with pytest.raises(lg.LedgerError, match="already has an official"):
-        on.append_prediction(p2, prov_ex, art)                                                    # nothing provisional after the official one
+        on.append_prediction(p2, prov_ex, art, horizon_basis=VERIFIED)                                                    # nothing provisional after the official one
 
 
 def test_provisional_entries_are_allowed_while_issuance_is_held(tmp_path, art):
@@ -193,9 +195,9 @@ def test_provisional_entries_are_allowed_while_issuance_is_held(tmp_path, art):
     ex = extract(witnessed=False)
     p = pred_for(art, ex, clock.now(), witness=None)
     assert p.status == "provisional"
-    led.append_prediction(p, ex, art)
+    led.append_prediction(p, ex, art, horizon_basis=VERIFIED)
     with pytest.raises(lg.LedgerError, match="already recorded"):
-        led.append_prediction(p, ex, art)
+        led.append_prediction(p, ex, art, horizon_basis=VERIFIED)
 
 
 def test_an_entry_that_does_not_follow_from_its_extract_is_refused(tmp_path, art):
@@ -204,10 +206,10 @@ def test_an_entry_that_does_not_follow_from_its_extract_is_refused(tmp_path, art
     pred = pred_for(art, ex, clock.now())
     changed = extract(features={**FEATS, "elo_diff": 99.0})
     with pytest.raises(lg.LedgerError, match="does not follow"):
-        led.append_prediction(pred, changed, art)
+        led.append_prediction(pred, changed, art, horizon_basis=VERIFIED)
     wrong_game = dict(ex, game_id="2026_15_OTHER")
     with pytest.raises(lg.LedgerError):
-        led.append_prediction(pred, wrong_game, art)
+        led.append_prediction(pred, wrong_game, art, horizon_basis=VERIFIED)
 
 
 # ------------------------------------------------------------------ registration and roles
@@ -232,7 +234,7 @@ def test_registration_rules(tmp_path, art, shadow_art):
     with pytest.raises(lg.LedgerError, match="fixed all season"):
         pri.register(other, sha)
     with pytest.raises(lg.LedgerError, match="not registered"):
-        lg.Ledger(tmp_path / "q.jsonl", policy("primary"), clock).append_prediction(pred_for(art, extract(), clock.now()), extract(), art)
+        lg.Ledger(tmp_path / "q.jsonl", policy("primary"), clock).append_prediction(pred_for(art, extract(), clock.now()), extract(), art, horizon_basis=VERIFIED)
 
 
 def test_a_shadow_prediction_cannot_enter_the_primary_ledger(tmp_path, art, shadow_art):
@@ -240,11 +242,11 @@ def test_a_shadow_prediction_cannot_enter_the_primary_ledger(tmp_path, art, shad
     ex = extract()
     sp = pred_for(shadow_art, ex, clock.now(), role="shadow")
     with pytest.raises(lg.LedgerError, match="shadow prediction cannot be written to the primary"):
-        led.append_prediction(sp, ex, shadow_art)
+        led.append_prediction(sp, ex, shadow_art, horizon_basis=VERIFIED)
     # and a primary prediction cannot enter the shadow ledger
     sled, sclock = make(tmp_path, shadow_art, role="shadow", name="shadow.jsonl")
     with pytest.raises(lg.LedgerError, match="primary prediction cannot be written to the shadow"):
-        sled.append_prediction(pred_for(art, ex, sclock.now()), ex, art)
+        sled.append_prediction(pred_for(art, ex, sclock.now()), ex, art, horizon_basis=VERIFIED)
 
 
 def test_the_two_ledgers_have_separate_genesis_hashes():
@@ -253,9 +255,28 @@ def test_the_two_ledgers_have_separate_genesis_hashes():
 
 def test_audit_cross_flags_a_model_in_both_ledgers(tmp_path, art):
     led, clock = make(tmp_path, art)
-    led.append_prediction(pred_for(art, extract(), clock.now()), extract(), art)
+    led.append_prediction(pred_for(art, extract(), clock.now()), extract(), art, horizon_basis=VERIFIED)
     both = led.entries()
     assert au.audit_cross(both, []) == []
     shadowish = [dict(e, role="shadow") for e in both]
     msgs = [f.message for f in au.audit_cross(both, shadowish)]
     assert any("both ledgers" in m for m in msgs) and any("prediction id appears in both" in m for m in msgs) and any("other ledger's role" in m for m in msgs)
+
+
+def test_an_official_entry_needs_a_horizon_verified_for_every_source(tmp_path, art):
+    """A prediction that claims official status cannot be written on a legacy (latest-fetch) horizon: the ledger rebuilds it with that basis and
+    it comes out provisional, so it does not follow. A genuinely provisional one is written and records its basis; an unknown basis is refused."""
+    led, clock = make(tmp_path, art)
+    ex = extract()
+    official = pred_for(art, ex, clock.now())
+    assert official.status == "official"
+    with pytest.raises(lg.LedgerError, match="does not follow"):
+        led.append_prediction(official, ex, art, horizon_basis=H.BASIS_LATEST_FETCH)
+    with pytest.raises(lg.LedgerError, match="unknown data-horizon basis"):
+        led.append_prediction(official, ex, art, horizon_basis="made_up")
+    assert led.predictions() == []
+    prov = pred_for(art, ex, clock.now(), verified=False)
+    assert prov.status == "provisional"
+    e = led.append_prediction(prov, ex, art, horizon_basis=H.BASIS_LATEST_FETCH)
+    assert e["data_horizon_basis"] == "latest_fetch" and e["prediction"]["status"] == "provisional"
+    assert lg.read_entries(led.path, "primary")[-1]["data_horizon_basis"] == "latest_fetch"

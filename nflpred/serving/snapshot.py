@@ -1,7 +1,8 @@
 """Read a Phase 1 snapshot for prediction: its creation time, its data horizon, and its tables (read from the snapshot's own verified blobs).
 
-`data_horizon` = the latest `fetched_at` among the raw files the snapshot was built from. It bounds what the snapshot can CONTAIN. It is
-never used to date a record: a raw file's first fetch (`initial_load`) says nothing about when its rows first existed.
+`data_horizon` bounds what the snapshot can CONTAIN. For a version 2 horizon file it is the EARLIEST per-source verification time (see
+`horizon.py`); for a legacy version 1 file it is only the latest fetch time and is labelled so (`horizon_basis`). It is never used to date a
+record: a raw file's first fetch (`initial_load`) or a later unchanged confirmation says nothing about when its rows first existed.
 """
 from __future__ import annotations
 
@@ -34,6 +35,14 @@ class SnapshotInfo:
     raw_fetch_kinds: dict
     note: str
     kind: str
+    horizon_basis: str = horizon.BASIS_LATEST_FETCH       # "all_sources_verified" (version 2 horizon file) or "latest_fetch" (legacy version 1)
+    latest_fetch: datetime | None = None
+
+    @property
+    def horizon_verified(self) -> bool:
+        """True only when `data_horizon` is the earliest per-source verification time (a version 2 horizon file). A legacy snapshot's horizon is just
+        its latest fetch, which proves nothing about the sources that were not refetched: such a snapshot can serve provisional entries only."""
+        return self.horizon_basis == horizon.BASIS_ALL_VERIFIED
 
 
 def read_snapshot_info(store: SnapshotStore, snapshot_id: str, raw_dir: Path, horizon_dir: Path, *, now: datetime) -> SnapshotInfo:
@@ -48,7 +57,8 @@ def read_snapshot_info(store: SnapshotStore, snapshot_id: str, raw_dir: Path, ho
     for v in doc["raw"].values():
         kinds[v["fetch_kind"]] = kinds.get(v["fetch_kind"], 0) + 1
     return SnapshotInfo(snapshot_id, utc(doc["snapshot_created_at"]), utc(doc["data_horizon"]), int(doc["n_raw_files"]), kinds, snap.note,
-                        str((snap.source or {}).get("kind", "")))
+                        str((snap.source or {}).get("kind", "")), horizon.basis_of(doc),
+                        utc(doc["latest_fetch"]) if "latest_fetch" in doc else utc(doc["data_horizon"]))
 
 
 def load_tables(store: SnapshotStore, snapshot_id: str, names=("dim_game", "team_game")) -> dict[str, pd.DataFrame]:

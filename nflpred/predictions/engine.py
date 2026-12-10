@@ -17,7 +17,7 @@ from typing import Mapping
 from ..data.asof import LeakageError
 from .artifact import ArtifactError, ModelArtifact, RawPrediction
 from .guard import InputGuard, MissingInputError
-from .status import StatusInputs, decide_status
+from .status import OFFICIAL_BASES, StatusInputs, decide_status
 from .types import ContractError, OfficialPrediction, canonical_json, iso, utc
 
 EXTRACT_VERSION = 1
@@ -37,6 +37,7 @@ class IssueContext:
     code_commit: str
     role: str = "primary"
     evidence_tier: str = "baseline"
+    horizon_verified: bool = True        # False for a legacy snapshot whose horizon is only the latest fetch time: such a snapshot is never official
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,22 @@ def _degraded(extract: Mapping, guard_notes: tuple[str, ...]) -> tuple[str, ...]
     return tuple(out)
 
 
+def records_defensible(extract: Mapping, as_of: datetime) -> bool:
+    """Re-check, from the record-level facts stored IN the extract, that every input record has a defensible availability time: an allowed basis (never
+    `initial_load_backfill`, `none` or anything unrecognised), a `known_at` that exists and is strictly before `as_of`, no roof-history record or rating
+    input with a disallowed basis. The summary flag `bases_allowed` is not taken on trust: a forged or stale flag cannot make a record official."""
+    for side in ("home", "away"):
+        e = extract["elo"][side]
+        if e["basis"] not in OFFICIAL_BASES or not e["known_at"] or not utc(e["known_at"]) < as_of:
+            return False
+    if extract["indoor"].get("n_disallowed_basis", 0):
+        return False
+    ratings = extract.get("ratings")
+    if ratings is not None and not ratings["provenance"]["bases_allowed"]:
+        return False
+    return True
+
+
 def build_prediction(artifact: ModelArtifact, extract: Mapping, issue: IssueContext) -> Outcome:
     """Raises LeakageError for an impossible combination (nothing may be recorded); otherwise returns an official, a provisional or a withheld outcome."""
     validate_extract(extract)
@@ -108,12 +125,13 @@ def build_prediction(artifact: ModelArtifact, extract: Mapping, issue: IssueCont
     except MissingInputError as e:
         guard_ok, withheld = False, f"{type(e).__name__}: {e}"
     known = utc(extract["max_input_known_at"]) if extract["max_input_known_at"] else None
-    provenance_ok = bool(extract["bases_allowed"]) and known is not None and known < as_of
+    provenance_ok = bool(extract["bases_allowed"]) and known is not None and known < as_of and records_defensible(extract, as_of)
     decision = decide_status(StatusInputs(
         issued_at=issue.issued_at, as_of=as_of, snapshot_created_at=issue.snapshot_created_at, data_horizon=issue.data_horizon,
         kickoff_utc=kickoff, final_minutes_before_kickoff=issue.final_minutes_before_kickoff, games_ahead_home=int(games_ahead["home"]),
         games_ahead_away=int(games_ahead["away"]), schedule_witnessed=bool(extract["schedule_witnessed"]), provenance_ok=provenance_ok,
-        guard_ok=guard_ok, artifact_created_at=artifact.created_at, artifact_max_train_known_at=artifact.max_train_known_at))
+        guard_ok=guard_ok, artifact_created_at=artifact.created_at, artifact_max_train_known_at=artifact.max_train_known_at,
+        horizon_verified=issue.horizon_verified))
     if withheld is not None:
         return Outcome(gid, "withheld", (withheld,), None)
     if known is not None and known >= as_of:

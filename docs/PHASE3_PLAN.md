@@ -38,6 +38,12 @@ margin signal (F1) are worth publishing.
 | D7 | F1 path. Recommended: Option A (no Phase 3 test; frozen shadow model judged on post-freeze games only). Option B (one-shot backcast on 2005-2008) needs a waiver of "warm-up never scored" for those four seasons. | section 8.5-8.6 |
 | D8 | The input-provenance rules P1-P8, the closed availability-basis registry, the schedule witness, and the in-ledger input extract. | section 9.1 |
 
+| # | Decision from the G2 review (2026-12-10) | Where it lands |
+|---|---|---|
+| D9 | **Option B (approved).** Unchanged-source confirmations are recorded as a separate, additive Phase 1 change (`_source_checks.jsonl`). A successful source check and historical record availability stay distinct: an unchanged confirmation or an `initial_load` copy is never proof of a historical `known_at`. | sections 5, 9.1, 12 |
+| D10 | `official_enabled = false` stays until the owner enables it. | section 9.2, `config/serving.toml` |
+| D11 | (Implementation consequence of D9-B, disclosed for review.) Window snapshots: because Phase 1 snapshots are content-addressed, a quiet sweep re-yields the old snapshot with its old creation time. `nflpred predict window-snapshot` snapshots the unchanged validated tables plus one stamp file, so each window gets a new snapshot completed after its sweep. Phase 1 code and tables are untouched. | section 9.2, `serving/window.py` |
+
 Preserved without change: B0 and v0 (`src/*`, `baseline_v0.py`, `tests/golden/*`, `config/default.toml`), the Phase 1 tables and code, the Phase 2 frozen
 ratings, the reserved-window rules (validation 2022-2023 unused, 2024-2025 contaminated, 2026 informational), and `main`. All work stays on
 `claude/serene-gauss-rviang`. Nothing is merged or fast-forwarded into `main`, and no pull request is opened unless the owner asks.
@@ -91,7 +97,7 @@ weather forecasts and timestamped market snapshots (new sources); Elo roll-forwa
 
 - `issued_at`: the wall-clock UTC time at which the prediction was actually computed and written. It comes from the system clock at write time and cannot be set by a caller.
 - `snapshot_created_at`: the creation time recorded in the Phase 1 snapshot manifest (`experiments/snapshots/<id>.json`, field `created_at`) that the features were built from. It is read from the stored manifest, never supplied by a caller.
-- `data_horizon`: the latest `fetched_at` among the raw files that snapshot was built from. It bounds what the data can *contain*. It is **not evidence of when any record first became available**: the first copy of a file
+- `data_horizon` (amended by D9-B, 2026-12-10): the EARLIEST per-source verification time among the raw files the snapshot was built from: every raw source was verified current at or after it. A source is verified by a download, by a re-download of identical bytes, or by a later successful unchanged-check made with the strong method (a matching ETag) against the very copy in the snapshot, no later than the snapshot's creation (`_source_checks.jsonl`, written by `nflpred data update`). It is a **minimum**, not the latest fetch: a partial refresh cannot vouch for sources that were not checked. It bounds what the data can *contain*. It is **not evidence of when any record first became available**: a successful source check, an unchanged confirmation and the first copy of a file (`fetch_kind = initial_load`) say nothing about when any row first existed, and no code path turns them into a `known_at`. Snapshots frozen before D9-B carry a version 1 horizon file (the latest fetch); they stay readable, are labelled `latest_fetch`, and can never back an official entry.
   (`fetch_kind = initial_load`) carries a fetch time that says nothing about when its rows first existed (section 9.1).
 - `as_of`: the information time the prediction represents. Every record that reached a feature has an allowed availability basis and `known_at < as_of`. Provisional: `as_of = data_horizon` (the data are complete through the horizon).
   Official: `as_of = final_cutoff_utc` of the game.
@@ -104,7 +110,7 @@ weather forecasts and timestamped market snapshots (new sources); Elo roll-forwa
 - `official`: only if **all** hold:
   1. `issued_at >= final_cutoff_utc`, where the final cutoff (kickoff - 90 min) is computed from the **witnessed** kickoff (section 9.1, P5);
   2. `issued_at < kickoff_utc`;
-  3. `data_horizon >= final_cutoff_utc` (the data had the chance to contain everything known by the cutoff);
+  3. `data_horizon >= final_cutoff_utc` (the data had the chance to contain everything known by the cutoff), and the horizon is a version 2 one, i.e. every source was verified current at or after the cutoff (D9-B);
   4. `snapshot_created_at <= issued_at`, verified against the stored manifest;
   5. every record that reached a feature satisfies the provenance rules P2-P4 (allowed basis, `known_at < as_of`);
   6. the schedule facts used are witnessed (P5);
@@ -288,7 +294,7 @@ Games needed for 80% power = ((1.645 + 0.842) x 0.0474 / 0.0028)^2 = 1,772, i.e.
 | 90% | 82 | 338 | 2033 regular season, about week 11 (November 2033) | |
 | 75% | 68 | 282 | 2034 playoffs (January-February 2035) | |
 
-Coverage is not under the code's control: an official entry exists only if the command runs between the final cutoff and kickoff (section 9.2). Refresh, build, validate, snapshot and issue measured about two minutes in S2 (see the S2 report), so the 90-minute window is not the limit; the limit is that the data horizon must reach the cutoff (D9 in the S2 report). A change in league schedule length would move these dates.
+Coverage is not under the code's control: an official entry exists only if the command runs between the final cutoff and kickoff (section 9.2). Refresh, build, validate, snapshot and issue measured about two minutes in S2 (see the S2 report), so the 90-minute window is not the limit; the limit is that every source must be verified current after the cutoff, which `nflpred data update` now records even when nothing changed (D9-B), and that the snapshot is a fresh window snapshot (D11). A change in league schedule length would move these dates.
 Each season's counter is reported by `nflpred predict shadow-status`, which counts pairs and never scores them.
 
 **Consequences stated plainly.** Under Option A the F1 question is unlikely to be answered before 2032, and it is more likely than not to stay unanswered if the true effect is half the tune estimate or smaller. B0 stays the only official baseline for the whole period (section 8.6). No interim look, early-stopping rule or "informal" peek is allowed; the shadow results are not read before the decision point.
@@ -306,7 +312,7 @@ Principle: a prediction may not use information that was unavailable at its decl
 prediction (it is created after the cutoff and before kickoff); it therefore contains post-`as_of` information, and the filters below, not the snapshot's date, are what keep that information out.
 
 **P1. Snapshot timing.** Every prediction records `data_snapshot_id`, `snapshot_created_at` and `data_horizon` (section 5). `snapshot_created_at <= issued_at` is verified against the stored manifest; a snapshot id that is not in the store is refused.
-`data_horizon` is used only as an upper bound on what the data can contain. It is never used as a record's availability time.
+`data_horizon` is used only as an upper bound on what the data can contain (for a version 2 horizon file, the earliest per-source verification time). It is never used as a record's availability time, and an unchanged-source confirmation or an `initial_load` copy is never a `known_at` (D9-B).
 
 **P2. Closed registry of availability bases.** Every record that can reach a feature carries a `basis` and a `known_at`. The registry is closed; anything else is `none`.
 
@@ -367,7 +373,7 @@ Rules:
 - **Replays are not ledger entries.** Historical replays are written under `experiments/phase3/`, flagged `replay` with a simulated `as_of`.
 - **Durability.** There is one git-tracked append-only file **per role** (`experiments/ledger/primary.jsonl` for B0, `experiments/ledger/shadow.jsonl` for the frozen shadow; implemented in S2, replacing the single `predictions.jsonl` of the first draft so that no B0 entry can share a hash chain, an id space or a registration with the shadow, owner condition 4 of 2026-12-10). Ledger commits are pushed so the commit time is independent evidence, and `nflpred predict audit` checks that the committed version of each file is an exact byte prefix of the working file (truncation or rewriting is caught even though a hash chain alone cannot see a dropped tail). The repository cannot make an unattended run happen:
   an official entry exists only if the command actually runs between the final cutoff and kickoff, by a person or by a scheduled task the owner authorises. Nothing in this plan promises official entries for any specific week.
-  Measured in S2 (`experiments/phase3/s2/g2_report.md`, `window_timing.log`): update 12.6 s, build 36.5 s, validate 72.1 s, snapshot 1.2 s, issue 4.9 s, about 127 s in all against a 90-minute window. Compute is not the constraint; the constraint is that the snapshot's data horizon only advances when a raw file changes (decision D9 in that report).
+  Measured in S2 (`experiments/phase3/s2/g2_report.md`, `window_timing.log`): update 12.6 s, build 36.5 s, validate 72.1 s, snapshot 1.2 s, issue 4.9 s, about 127 s in all against a 90-minute window. Compute is not the constraint. S2 found that the horizon only advanced when a raw file changed (D9); D9-B fixed that with the additive source-check log, and D11 (below) fixed the matching snapshot problem: a sweep that changes nothing returns the OLD content-addressed snapshot, so the official sequence uses a window snapshot (a new snapshot of the unchanged tables plus a small stamp). The sequence is `data update` -> `data build` -> `data validate` -> `predict window-snapshot` -> `predict issue`, and an entry is official only if cutoff <= oldest source verification <= snapshot completion <= issue < kickoff (proved over a grid of orderings in `tests/test_phase3_official_gate.py`).
 - **Input guard** (closes silent failure B): a feature never missing in training but missing at prediction raises `MissingInputError` (no prediction, no ledger entry), and an unseen team raises. Features that were missing in training keep their indicator and
   are allowed. Nothing is silently imputed.
 
@@ -431,6 +437,8 @@ Create:
 | `nflpred/phase3_config.py`, `nflpred/cli_phase3.py` | Config loader with the closed-registry checks; `nflpred phase3 fit-live`, `g1-report` (S1) |
 | `config/serving.toml`, `nflpred/serving_config.py` (S2) | Operational switches kept apart from the pre-registered constants: which model name is primary and which are shadow, the **official-issuance hold** (`official_enabled = false` until the owner clears G2), the write tolerance, the ledger directory |
 | `nflpred/serving/horizon.py` (S2) | Durable, content-hashed horizon file per snapshot (`experiments/serving/horizons/<id>.json`): freezes the raw fetch times while they still match the manifest, so an older snapshot stays readable (and usable as a schedule witness) after a data refresh replaces the raw files |
+| `nflpred/serving/horizon.py` version 2, `nflpred/serving/window.py`, `rules.py`, `eligibility.py` (G2b) | Version 2 horizon files (earliest per-source verification, confirmations counted only if they name the snapshot's own copy, strong method, made by the snapshot's creation); the window snapshot (D11); the complete official-eligibility rule as data, checked against the code by `tests/test_phase3_rules.py` (`nflpred predict rules`); the read-only eligibility check and named window simulations (`nflpred predict eligibility`) |
+| `nflpred/data/download.py`, `settings.py` (Phase 1, ADDITIVE, D9-B) | `_source_checks.jsonl`: one line per successful source check (`unchanged` with its method, `same_content`, `downloaded`), written by `nflpred data update`. Sidecars, the ingest log, `fetch_kind`, the raw files and every processed table are unchanged |
 | `nflpred/models/live_f1.py`, `nflpred/serving/shadow_f1.py` (S2) | The frozen shadow B0 + F1 (fit, and its extracts with the rating-input account). Only the shadow role imports them; the B0 modules never mention F1 (architecture test) |
 | `nflpred/serving/ledger.py`, `issue.py`, `audit.py`, `shadow_status.py`, `nflpred/cli_predict.py` (S2) | Per-role hash-chained ledgers, issuance (B0 first, shadow in its own error boundary), audit, the primary-only `show`, the pre-registered-sample counter; `nflpred predict register|issue|audit|show|shadow-status` (no clock option) |
 | `nflpred/evaluation/power.py` (S2) | Pure power and accrual arithmetic behind section 8.6a |
@@ -483,7 +491,7 @@ Dependencies: **none new.** `statistics.NormalDist` and `math.erf` cover Gaussia
 |---|---|---|
 | S0 | Save this plan with the decisions (this document) | Committed and pushed |
 | S1 (authorised) | `config/phase3.toml` (constants only); `ARCHITECTURE.md` refresh; availability-basis registry, provenance table and data-horizon derivation (`inputs.py`); artifact/registry, input guard, `games_ahead`, as-of builder mode, additive types; the live B0 artifact trained on 1999-2025 (fitting only: nothing is scored); the section 13 point-in-time tests that apply below the ledger | **G1:** deterministic engine predicts all 79 unplayed 2026 games from the current snapshot with correct flags and a provenance table; planted-future, late-snapshot, backfill and mutation tests pass; round trip and tune-window parity tests pass; 28/28 intact. **Stop for owner review.** |
-| S2 (**D7 option A and D8 P1-P8 approved 2026-12-10; built, stopped at G2**) | Ledger, `nflpred predict` commands including `audit`, the frozen shadow artifact (Option A), first **provisional** entries for the unplayed games; measure whether refresh + build + snapshot fits inside the 90-minute window | **G2:** owner reviews the entries and the official-eligibility rule before official issuance is enabled |
+| S2 (**D7 option A and D8 P1-P8 approved 2026-12-10; built; G2 cleared 2026-12-10 with D9-B and D10; G2b report written, official issuance still held**) | Ledger, `nflpred predict` commands including `audit`, the frozen shadow artifact (Option A), first **provisional** entries for the unplayed games; measure whether refresh + build + snapshot fits inside the 90-minute window | **G2:** owner reviews the entries and the official-eligibility rule before official issuance is enabled |
 | S3 | `joint.py`: heads, distribution families, identities, synthetic tests | Identity and synthetic-recovery tests pass |
 | S4 | Evaluation modules, residual pools, isolated market reader, placebos | Metric-correctness and placebo tests pass |
 | S5 | **Tune window only:** baselines, T1 tuning, dependence study, Gaussian vs empirical, B0 margin RMSE, T2 gate | **G3:** owner reviews the tune report before any confirm scoring |

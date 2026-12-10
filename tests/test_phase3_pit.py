@@ -220,6 +220,27 @@ def test_a_source_record_with_a_non_evidence_basis_makes_the_game_non_official(d
     assert pv2.loc[pv2["bases_allowed"], ["elo_home_src_game", "elo_away_src_game"]].ne(gid).all().all()
 
 
+def test_an_indoor_prior_record_with_a_non_evidence_basis_also_makes_the_game_non_official(dg, cfg, p2):
+    """The roof history behind `indoor_prior` is an input too. A record there whose availability basis is a backfill (or unrecognised) must keep
+    the game provisional, even when it is not either team's Elo source game."""
+    a = as_of_mid(dg)
+    ctx = ctx_at(dg, a, cfg, p2)
+    pv = prov.provenance_table(ctx)
+    assert pv["bases_allowed"].all() and (pv["indoor_n_disallowed_basis"] == 0).all()
+    t = ctx.targets.set_index("game_id")
+    gid = next(g for g in pv.index if pv.loc[g, "indoor_n_avail"] > 0)
+    st = t.loc[gid, "stadium_id"]
+    h = ctx.history
+    elo_src = {pv.loc[gid, "elo_home_src_game"], pv.loc[gid, "elo_away_src_game"]}
+    pool = h[(h["stadium_id"] == st) & (h["score_available_at"] < a) & ~h["game_id"].isin(elo_src)]
+    assert len(pool), "the synthetic league has an earlier game at this stadium that is not an Elo source"
+    d = dg.copy()
+    d.loc[d["game_id"] == pool["game_id"].iloc[0], "result_available_basis"] = "initial_load_backfill"
+    pv2 = prov.provenance_table(ctx_at(d, a, cfg, p2))
+    assert not pv2.loc[gid, "bases_allowed"] and pv2.loc[gid, "indoor_n_disallowed_basis"] >= 1
+    assert pv2.loc[gid, ["elo_home_src_basis", "elo_away_src_basis"]].isin(list(prov.ALLOWED_OFFICIAL)).all()       # Elo inputs alone were fine
+
+
 def test_a_played_game_without_any_availability_time_is_refused_not_imputed(dg, cfg, p2):
     d = dg.copy()
     i = d.index[d["is_played"].astype(bool)][3]

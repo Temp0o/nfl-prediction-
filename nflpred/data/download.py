@@ -6,6 +6,12 @@ ingest log. A replaced file triggers the first-seen ledger diff (see ledger.py).
 
 `fetch_kind` is 'initial_load' for the first copy of a file and 'refresh' for a later replacement. The ledger and
 result-availability rules depend on that distinction: only a *refresh* yields a real observed ingestion time.
+
+Source checks (additive, Phase 3 decision D9-B): every SUCCESSFUL check of a file against its source is also appended to
+`_source_checks.jsonl` (result `unchanged`, `same_content` or `downloaded`, the SHA-256 of the copy that was confirmed, the method and the
+time). It records that the local copy matched the source at that time, i.e. how current the data are. It says NOTHING about when any record
+first existed or became available: nothing in this module or in the availability rules reads it, and `fetch_kind`, the sidecars, the ingest
+log and the processed tables are exactly what they were before it existed.
 """
 from __future__ import annotations
 
@@ -128,14 +134,26 @@ def append_log(cfg: DataCfg, entry: dict) -> None:
         f.write(json.dumps(entry, sort_keys=True) + "\n")
 
 
-def _unchanged(local: dict | None, h: Head) -> bool:
+def unchanged_method(local: dict | None, h: Head) -> str | None:
+    """How the source proves the local copy is current: 'etag', 'last_modified+length', or None (cannot prove it)."""
     if not local:
-        return False
+        return None
     if h.etag and local.get("etag"):
-        return h.etag == local["etag"]
+        return "etag" if h.etag == local["etag"] else None
     if h.last_modified and h.length is not None:
-        return h.last_modified == local.get("last_modified") and h.length == local.get("bytes")
-    return False  # cannot prove it is unchanged
+        return "last_modified+length" if (h.last_modified == local.get("last_modified") and h.length == local.get("bytes")) else None
+    return None
+
+
+def _unchanged(local: dict | None, h: Head) -> bool:
+    return unchanged_method(local, h) is not None
+
+
+def append_check(cfg: DataCfg, entry: dict) -> None:
+    """One line per successful source check. Single write per line so concurrent workers cannot interleave."""
+    cfg.source_checks.parent.mkdir(parents=True, exist_ok=True)
+    with open(cfg.source_checks, "a") as f:
+        f.write(json.dumps(entry, sort_keys=True) + "\n")
 
 
 def supersede(cfg: DataCfg, item: Item, path: Path) -> Path:
@@ -160,6 +178,7 @@ def update_item(cfg: DataCfg, item: Item, *, force: bool = False, on_refresh=Non
     attempts = cfg.section("download")["retries"]
     h = None
     for i in range(attempts):
+        checked_at = now or utc_now_iso()        # taken BEFORE the request: the claim "matched at this time" is never later than the truth
         try:
             h = head(item.url, cfg)
             break
@@ -170,7 +189,10 @@ def update_item(cfg: DataCfg, item: Item, *, force: bool = False, on_refresh=Non
     if h.status in (404, 410):
         append_log(cfg, {"at": now or utc_now_iso(), "key": item.key, "action": "absent", "url": item.url})
         return Outcome(item.key, "absent", detail="not published at source")
-    if dest.exists() and not force and _unchanged(local, h):
+    method = unchanged_method(local, h) if dest.exists() and not force else None
+    if method is not None:
+        append_check(cfg, {"at": checked_at, "key": item.key, "result": "unchanged", "method": method, "sha256": local.get("sha256"),
+                           "etag": h.etag})
         return Outcome(item.key, "unchanged", sha256=local.get("sha256"), bytes=local.get("bytes"))
 
     tmp = dest.with_name(dest.name + ".part")
@@ -197,6 +219,7 @@ def update_item(cfg: DataCfg, item: Item, *, force: bool = False, on_refresh=Non
             local.update({"etag": h.etag, "last_modified": h.last_modified, "checked_at": fetched_at})
             sidecar_path(dest).write_text(json.dumps(local, indent=2, sort_keys=True) + "\n")
             append_log(cfg, {"at": fetched_at, "key": item.key, "action": "same_content", "sha256": sha})
+            append_check(cfg, {"at": fetched_at, "key": item.key, "result": "same_content", "method": "content_hash", "sha256": sha, "etag": h.etag})
             return Outcome(item.key, "same_content", sha256=sha, bytes=size)
         prev_sha = (local or {}).get("sha256") or sha256_file(dest)
         old = supersede(cfg, item, dest)
@@ -212,6 +235,7 @@ def update_item(cfg: DataCfg, item: Item, *, force: bool = False, on_refresh=Non
         replaced = False
     append_log(cfg, {"at": fetched_at, "key": item.key, "action": "downloaded", "fetch_kind": meta["fetch_kind"],
                      "sha256": sha, "bytes": size, "previous_sha256": meta["previous_sha256"]})
+    append_check(cfg, {"at": fetched_at, "key": item.key, "result": "downloaded", "method": "download", "sha256": sha, "etag": h.etag})
     return Outcome(item.key, "downloaded", fetch_kind=meta["fetch_kind"], sha256=sha, bytes=size, replaced=replaced)
 
 

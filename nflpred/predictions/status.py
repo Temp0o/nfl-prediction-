@@ -9,8 +9,9 @@ provisional, and is never scored as official). Some combinations are impossible 
   * issued at or after kickoff: nothing may be recorded for a game that has started;
   * the model was trained on a result that only became available at or after `as_of`.
 
-`data_horizon` (the latest fetch time inside the snapshot) bounds what the data can contain. It is never evidence that any record was
-available earlier than that, and it is not used to date a record.
+`data_horizon` bounds what the data can contain: for a version 2 horizon file it is the EARLIEST per-source verification time, so it reaches the
+final cutoff only if every source was verified current after it (`horizon_verified`); a legacy horizon (the latest fetch) is not enough for an
+official prediction. It is never evidence that any record was available earlier than that, and it is not used to date a record.
 """
 from __future__ import annotations
 
@@ -19,6 +20,11 @@ from datetime import datetime, timedelta
 
 from ..data.asof import LeakageError
 from .types import iso, utc
+
+
+# The closed set of availability bases that may support an official prediction (docs/PHASE3_PLAN.md section 9.1, P2). `initial_load_backfill` and `none`
+# are deliberately absent, and so is anything unrecognised. features/provenance.py keeps the same set (`ALLOWED_OFFICIAL`); a test pins the two together.
+OFFICIAL_BASES = frozenset({"rule_event_lag", "rule_event_lag_estimated", "source_timestamp", "observed_live", "schedule_witnessed"})
 
 
 @dataclass(frozen=True)
@@ -36,6 +42,7 @@ class StatusInputs:
     guard_ok: bool                       # no required input missing, no unseen team
     artifact_created_at: datetime
     artifact_max_train_known_at: datetime
+    horizon_verified: bool = True        # the data horizon is the earliest per-source verification time (version 2 horizon file), not the latest fetch
 
 
 @dataclass(frozen=True)
@@ -80,6 +87,8 @@ def decide_status(x: StatusInputs) -> StatusDecision:
         reasons.append("issued_before_final_cutoff")
     if horizon < cutoff:
         reasons.append("data_horizon_before_final_cutoff")
+    if not x.horizon_verified:
+        reasons.append("data_horizon_not_all_sources_verified")
     if x.games_ahead_home > 0 or x.games_ahead_away > 0:
         reasons.append("projection_games_ahead")
     if not x.schedule_witnessed:

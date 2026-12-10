@@ -24,6 +24,8 @@ class DataCfg:
     @property
     def ingest_log(self) -> Path: return self.raw_dir / "_ingest_log.jsonl"
     @property
+    def source_checks(self) -> Path: return self.raw_dir / "_source_checks.jsonl"
+    @property
     def ledger_dir(self) -> Path: return self.raw_dir / "_first_seen"
     @property
     def core_dir(self) -> Path: return self.root / "processed" / "core"

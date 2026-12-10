@@ -109,7 +109,19 @@ def test_the_horizon_file_keeps_an_old_snapshot_usable_after_a_data_refresh(tmp_
         m["sha256"], m["fetched_at"], m["fetch_kind"] = "f" * 64, "2026-12-10T10:00:00Z", "refresh"
         side.write_text(json.dumps(m))
     again = snap.read_snapshot_info(store, SNAP, raw, hdir, now=NOW)
-    assert again == first and again.data_horizon == pd.Timestamp("2026-12-09T18:45:42Z")
+    # a horizon derived now is a version 2 one: the EARLIEST per-source time (18:45:23), with the latest fetch (18:45:42) kept for information
+    assert again == first and again.data_horizon == pd.Timestamp("2026-12-09T18:45:23Z") and again.horizon_verified
+    assert again.latest_fetch == pd.Timestamp("2026-12-09T18:45:42Z")
+
+
+def test_the_committed_horizon_files_are_legacy_latest_fetch_ones_and_cannot_support_official(run, cfg):
+    """Snapshots A and B were frozen before the source-check log existed: their committed horizon files are version 1 (data_horizon = the latest
+    fetch). They stay readable and their ledger entries stay verifiable, but they are labelled `latest_fetch` and can only back provisional entries."""
+    import json
+    assert run.info.horizon_basis == "latest_fetch" and not run.info.horizon_verified
+    for sid in (SNAP, "snap-fa85e67ad20b7f7b"):
+        doc = json.loads((cfg.paths.experiments / "serving" / "horizons" / f"{sid}.json").read_text())
+        assert doc["version"] == 1
 
 
 def test_a_horizon_file_that_was_edited_is_refused(tmp_path, store, hdir):

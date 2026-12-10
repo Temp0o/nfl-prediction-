@@ -61,7 +61,8 @@ def build_extracts(ctx: pit.BuildContext, features: tuple[str, ...], witness: pd
                                                                      else str(p[f"elo_{s}_src_game"])),
                         "known_at": _t(p[f"elo_{s}_src_known_at"]), "basis": str(p[f"elo_{s}_src_basis"]), "stale": int(p[f"elo_{s}_stale"])}
                     for s in ("home", "away")},
-            "indoor": {"n_avail": int(p["indoor_n_avail"]), "max_known_at": _t(p["indoor_max_known_at"]), "n_estimated": int(p["indoor_n_estimated"])},
+            "indoor": {"n_avail": int(p["indoor_n_avail"]), "max_known_at": _t(p["indoor_max_known_at"]), "n_estimated": int(p["indoor_n_estimated"]),
+                       "n_disallowed_basis": int(p["indoor_n_disallowed_basis"])},
             "history": {"n_games": int(n_hist), "hash": h_hash},
             "schedule": sched, "schedule_hash": str(w["schedule_hash"]), "schedule_witnessed": bool(w["witnessed"]),
             "schedule_witness_reason": str(w["reason"]),

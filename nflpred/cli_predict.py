@@ -26,6 +26,18 @@ def register(sub) -> None:
     s.add_argument("--game")
     s.add_argument("--status", choices=("official", "provisional", "all"), default="all")
     s.set_defaults(fn=cmd_show)
+    w = ps.add_parser("window-snapshot", help="snapshot the validated Phase 1 tables plus a window stamp: a NEW snapshot completed now, even when no table changed")
+    w.add_argument("--note", default="")
+    w.set_defaults(fn=cmd_window_snapshot)
+    u = ps.add_parser("rules", help="print the complete official-eligibility rule: every condition, what happens if it is unmet, where it is enforced, which tests prove it")
+    u.set_defaults(fn=cmd_rules)
+    e = ps.add_parser("eligibility", help="READ-ONLY dry run: which upcoming games are official-eligible and why not; builds in memory, writes nothing")
+    e.add_argument("--snapshot", required=True)
+    e.add_argument("--week", type=int, help="default: the next week with unplayed games")
+    e.add_argument("--slate", choices=("all", "thursday", "sunday", "monday"), default="all", help="only games whose US-Eastern kickoff day is this")
+    e.add_argument("--simulate-window", action="store_true",
+                   help="also run the named window scenarios: SIMULATIONS that claim sweep/snapshot/issue times relative to each cutoff (not predictions)")
+    e.set_defaults(fn=cmd_eligibility)
     t = ps.add_parser("shadow-status", help="count official shadow-paired games toward the pre-registered sample (never scores anything)")
     t.add_argument("--remaining-2026-regular", type=int, default=None, help="unplayed 2026 regular-season games, for the completion projection")
     t.set_defaults(fn=cmd_shadow_status)
@@ -161,4 +173,122 @@ def cmd_shadow_status(a, cfg) -> int:
     st = shadow_status.shadow_status(lg.read_entries(sc.ledger_file("primary"), "primary"), lg.read_entries(sc.ledger_file("shadow"), "shadow"),
                                      required, a.remaining_2026_regular)
     print(json.dumps(st, indent=1, sort_keys=True))
+    return 0
+
+
+def cmd_rules(a, cfg) -> int:
+    from .serving import rules
+    print(rules.render())
+    return 0
+
+
+def _short(game_id: str) -> str:
+    return game_id.split("_", 2)[2] if game_id.count("_") >= 2 else game_id
+
+
+def _print_checks(checks, *, held_note: str) -> None:
+    from .serving import eligibility as el
+    ids = ("O1", "O2", "O4", "O5", "O7", "O8", "O9", "O10", "O11")
+    print(f"  {'game':<10} {'kickoff UTC':<17} {'cutoff UTC':<17} {'window':<7} {'outcome':<18} " + " ".join(f"{i:>3}" for i in ids) + "  why not official / note")
+    for c in checks:
+        cells = " ".join(f"{('Y' if c.rule_state.get(i) else 'N') if c.rule_state.get(i) is not None else '-':>3}" for i in ids) if c.rule_state else " ".join("  -" for _ in ids)
+        note = ", ".join(c.reasons) if c.reasons and c.outcome != el.ELIGIBLE else (c.detail[:70] if c.detail else "")
+        if c.outcome == el.ELIGIBLE:
+            note = held_note
+        print(f"  {_short(c.game_id):<10} {c.kickoff:%m-%d %H:%MZ}     {c.final_cutoff:%m-%d %H:%MZ}     {c.window:<7} {c.outcome:<18} {cells}  {note}")
+
+
+def _evidence_lines(checks) -> None:
+    for c in checks:
+        ev = c.evidence
+        if not ev:
+            continue
+        bases = ev["elo"]
+        extra = f"; rating inputs {ev['rating_inputs']['n_games']} games bases {ev['rating_inputs']['bases']}" if "rating_inputs" in ev else ""
+        print(f"    {_short(c.game_id):<9} Elo sources home {bases['home'][0]} known {str(bases['home'][1])[:16]}Z, away {bases['away'][0]} known {str(bases['away'][1])[:16]}Z; "
+              f"roof history {ev['indoor_records']} records ({ev['indoor_disallowed']} disallowed); latest input known {str(ev['max_input_known_at'])[:16]}Z; "
+              f"games ahead {ev['games_ahead']['home']}/{ev['games_ahead']['away']}; schedule {ev['witness_reason']}; defensible={ev['records_defensible']}{extra}")
+
+
+def cmd_eligibility(a, cfg) -> int:
+    from .data.settings import load_data_cfg
+    from .data.snapshot import SnapshotStore
+    from .serving import eligibility as el
+    from .serving import runner
+    from .serving.extract import build_extracts
+    from .serving.shadow_f1 import build_f1_extracts
+    sc, p3, ledgers, _ = _ctx(cfg)
+    models = cfg.paths.experiments / "models"
+    store = SnapshotStore(cfg.paths.store, cfg.paths.manifests)
+    run = runner.load_run_inputs(cfg, store, a.snapshot, load_data_cfg(cfg).raw_dir)
+    commit = runner.code_commit(cfg, require_clean=False)
+    now = runner.utc_now()
+    games = el.upcoming(run, now, week=a.week, slate=a.slate)
+    info = run.info
+    print(f"READ-ONLY check. No entry is written; no ledger is opened for writing. Real time {now:%Y-%m-%dT%H:%M:%SZ}.")
+    print(f"snapshot {info.snapshot_id} completed {info.created_at:%Y-%m-%dT%H:%M:%SZ}; data horizon {info.data_horizon:%Y-%m-%dT%H:%M:%SZ} "
+          f"(basis {info.horizon_basis}; latest fetch {info.latest_fetch:%Y-%m-%dT%H:%M:%SZ}; fetch kinds {info.raw_fetch_kinds})")
+    print(f"official issuance: {'ENABLED' if sc.official_enabled else 'HELD (config/serving.toml official_enabled = false): an official-eligible game is reported, never written'}")
+    if games.empty:
+        print("no upcoming games")
+        return 0
+    ids = list(games["game_id"])
+    print(f"{len(ids)} game(s): week {int(games['week'].iloc[0])}, slate {a.slate}")
+    builders_by_name = {sc.primary_model: build_extracts, "B0+F1_score_ridge": build_f1_extracts}
+    held = "HELD: official_enabled = false" if not sc.official_enabled else "would be written"
+    arts = {}
+    for role in ("primary", "shadow"):
+        art = _active(ledgers[role], models)
+        if art is not None:
+            arts[role] = art
+    for role, art in arts.items():
+        builder = builders_by_name[art.model_name]
+        print(f"\n== REAL STATE, {role} {art.model_name} {art.model_id} ==")
+        checks = el.check_games(cfg, p3, run, store, art, builder, role=role, timeline_for=el.real_timeline(run, now), game_ids=ids, commit=commit)
+        _print_checks(checks, held_note=held)
+        n = {}
+        for c in checks:
+            n[c.outcome] = n.get(c.outcome, 0) + 1
+        print(f"  summary: {n}")
+        _evidence_lines(checks[:3] if not a.simulate_window else checks)
+    if a.simulate_window:
+        print("\n########## SIMULATION: every time below is a CLAIM about a window that has not happened; nothing here was issued or can be written ##########")
+        for role, art in arts.items():
+            builder = builders_by_name[art.model_name]
+            for sc_ in el.SCENARIOS:
+                checks = el.simulate(cfg, p3, run, store, art, builder, role=role, scenario=sc_, game_ids=ids, commit=commit)
+                n = {}
+                for c in checks:
+                    n[c.outcome] = n.get(c.outcome, 0) + 1
+                reasons = sorted({r for c in checks for r in c.reasons})
+                ok = all(c.outcome == sc_.expect for c in checks)
+                print(f"\n[{role}] scenario {sc_.name}: {sc_.text}\n  expected {sc_.expect} for every game: {'MATCHES' if ok else 'DOES NOT MATCH'}; outcomes {n}; reasons {reasons}")
+                if sc_.name == "on_time":
+                    _print_checks(checks, held_note=held)
+                    _evidence_lines(checks)
+                elif not ok:
+                    _print_checks(checks, held_note=held)
+    return 0
+
+
+def cmd_window_snapshot(a, cfg) -> int:
+    import tempfile
+
+    from .data.settings import load_data_cfg
+    from .data.snapshot import SnapshotStore
+    from .serving import runner, window
+    dcfg = load_data_cfg(cfg)
+    try:
+        files, raw_manifest, base = window.phase1_inputs(dcfg)
+    except window.WindowSnapshotError as e:
+        print(str(e))
+        return 2
+    store = SnapshotStore(cfg.paths.store, cfg.paths.manifests)
+    with tempfile.TemporaryDirectory() as tmp:
+        snap = window.create_window_snapshot(store, files, raw_manifest=raw_manifest, checks_path=dcfg.source_checks, base_source=base,
+                                             note=a.note or "Phase 1 processed tables + serving window stamp", stage_dir=tmp, now=runner.utc_now())
+    info = runner.load_run_inputs(cfg, store, snap.id, dcfg.raw_dir).info
+    print(f"{snap.id}  completed {info.created_at:%Y-%m-%dT%H:%M:%SZ}  ({len(snap.files)} files, {len(snap.files) - 1} Phase 1 tables + window stamp)")
+    print(f"data horizon {info.data_horizon:%Y-%m-%dT%H:%M:%SZ} = the oldest source verification (basis {info.horizon_basis}); latest fetch {info.latest_fetch:%Y-%m-%dT%H:%M:%SZ}; "
+          f"{info.n_raw_files} sources; raw fetch kinds {info.raw_fetch_kinds}")
     return 0

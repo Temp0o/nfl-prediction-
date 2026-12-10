@@ -1,0 +1,178 @@
+"""The complete official-eligibility rule (docs/PHASE3_PLAN.md section 5, the P1-P8 provenance requirements of section 9.1, and decision D9-B),
+written as data: each condition, what happens when it is not met, WHERE the code enforces it and WHICH tests prove it.
+
+This table is not documentation that can drift: `tests/test_phase3_rules.py` checks that every reason code `decide_status` can emit is listed here,
+that every listed code is really emitted, that every `enforced_in` symbol exists in the named file and every `tests` entry names a test that exists.
+`nflpred predict rules` prints it.
+
+A game's prediction is `official` only if EVERY `status` rule holds and, at write time, every `write` rule holds. There is no other route to an
+official entry: `decide_status` is the only place a status is chosen, and the ledger rebuilds the prediction from its stored extract before it writes.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+PROVISIONAL = "provisional"
+WITHHELD = "withheld"
+IMPOSSIBLE = "impossible"          # the combination raises: nothing is built, nothing can be recorded
+REFUSED = "refused"                # the ledger refuses the write
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    kind: str                       # "status" (decided by decide_status / the engine) | "write" (checked by the ledger) | "audit-only"
+    origin: str                     # where the requirement comes from
+    text: str
+    reason: str | None              # the reason code decide_status emits when unmet (None for impossible / withheld / write rules)
+    unmet: str                      # PROVISIONAL | WITHHELD | IMPOSSIBLE | REFUSED
+    enforced_in: tuple[str, ...]
+    tests: tuple[str, ...]
+
+
+G = "tests/test_phase3_official_gate.py::"
+E = "tests/test_phase3_engine.py::"
+L = "tests/test_phase3_ledger.py::"
+I = "tests/test_phase3_issue.py::"
+P = "tests/test_phase3_pit.py::"
+S = "tests/test_phase3_shadow.py::"
+H = "tests/test_phase3_horizon.py::"
+
+RULES: tuple[Rule, ...] = (
+    # ------------------------------------------------------------------ the as-of and the window (section 5 conditions 1 and 2)
+    Rule("O1", "status", "section 5 (official features are built at the final cutoff)",
+         "as_of is the game's final cutoff = witnessed kickoff - 90 minutes. Anything built as of another moment is a provisional, as-of-now prediction.",
+         "as_of_is_not_the_final_cutoff", PROVISIONAL,
+         ("nflpred/predictions/status.py::choose_as_of", "nflpred/predictions/status.py::decide_status", "nflpred/predictions/types.py::OfficialPrediction"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_choose_as_of_prefers_the_final_cutoff_only_when_it_can_be_official")),
+    Rule("O2", "status", "section 5 condition 1",
+         "issued_at >= the final cutoff: the entry is made in the window, never before it.",
+         "issued_before_final_cutoff", PROVISIONAL,
+         ("nflpred/predictions/status.py::decide_status", "nflpred/predictions/types.py::OfficialPrediction"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_provisional_when_issued_before_the_final_cutoff")),
+    Rule("O3", "status", "section 5 condition 2",
+         "issued_at < kickoff: nothing is ever recorded for a game that has started.",
+         None, IMPOSSIBLE,
+         ("nflpred/predictions/status.py::decide_status", "nflpred/predictions/types.py::OfficialPrediction", "nflpred/serving/ledger.py::Ledger",
+          "nflpred/serving/issue.py::issue_role"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", G + "test_a_missed_window_stays_missing",
+          L + "test_nothing_is_written_for_a_game_that_has_started")),
+    # ------------------------------------------------------------------ the data (section 5 conditions 3 and 4; P1; D9-B)
+    Rule("O4", "status", "section 5 condition 3",
+         "data_horizon >= the final cutoff: the data had the chance to contain everything known by the cutoff.",
+         "data_horizon_before_final_cutoff", PROVISIONAL,
+         ("nflpred/predictions/status.py::decide_status", "nflpred/predictions/types.py::OfficialPrediction", "nflpred/serving/horizon.py::derive"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", G + "test_official_status_is_exactly_the_ordered_timeline",
+          H + "test_a_partial_refresh_cannot_vouch_for_the_sources_it_did_not_check")),
+    Rule("O5", "status", "decision D9-B (closes a gap in the first S2 design)",
+         "The data horizon is the EARLIEST per-source verification time (a version 2 horizon file): every raw source was downloaded, re-downloaded identical, or "
+         "ETag-confirmed unchanged (the very copy in the snapshot, no later than the snapshot) at or after it. A legacy horizon (the latest fetch) never qualifies.",
+         "data_horizon_not_all_sources_verified", PROVISIONAL,
+         ("nflpred/serving/horizon.py::derive", "nflpred/serving/horizon.py::verify", "nflpred/serving/snapshot.py::SnapshotInfo",
+          "nflpred/predictions/status.py::decide_status", "nflpred/serving/ledger.py::Ledger", "nflpred/serving/audit.py::audit_role"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", I + "test_a_legacy_latest_fetch_horizon_is_never_enough_for_official",
+          L + "test_an_official_entry_needs_a_horizon_verified_for_every_source", H + "test_a_full_sweep_of_strong_unchanged_confirmations_advances_the_horizon_without_touching_the_fetch_record")),
+    Rule("O6", "status", "section 5 condition 4; P1",
+         "snapshot_created_at <= issued_at (read from the stored manifest), and data_horizon <= snapshot_created_at, as_of <= issued_at, as_of <= data_horizon.",
+         None, IMPOSSIBLE,
+         ("nflpred/predictions/status.py::decide_status", "nflpred/predictions/types.py::OfficialPrediction", "nflpred/serving/snapshot.py::read_snapshot_info",
+          "nflpred/serving/horizon.py::derive", "nflpred/serving/window.py::create_window_snapshot"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", G + "test_a_snapshot_completed_before_the_final_cutoff_is_never_official",
+          G + "test_issuing_before_the_snapshot_exists_is_impossible", "tests/test_phase3_window.py::test_a_plain_snapshot_of_unchanged_tables_is_the_old_snapshot",
+          "tests/test_phase3_window.py::test_each_window_gets_its_own_snapshot_over_the_same_unchanged_table_blobs")),
+    # ------------------------------------------------------------------ the inputs (section 5 conditions 5-8; P2-P6)
+    Rule("O7", "status", "section 5 condition 5; P2, P3, P4",
+         "Every record that reached a feature has an ALLOWED basis (rule_event_lag, rule_event_lag_estimated, source_timestamp, observed_live, schedule_witnessed), "
+         "a known_at that exists and is strictly before as_of, and max_input_known_at is computed from those records. `initial_load_backfill`, `none` and anything "
+         "unrecognised are never evidence of availability; a record without a defensible time is excluded or refuses the prediction, never imputed. "
+         "This covers each team's Elo source, the roof history behind indoor_prior and (shadow only) every result the rating was fitted on.",
+         "provenance_not_established", PROVISIONAL,
+         ("nflpred/features/provenance.py::provenance_table", "nflpred/features/provenance.py::basis_of_result", "nflpred/features/provenance.py::known_at_from_fetch",
+          "nflpred/features/pit.py::available_prefix", "nflpred/serving/shadow_f1.py::rating_provenance", "nflpred/predictions/engine.py::records_defensible",
+          "nflpred/predictions/engine.py::build_prediction", "nflpred/predictions/types.py::assert_prediction_asof", "nflpred/serving/audit.py::audit_role"),
+         (G + "test_records_without_a_defensible_availability_basis_cannot_be_official", G + "test_a_record_without_a_known_at_cannot_reach_a_prediction",
+          G + "test_the_ledger_refuses_an_official_entry_built_on_an_indefensible_input", G + "test_the_audit_flags_an_official_entry_built_on_an_indefensible_input",
+          P + "test_a_source_record_with_a_non_evidence_basis_makes_the_game_non_official",
+          P + "test_an_indoor_prior_record_with_a_non_evidence_basis_also_makes_the_game_non_official",
+          P + "test_a_played_game_without_any_availability_time_is_refused_not_imputed", P + "test_an_initial_load_timestamp_is_never_evidence_of_availability",
+          S + "test_a_rating_input_with_an_unusable_basis_blocks_official_eligibility", H + "test_confirmations_never_produce_a_known_at")),
+    Rule("O8", "status", "section 5 condition 6; P5",
+         "The schedule facts used (teams, kickoff, stadium, neutral site, game type, division flag, rest) are witnessed: the most recent OTHER Phase 1 snapshot "
+         "completed strictly before as_of holds identical values. No witness, a missing game or any difference leaves the entry provisional.",
+         "schedule_not_witnessed", PROVISIONAL,
+         ("nflpred/features/provenance.py::schedule_witness", "nflpred/serving/snapshot.py::find_witness", "nflpred/predictions/types.py::OfficialPrediction",
+          "nflpred/serving/audit.py::audit_role"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", I + "test_no_witness_means_no_official_even_with_everything_else_in_place",
+          "tests/test_phase3_pit.py::test_a_schedule_change_after_the_witness_is_detected_per_field")),
+    Rule("O9", "status", "section 5 condition 7",
+         "games_ahead = 0 for both teams: no multi-week projection is ever official.",
+         "projection_games_ahead", PROVISIONAL,
+         ("nflpred/features/provenance.py::games_ahead", "nflpred/predictions/status.py::decide_status", "nflpred/predictions/types.py::OfficialPrediction"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", "tests/test_phase3_pit.py::test_games_ahead_is_zero_only_for_the_next_slate")),
+    Rule("O10", "status", "section 5 condition 8; the input guard",
+         "The input guard passes: no feature that was never missing in training is missing, and both teams are known. Otherwise NO prediction is built "
+         "(withheld; nothing is recorded).",
+         "input_guard_failed", WITHHELD,
+         ("nflpred/predictions/guard.py::InputGuard", "nflpred/predictions/engine.py::build_prediction"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_unmodelled_missing_input_is_refused_not_imputed")),
+    # ------------------------------------------------------------------ the model (section 5 condition 9; training window)
+    Rule("O11", "status", "section 5 condition 9",
+         "The model artifact was created at or before issued_at.",
+         "model_artifact_created_after_issue", PROVISIONAL,
+         ("nflpred/predictions/status.py::decide_status", "nflpred/serving/ledger.py::Ledger"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_artifact_creation_after_issue_downgrades")),
+    Rule("O12", "status", "section 5 information rule; no-leak training",
+         "The model was trained only on results whose availability time is strictly before as_of; otherwise the combination is impossible.",
+         None, IMPOSSIBLE,
+         ("nflpred/predictions/status.py::decide_status", "nflpred/models/live_b0.py::fit_artifact"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_a_model_trained_on_results_known_at_or_after_as_of_is_refused")),
+    # ------------------------------------------------------------------ write time (section 9.2; D10)
+    Rule("W1", "write", "decision D10 / the G2 hold",
+         "Official issuance is enabled (config/serving.toml [issuance] official_enabled). While false, an official-eligible game is HELD: reported, never written.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/issue.py::issue_role", "nflpred/serving_config.py::load_serving_config"),
+         (L + "test_official_entries_need_the_g2_switch_a_witness_and_are_unique", I + "test_official_eligible_games_are_held_while_closed_and_issued_when_open")),
+    Rule("W2", "write", "section 9.2: no backdating",
+         "issued_at is within 120 seconds of the real system clock, and only the real clock may write to the repository ledger. The command line has no clock or time option.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/ledger.py::SystemClock", "nflpred/cli_predict.py::register"),
+         (L + "test_a_backdated_or_forward_dated_entry_is_refused", L + "test_only_the_real_clock_may_write_to_the_repository_ledger_directory",
+          L + "test_the_command_line_has_no_way_to_set_the_time")),
+    Rule("W3", "write", "section 9.2: missed windows stay missing",
+         "The real clock is before kickoff when the entry is written; nothing is recorded for a started game and nothing is filled in afterwards.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/issue.py::issue_role", "nflpred/serving/audit.py::audit_role"),
+         (G + "test_a_missed_window_stays_missing", L + "test_nothing_is_written_for_a_game_that_has_started")),
+    Rule("W4", "write", "section 9.2: at most one official per game per role",
+         "At most one official entry per (game, role), immutable; nothing provisional after the official entry.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/audit.py::audit_role"),
+         (L + "test_official_entries_need_the_g2_switch_a_witness_and_are_unique",)),
+    Rule("W5", "write", "section 9.2 / P7: reproducibility",
+         "The prediction rebuilds identically from its stored extract, the registered artifact and the horizon basis the entry records, and the model is registered "
+         "in that role's ledger with the same parameters and artifact file hash.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::recompute", "nflpred/serving/ledger.py::Ledger", "nflpred/serving/audit.py::audit_role"),
+         (L + "test_an_entry_that_does_not_follow_from_its_extract_is_refused", L + "test_registration_rules")),
+    Rule("W6", "write", "owner condition 4 (S2): separate roles",
+         "B0 (primary) and the frozen F1 shadow have separate ledgers, ids, genesis hashes and registrations; a shadow entry can never be written to the primary ledger.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/audit.py::audit_cross"),
+         (L + "test_a_shadow_prediction_cannot_enter_the_primary_ledger", L + "test_the_two_ledgers_have_separate_genesis_hashes")),
+)
+
+BY_ID = {r.id: r for r in RULES}
+STATUS_REASONS = tuple(r.reason for r in RULES if r.reason)
+
+
+def render() -> str:
+    """The table as plain text (for `nflpred predict rules` and the review report)."""
+    out = []
+    for r in RULES:
+        out.append(f"{r.id:<4} [{r.kind}] {r.origin}")
+        out.append(f"     {r.text}")
+        out.append(f"     if not met: {r.unmet}" + (f"  (reason code: {r.reason})" if r.reason else ""))
+        out.append("     enforced in: " + "; ".join(r.enforced_in))
+        out.append("     proven by:   " + "; ".join(t.split("/")[-1] for t in r.tests))
+        out.append("")
+    return "\n".join(out)

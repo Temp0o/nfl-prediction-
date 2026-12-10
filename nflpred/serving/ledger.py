@@ -33,6 +33,7 @@ from ..predictions.artifact import ModelArtifact
 from ..predictions.engine import IssueContext, build_prediction, provenance_summary
 from ..predictions.types import ROLES, OfficialPrediction, canonical_json, iso, utc
 from ..config import REPO_ROOT
+from . import horizon
 
 LEDGER_VERSION = 1
 NOT_RELEASED = {"total": None, "home_score": None, "away_score": None, "intervals": None}
@@ -76,12 +77,14 @@ class LedgerPolicy:
             raise ValueError(f"role must be one of {ROLES}")
 
 
-def recompute(artifact: ModelArtifact, extract: dict, pred: OfficialPrediction, final_minutes_before_kickoff: int):
-    """Rebuild a prediction from its extract, the artifact and the issue metadata stored on it. Returns the engine's Outcome."""
+def recompute(artifact: ModelArtifact, extract: dict, pred: OfficialPrediction, final_minutes_before_kickoff: int, *,
+              horizon_basis: str = horizon.BASIS_LATEST_FETCH):
+    """Rebuild a prediction from its extract, the artifact and the issue metadata stored on it. Returns the engine's Outcome.
+    `horizon_basis` is what the entry recorded about its snapshot's data horizon; an entry that does not say is read as the weaker `latest_fetch`."""
     issue = IssueContext(issued_at=pred.issued_at, data_snapshot_id=pred.data_snapshot_id, snapshot_created_at=pred.snapshot_created_at,
                          data_horizon=pred.data_horizon, witness_snapshot_id=pred.witness_snapshot_id,
                          final_minutes_before_kickoff=final_minutes_before_kickoff, code_commit=pred.code_commit, role=pred.role,
-                         evidence_tier=pred.evidence_tier)
+                         evidence_tier=pred.evidence_tier, horizon_verified=horizon_basis == horizon.BASIS_ALL_VERIFIED)
     return build_prediction(artifact, extract, issue)
 
 
@@ -186,7 +189,7 @@ class Ledger:
                              "train_max_known_at": artifact.train["max_known_at"], "artifact_created_at": iso(artifact.created_at),
                              "code_commit": artifact.code_commit, "registered_at": iso(now)})
 
-    def append_prediction(self, pred: OfficialPrediction, extract: dict, artifact: ModelArtifact) -> dict:
+    def append_prediction(self, pred: OfficialPrediction, extract: dict, artifact: ModelArtifact, *, horizon_basis: str) -> dict:
         p = self.policy
         now = utc(self.clock.now())
         if pred.role != self.role:
@@ -207,7 +210,9 @@ class Ledger:
             raise LedgerError(f"it is {iso(now)}, at or after kickoff {iso(pred.kickoff_utc)}: nothing may be recorded for a started game")
         if pred.status == "official" and not p.official_enabled:
             raise LedgerError("official issuance is not enabled (config/serving.toml [issuance] official_enabled = false: the G2 hold)")
-        again = recompute(artifact, extract, pred, p.final_minutes_before_kickoff)
+        if horizon_basis not in (horizon.BASIS_ALL_VERIFIED, horizon.BASIS_LATEST_FETCH):
+            raise LedgerError(f"unknown data-horizon basis {horizon_basis!r}")
+        again = recompute(artifact, extract, pred, p.final_minutes_before_kickoff, horizon_basis=horizon_basis)
         if again.prediction is None or again.prediction.prediction_id != pred.prediction_id:
             raise LedgerError("the prediction does not follow from its input extract and the registered artifact")
         if extract["game_id"] != pred.game_id or utc(extract["kickoff_utc"]) != pred.kickoff_utc:
@@ -222,7 +227,7 @@ class Ledger:
             raise LedgerError(f"{pred.game_id} already has an official {self.role} prediction")
         return self._append({
             "kind": "prediction", "ledger_version": LEDGER_VERSION, "game_id": pred.game_id, "season": int(extract["schedule"]["season"]),
-            "week": int(extract["schedule"]["week"]), "written_at": iso(now), "prediction": pred.to_dict(),
+            "week": int(extract["schedule"]["week"]), "written_at": iso(now), "data_horizon_basis": horizon_basis, "prediction": pred.to_dict(),
             "outputs": {"p_home_win": pred.p_home_win, "margin_mean": pred.margin_mean, "margin_sd": pred.margin_sd, **NOT_RELEASED,
                         "not_released_reason": NOT_RELEASED_REASON},
             "input_extract": extract, "provenance_summary": provenance_summary(extract),

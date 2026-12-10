@@ -1,0 +1,25 @@
+{
+  "K": 10,
+  "corroboration": {
+    "score_counterpart": "F1_score_ridge",
+    "score_counterpart_kept": false
+  },
+  "family": [
+    "F1_score_ridge",
+    "F2_epa_ratings",
+    "F3_early_down",
+    "F4_explosive_rates",
+    "F5_sack_rates",
+    "F6_turnover_penalty_rates",
+    "F7_cpoe_air_yards",
+    "F8_context_additions",
+    "F9_qb_expected_value",
+    "F10_qb_uncertainty"
+  ],
+  "frame_hash": "4b8a814d51a060bf",
+  "kept": [],
+  "passed_screening": [],
+  "phase2_config_hash": "7ae015e3863c",
+  "placebo": false,
+  "variants_total_logged": 86
+}

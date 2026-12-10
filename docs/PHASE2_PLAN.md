@@ -265,3 +265,13 @@ The project owner decided to **record the miss and proceed** with the model and 
    re-running the gate after it moved the confirm mean from 0.9002 to 0.9003, the slope from 0.891 to 0.907, and left every gate verdict unchanged.
    `experiments/phase2/qb_calibration.md` is the post-floor report.
 2. Every F9/F10 result is reported with this caveat: the starter model's mean was 1.2 points too high on the confirm window (gate G3 failed).
+
+### 15b. Screening result (K = 10, run once, tune window only)
+
+`nflpred phase2 screen` was run once on the real outcomes after all ten groups existed (report: `experiments/phase2/screening.md`). **No group passed
+screening, so none was kept, the confirm window was never scored for any feature group, and every group is "not demonstrated".** The two closest:
+F1_score_ridge (-0.0028 log loss, 6 of 7 seasons better, simultaneous upper bound +0.0002, Holm p 0.063, max-T p 0.043) and F9_qb_expected_value
+(-0.0018, 6 of 7 seasons, simultaneous upper bound +0.0004, Holm p 0.088, max-T p 0.074). Their individual 95% intervals exclude zero ("naive pass"),
+which is exactly the false comfort that requirement R2 warns about. F10 (starter uncertainty) made the margin model worse (+7.2 squared error).
+No EPA-tagged group (F2, F3, F7) approached the threshold, so the instrument-lookahead question does not affect any conclusion. Cumulative variants
+logged: 86 (72 rating-grid + 3 rating confirm + 11 screening). Caveat carried by F9/F10: starter-model mean was 1.2 points high on the confirm window (15a).

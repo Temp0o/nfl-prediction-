@@ -1,2 +1,3 @@
 {"backfilled": true, "kind": "rating_grid", "n_variants": 72, "note": "3 rating families x 24 pre-registered configurations, scored on the tune window by margin RMSE (commit 82a96f4)", "stage": "step4_rating_tuning", "ts": "2026-12-10T03:15:42Z", "windows": ["tune"]}
 {"backfilled": true, "kind": "rating_level_check", "n_variants": 3, "note": "three frozen rating specifications scored once against Elo on the confirm window, rating level only (commit f2ef9db)", "stage": "step4_rating_confirm", "ts": "2026-12-10T03:15:42Z", "windows": ["confirm"]}
+{"family_size_K": 10, "frame_hash": "4b8a814d51a060bf", "kind": "family_screen", "n_variants": 11, "phase2_config_hash": "7ae015e3863c", "stage": "screening", "ts": "2026-12-10T12:07:00Z", "windows": ["tune"]}

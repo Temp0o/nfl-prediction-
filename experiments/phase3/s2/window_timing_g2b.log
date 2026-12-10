@@ -1,0 +1,10 @@
+# G2b real sweep 2026-12-10T18:12:05Z: update, build, validate, window snapshot (no issue)
+python -m nflpred data update --through 2026  rc=0  8.1s  start 18:12:05Z
+python -m nflpred data build  rc=0  2.2s  start 18:12:17Z
+python -m nflpred data validate  rc=0  63.4s  start 18:12:20Z
+python -m nflpred predict window-snapshot --note G2b real sweep with source-check log (D9-B)  rc=0  3.6s  start 18:13:23Z
+# second, quiet sweep 2026-12-10T18:13:51Z: nothing should change
+python -m nflpred data update --through 2026  rc=0  7.1s  start 18:13:51Z
+python -m nflpred data build  rc=0  1.7s  start 18:13:58Z
+python -m nflpred data validate  rc=0  63.8s  start 18:13:59Z
+python -m nflpred predict window-snapshot --note G2b quiet sweep: nothing changed (D9-B, D11)  rc=0  1.7s  start 18:15:03Z

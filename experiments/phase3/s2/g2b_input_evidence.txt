@@ -1,0 +1,21 @@
+snapshot snap-ec4fab2fb7936adb: created 2026-12-10T18:15:04Z, horizon 2026-12-10T18:13:51Z (all_sources_verified)
+
+[1] the whole played history in the snapshot: 7469 games
+    result_available_basis: {'rule_game_end_plus_buffer': np.int64(5869), 'rule_kickoff_plus_fallback': np.int64(1600)}
+    mapped to the closed registry: {'rule_event_lag': np.int64(5869), 'rule_event_lag_estimated': np.int64(1600)}
+    played games with no result_available_at: 0
+
+[2] B0 (primary): 79 upcoming games built as of 2026-12-10T18:13:51Z
+    Elo source records: 158 by basis {'rule_event_lag': 158}; without a known_at: 0; games whose latest input is not strictly before as_of: 0
+    roof-history records feeding indoor_prior: 15735 (0 with a disallowed basis); inputs relying on an estimated availability time: 2250
+    games whose every stored record passes the record-level re-check: 79 of 79; bases_allowed flag true: 79
+
+[2] B0+F1 (shadow): 79 upcoming games built as of 2026-12-10T18:13:51Z
+    Elo source records: 158 by basis {'rule_event_lag': 158}; without a known_at: 0; games whose latest input is not strictly before as_of: 0
+    roof-history records feeding indoor_prior: 15735 (0 with a disallowed basis); inputs relying on an estimated availability time: 2250
+    rating inputs (results the rating was fitted on): 1332 games, bases {'rule_event_lag': 1332}, all allowed: True
+    games whose every stored record passes the record-level re-check: 79 of 79; bases_allowed flag true: 79
+
+[3] negative control: taint result_available_basis of 2026_13_CIN_CLE (the home Elo source of 2026_14_ATL_CLE) to 'initial_load_backfill' in a COPY of the table
+    untouched: outcomes {'official-eligible': 13}; not eligible: []; reasons []
+    tainted: outcomes {'provisional': 2, 'official-eligible': 11}; not eligible: ['2026_14_ATL_CLE', '2026_14_KC_CIN']; reasons ['provenance_not_established']

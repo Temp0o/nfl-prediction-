@@ -1,0 +1,175 @@
+READ-ONLY check. No entry is written; no ledger is opened for writing. Real time 2026-12-10T18:15:23Z.
+snapshot snap-ec4fab2fb7936adb completed 2026-12-10T18:15:04Z; data horizon 2026-12-10T18:13:51Z (basis all_sources_verified; latest fetch 2026-12-10T18:12:07Z; fetch kinds {'initial_load': 112, 'refresh': 4})
+official issuance: HELD (config/serving.toml official_enabled = false): an official-eligible game is reported, never written
+13 game(s): week 14, slate sunday
+
+== REAL STATE, primary B0 mdl-af84bea4ab0af6973ade ==
+  game       kickoff UTC       cutoff UTC        window  outcome             O1  O2  O4  O5  O7  O8  O9 O10 O11  why not official / note
+  ATL_CLE    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  CHI_MIA    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  DEN_NYJ    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  HOU_WAS    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  IND_PHI    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  KC_CIN     12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  NO_CAR     12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  TB_BAL     12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  TEN_DET    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  LAC_LV     12-13 21:05Z     12-13 19:35Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  LA_SF      12-13 21:25Z     12-13 19:55Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  NYG_SEA    12-13 21:25Z     12-13 19:55Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  BUF_GB     12-14 01:20Z     12-13 23:50Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  summary: {'provisional': 13}
+    ATL_CLE   Elo sources home rule_event_lag known 2026-12-08T09:20Z, away rule_event_lag known 2026-12-08T09:11Z; roof history 224 records (0 disallowed); latest input known 2026-12-08T09:20Z; games ahead 0/0; schedule witnessed; defensible=True
+    CHI_MIA   Elo sources home rule_event_lag known 2026-12-08T12:00Z, away rule_event_lag known 2026-12-08T09:13Z; roof history 227 records (0 disallowed); latest input known 2026-12-08T12:00Z; games ahead 0/0; schedule witnessed; defensible=True
+    DEN_NYJ   Elo sources home rule_event_lag known 2026-12-01T09:21Z, away rule_event_lag known 2026-12-08T12:00Z; roof history 275 records (0 disallowed); latest input known 2026-12-08T12:00Z; games ahead 0/0; schedule witnessed; defensible=True
+    HOU_WAS   Elo sources home rule_event_lag known 2026-12-08T08:55Z, away rule_event_lag known 2026-12-08T16:08Z; roof history 227 records (0 disallowed); latest input known 2026-12-08T16:08Z; games ahead 0/0; schedule witnessed; defensible=True
+    IND_PHI   Elo sources home rule_event_lag known 2026-12-08T12:08Z, away rule_event_lag known 2026-12-01T09:05Z; roof history 207 records (0 disallowed); latest input known 2026-12-08T12:08Z; games ahead 0/0; schedule witnessed; defensible=True
+    KC_CIN    Elo sources home rule_event_lag known 2026-12-08T09:20Z, away rule_event_lag known 2026-12-05T16:03Z; roof history 220 records (0 disallowed); latest input known 2026-12-08T09:20Z; games ahead 0/0; schedule witnessed; defensible=True
+    NO_CAR    Elo sources home rule_event_lag known 2026-12-08T12:31Z, away rule_event_lag known 2026-12-08T09:13Z; roof history 229 records (0 disallowed); latest input known 2026-12-08T12:31Z; games ahead 0/0; schedule witnessed; defensible=True
+    TB_BAL    Elo sources home rule_event_lag known 2026-12-01T09:19Z, away rule_event_lag known 2026-12-08T08:57Z; roof history 234 records (0 disallowed); latest input known 2026-12-08T08:57Z; games ahead 0/0; schedule witnessed; defensible=True
+    TEN_DET   Elo sources home rule_event_lag known 2026-12-08T09:11Z, away rule_event_lag known 2026-12-08T08:55Z; roof history 207 records (0 disallowed); latest input known 2026-12-08T09:11Z; games ahead 0/0; schedule witnessed; defensible=True
+    LAC_LV    Elo sources home rule_event_lag known 2026-12-01T16:21Z, away rule_event_lag known 2026-12-08T08:57Z; roof history 57 records (0 disallowed); latest input known 2026-12-08T08:57Z; games ahead 0/0; schedule witnessed; defensible=True
+    LA_SF     Elo sources home rule_event_lag known 2026-12-08T09:06Z, away rule_event_lag known 2026-12-05T16:03Z; roof history 109 records (0 disallowed); latest input known 2026-12-08T09:06Z; games ahead 0/0; schedule witnessed; defensible=True
+    NYG_SEA   Elo sources home rule_event_lag known 2026-12-09T16:04Z, away rule_event_lag known 2026-12-08T09:06Z; roof history 215 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True
+    BUF_GB    Elo sources home rule_event_lag known 2026-12-08T09:13Z, away rule_event_lag known 2026-12-08T12:29Z; roof history 237 records (0 disallowed); latest input known 2026-12-08T12:29Z; games ahead 0/0; schedule witnessed; defensible=True
+
+== REAL STATE, shadow B0+F1_score_ridge mdl-69cccb3665bc07eb5327 ==
+  game       kickoff UTC       cutoff UTC        window  outcome             O1  O2  O4  O5  O7  O8  O9 O10 O11  why not official / note
+  ATL_CLE    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  CHI_MIA    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  DEN_NYJ    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  HOU_WAS    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  IND_PHI    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  KC_CIN     12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  NO_CAR     12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  TB_BAL     12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  TEN_DET    12-13 18:00Z     12-13 16:30Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  LAC_LV     12-13 21:05Z     12-13 19:35Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  LA_SF      12-13 21:25Z     12-13 19:55Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  NYG_SEA    12-13 21:25Z     12-13 19:55Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  BUF_GB     12-14 01:20Z     12-13 23:50Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  summary: {'provisional': 13}
+    ATL_CLE   Elo sources home rule_event_lag known 2026-12-08T09:20Z, away rule_event_lag known 2026-12-08T09:11Z; roof history 224 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    CHI_MIA   Elo sources home rule_event_lag known 2026-12-08T12:00Z, away rule_event_lag known 2026-12-08T09:13Z; roof history 227 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    DEN_NYJ   Elo sources home rule_event_lag known 2026-12-01T09:21Z, away rule_event_lag known 2026-12-08T12:00Z; roof history 275 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    HOU_WAS   Elo sources home rule_event_lag known 2026-12-08T08:55Z, away rule_event_lag known 2026-12-08T16:08Z; roof history 227 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    IND_PHI   Elo sources home rule_event_lag known 2026-12-08T12:08Z, away rule_event_lag known 2026-12-01T09:05Z; roof history 207 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    KC_CIN    Elo sources home rule_event_lag known 2026-12-08T09:20Z, away rule_event_lag known 2026-12-05T16:03Z; roof history 220 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    NO_CAR    Elo sources home rule_event_lag known 2026-12-08T12:31Z, away rule_event_lag known 2026-12-08T09:13Z; roof history 229 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    TB_BAL    Elo sources home rule_event_lag known 2026-12-01T09:19Z, away rule_event_lag known 2026-12-08T08:57Z; roof history 234 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    TEN_DET   Elo sources home rule_event_lag known 2026-12-08T09:11Z, away rule_event_lag known 2026-12-08T08:55Z; roof history 207 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    LAC_LV    Elo sources home rule_event_lag known 2026-12-01T16:21Z, away rule_event_lag known 2026-12-08T08:57Z; roof history 57 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    LA_SF     Elo sources home rule_event_lag known 2026-12-08T09:06Z, away rule_event_lag known 2026-12-05T16:03Z; roof history 109 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    NYG_SEA   Elo sources home rule_event_lag known 2026-12-09T16:04Z, away rule_event_lag known 2026-12-08T09:06Z; roof history 215 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    BUF_GB    Elo sources home rule_event_lag known 2026-12-08T09:13Z, away rule_event_lag known 2026-12-08T12:29Z; roof history 237 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+
+########## SIMULATION: every time below is a CLAIM about a window that has not happened; nothing here was issued or can be written ##########
+
+[primary] scenario on_time: full sweep 1 min after the cutoff, snapshot at +3, issued at +5
+  expected official-eligible for every game: MATCHES; outcomes {'official-eligible': 13}; reasons []
+  game       kickoff UTC       cutoff UTC        window  outcome             O1  O2  O4  O5  O7  O8  O9 O10 O11  why not official / note
+  ATL_CLE    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  CHI_MIA    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  DEN_NYJ    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  HOU_WAS    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  IND_PHI    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  KC_CIN     12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  NO_CAR     12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  TB_BAL     12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  TEN_DET    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  LAC_LV     12-13 21:05Z     12-13 19:35Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  LA_SF      12-13 21:25Z     12-13 19:55Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  NYG_SEA    12-13 21:25Z     12-13 19:55Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  BUF_GB     12-14 01:20Z     12-13 23:50Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+    ATL_CLE   Elo sources home rule_event_lag known 2026-12-08T09:20Z, away rule_event_lag known 2026-12-08T09:11Z; roof history 224 records (0 disallowed); latest input known 2026-12-08T09:20Z; games ahead 0/0; schedule witnessed; defensible=True
+    CHI_MIA   Elo sources home rule_event_lag known 2026-12-08T12:00Z, away rule_event_lag known 2026-12-08T09:13Z; roof history 227 records (0 disallowed); latest input known 2026-12-08T12:00Z; games ahead 0/0; schedule witnessed; defensible=True
+    DEN_NYJ   Elo sources home rule_event_lag known 2026-12-01T09:21Z, away rule_event_lag known 2026-12-08T12:00Z; roof history 275 records (0 disallowed); latest input known 2026-12-08T12:00Z; games ahead 0/0; schedule witnessed; defensible=True
+    HOU_WAS   Elo sources home rule_event_lag known 2026-12-08T08:55Z, away rule_event_lag known 2026-12-08T16:08Z; roof history 227 records (0 disallowed); latest input known 2026-12-08T16:08Z; games ahead 0/0; schedule witnessed; defensible=True
+    IND_PHI   Elo sources home rule_event_lag known 2026-12-08T12:08Z, away rule_event_lag known 2026-12-01T09:05Z; roof history 207 records (0 disallowed); latest input known 2026-12-08T12:08Z; games ahead 0/0; schedule witnessed; defensible=True
+    KC_CIN    Elo sources home rule_event_lag known 2026-12-08T09:20Z, away rule_event_lag known 2026-12-05T16:03Z; roof history 220 records (0 disallowed); latest input known 2026-12-08T09:20Z; games ahead 0/0; schedule witnessed; defensible=True
+    NO_CAR    Elo sources home rule_event_lag known 2026-12-08T12:31Z, away rule_event_lag known 2026-12-08T09:13Z; roof history 229 records (0 disallowed); latest input known 2026-12-08T12:31Z; games ahead 0/0; schedule witnessed; defensible=True
+    TB_BAL    Elo sources home rule_event_lag known 2026-12-01T09:19Z, away rule_event_lag known 2026-12-08T08:57Z; roof history 234 records (0 disallowed); latest input known 2026-12-08T08:57Z; games ahead 0/0; schedule witnessed; defensible=True
+    TEN_DET   Elo sources home rule_event_lag known 2026-12-08T09:11Z, away rule_event_lag known 2026-12-08T08:55Z; roof history 207 records (0 disallowed); latest input known 2026-12-08T09:11Z; games ahead 0/0; schedule witnessed; defensible=True
+    LAC_LV    Elo sources home rule_event_lag known 2026-12-01T16:21Z, away rule_event_lag known 2026-12-08T08:57Z; roof history 57 records (0 disallowed); latest input known 2026-12-08T08:57Z; games ahead 0/0; schedule witnessed; defensible=True
+    LA_SF     Elo sources home rule_event_lag known 2026-12-08T09:06Z, away rule_event_lag known 2026-12-05T16:03Z; roof history 109 records (0 disallowed); latest input known 2026-12-08T09:06Z; games ahead 0/0; schedule witnessed; defensible=True
+    NYG_SEA   Elo sources home rule_event_lag known 2026-12-09T16:04Z, away rule_event_lag known 2026-12-08T09:06Z; roof history 215 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True
+    BUF_GB    Elo sources home rule_event_lag known 2026-12-08T09:13Z, away rule_event_lag known 2026-12-08T12:29Z; roof history 237 records (0 disallowed); latest input known 2026-12-08T12:29Z; games ahead 0/0; schedule witnessed; defensible=True
+
+[primary] scenario late_in_window: full sweep at +60, snapshot at +62, issued at +80 (inside the window, 10 minutes before kickoff)
+  expected official-eligible for every game: MATCHES; outcomes {'official-eligible': 13}; reasons []
+
+[primary] scenario sweep_before_cutoff: last full sweep finished 10 min BEFORE the cutoff; snapshot at +3, issued at +5
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['as_of_is_not_the_final_cutoff', 'data_horizon_before_final_cutoff']
+
+[primary] scenario partial_sweep: one source last verified 3 h before the cutoff although the rest were re-verified after it (the horizon is the minimum)
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['as_of_is_not_the_final_cutoff', 'data_horizon_before_final_cutoff']
+
+[primary] scenario snapshot_before_cutoff: snapshot completed 5 min before the cutoff, entry issued at +5
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['as_of_is_not_the_final_cutoff', 'data_horizon_before_final_cutoff']
+
+[primary] scenario legacy_horizon: snapshot only carries a latest-fetch horizon (version 1 file); timeline otherwise perfect
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['data_horizon_not_all_sources_verified']
+
+[primary] scenario no_witness: no earlier snapshot to witness the schedule; timeline otherwise perfect
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['schedule_not_witnessed']
+
+[primary] scenario issued_before_snapshot: entry claims to be issued at +5 from a snapshot completed at +6
+  expected impossible for every game: MATCHES; outcomes {'impossible': 13}; reasons []
+
+[primary] scenario issued_after_kickoff: entry issued at +90 (kickoff): the window has closed
+  expected not-built for every game: MATCHES; outcomes {'not-built': 13}; reasons []
+
+[shadow] scenario on_time: full sweep 1 min after the cutoff, snapshot at +3, issued at +5
+  expected official-eligible for every game: MATCHES; outcomes {'official-eligible': 13}; reasons []
+  game       kickoff UTC       cutoff UTC        window  outcome             O1  O2  O4  O5  O7  O8  O9 O10 O11  why not official / note
+  ATL_CLE    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  CHI_MIA    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  DEN_NYJ    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  HOU_WAS    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  IND_PHI    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  KC_CIN     12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  NO_CAR     12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  TB_BAL     12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  TEN_DET    12-13 18:00Z     12-13 16:30Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  LAC_LV     12-13 21:05Z     12-13 19:35Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  LA_SF      12-13 21:25Z     12-13 19:55Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  NYG_SEA    12-13 21:25Z     12-13 19:55Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+  BUF_GB     12-14 01:20Z     12-13 23:50Z     open    official-eligible    Y   Y   Y   Y   Y   Y   Y   Y   Y  HELD: official_enabled = false
+    ATL_CLE   Elo sources home rule_event_lag known 2026-12-08T09:20Z, away rule_event_lag known 2026-12-08T09:11Z; roof history 224 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    CHI_MIA   Elo sources home rule_event_lag known 2026-12-08T12:00Z, away rule_event_lag known 2026-12-08T09:13Z; roof history 227 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    DEN_NYJ   Elo sources home rule_event_lag known 2026-12-01T09:21Z, away rule_event_lag known 2026-12-08T12:00Z; roof history 275 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    HOU_WAS   Elo sources home rule_event_lag known 2026-12-08T08:55Z, away rule_event_lag known 2026-12-08T16:08Z; roof history 227 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    IND_PHI   Elo sources home rule_event_lag known 2026-12-08T12:08Z, away rule_event_lag known 2026-12-01T09:05Z; roof history 207 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    KC_CIN    Elo sources home rule_event_lag known 2026-12-08T09:20Z, away rule_event_lag known 2026-12-05T16:03Z; roof history 220 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    NO_CAR    Elo sources home rule_event_lag known 2026-12-08T12:31Z, away rule_event_lag known 2026-12-08T09:13Z; roof history 229 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    TB_BAL    Elo sources home rule_event_lag known 2026-12-01T09:19Z, away rule_event_lag known 2026-12-08T08:57Z; roof history 234 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    TEN_DET   Elo sources home rule_event_lag known 2026-12-08T09:11Z, away rule_event_lag known 2026-12-08T08:55Z; roof history 207 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    LAC_LV    Elo sources home rule_event_lag known 2026-12-01T16:21Z, away rule_event_lag known 2026-12-08T08:57Z; roof history 57 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    LA_SF     Elo sources home rule_event_lag known 2026-12-08T09:06Z, away rule_event_lag known 2026-12-05T16:03Z; roof history 109 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    NYG_SEA   Elo sources home rule_event_lag known 2026-12-09T16:04Z, away rule_event_lag known 2026-12-08T09:06Z; roof history 215 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+    BUF_GB    Elo sources home rule_event_lag known 2026-12-08T09:13Z, away rule_event_lag known 2026-12-08T12:29Z; roof history 237 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+
+[shadow] scenario late_in_window: full sweep at +60, snapshot at +62, issued at +80 (inside the window, 10 minutes before kickoff)
+  expected official-eligible for every game: MATCHES; outcomes {'official-eligible': 13}; reasons []
+
+[shadow] scenario sweep_before_cutoff: last full sweep finished 10 min BEFORE the cutoff; snapshot at +3, issued at +5
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['as_of_is_not_the_final_cutoff', 'data_horizon_before_final_cutoff']
+
+[shadow] scenario partial_sweep: one source last verified 3 h before the cutoff although the rest were re-verified after it (the horizon is the minimum)
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['as_of_is_not_the_final_cutoff', 'data_horizon_before_final_cutoff']
+
+[shadow] scenario snapshot_before_cutoff: snapshot completed 5 min before the cutoff, entry issued at +5
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['as_of_is_not_the_final_cutoff', 'data_horizon_before_final_cutoff']
+
+[shadow] scenario legacy_horizon: snapshot only carries a latest-fetch horizon (version 1 file); timeline otherwise perfect
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['data_horizon_not_all_sources_verified']
+
+[shadow] scenario no_witness: no earlier snapshot to witness the schedule; timeline otherwise perfect
+  expected provisional for every game: MATCHES; outcomes {'provisional': 13}; reasons ['schedule_not_witnessed']
+
+[shadow] scenario issued_before_snapshot: entry claims to be issued at +5 from a snapshot completed at +6
+  expected impossible for every game: MATCHES; outcomes {'impossible': 13}; reasons []
+
+[shadow] scenario issued_after_kickoff: entry issued at +90 (kickoff): the window has closed
+  expected not-built for every game: MATCHES; outcomes {'not-built': 13}; reasons []
+exit 0

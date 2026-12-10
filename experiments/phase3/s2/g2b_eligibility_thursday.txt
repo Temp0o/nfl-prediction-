@@ -1,0 +1,17 @@
+READ-ONLY check. No entry is written; no ledger is opened for writing. Real time 2026-12-10T18:15:56Z.
+snapshot snap-ec4fab2fb7936adb completed 2026-12-10T18:15:04Z; data horizon 2026-12-10T18:13:51Z (basis all_sources_verified; latest fetch 2026-12-10T18:12:07Z; fetch kinds {'initial_load': 112, 'refresh': 4})
+official issuance: HELD (config/serving.toml official_enabled = false): an official-eligible game is reported, never written
+1 game(s): week 14, slate thursday
+
+== REAL STATE, primary B0 mdl-af84bea4ab0af6973ade ==
+  game       kickoff UTC       cutoff UTC        window  outcome             O1  O2  O4  O5  O7  O8  O9 O10 O11  why not official / note
+  MIN_NE     12-11 01:15Z     12-10 23:45Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  summary: {'provisional': 1}
+    MIN_NE    Elo sources home rule_event_lag known 2026-12-08T12:29Z, away rule_event_lag known 2026-12-08T12:31Z; roof history 224 records (0 disallowed); latest input known 2026-12-08T12:31Z; games ahead 0/0; schedule witnessed; defensible=True
+
+== REAL STATE, shadow B0+F1_score_ridge mdl-69cccb3665bc07eb5327 ==
+  game       kickoff UTC       cutoff UTC        window  outcome             O1  O2  O4  O5  O7  O8  O9 O10 O11  why not official / note
+  MIN_NE     12-11 01:15Z     12-10 23:45Z     before  provisional          N   N   N   Y   Y   Y   Y   Y   Y  as_of_is_not_the_final_cutoff, issued_before_final_cutoff, data_horizon_before_final_cutoff
+  summary: {'provisional': 1}
+    MIN_NE    Elo sources home rule_event_lag known 2026-12-08T12:29Z, away rule_event_lag known 2026-12-08T12:31Z; roof history 224 records (0 disallowed); latest input known 2026-12-09T16:04Z; games ahead 0/0; schedule witnessed; defensible=True; rating inputs 1332 games bases {'rule_event_lag': 1332}
+exit 0

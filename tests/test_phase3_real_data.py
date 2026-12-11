@@ -254,3 +254,34 @@ def test_artifact_parity_with_scikit_learn_on_real_features(cfg, run, p2):
     a1.assert_scorable([2010, 2011])
     with pytest.raises(Exception, match="in-sample"):
         a1.assert_scorable([2009])
+
+
+def test_every_estimated_record_in_the_real_history_has_a_bound_that_dominates_its_point_estimate_and_is_far_in_the_past(run):
+    """Decision D12 on the real tables: the conservative upper bound is never earlier than the estimated availability it guards, and the real estimated records are
+    old games (so every real upcoming prediction has its bound established). No outcome is read; only kickoff, game day, flags and availability times."""
+    dg = run.dim_game
+    played = dg[dg["is_played"].fillna(False).astype(bool)]
+    est = played[prov.basis_of_result(played["result_available_basis"]) == prov.RULE_EVENT_LAG_ESTIMATED]
+    assert len(est) == 1600
+    rule = load_phase3_config().estimated_rule
+    ub = prov.estimated_upper_bound(est["kickoff_utc"], est["kickoff_estimated"], est["gameday"], rule)
+    assert ub.notna().all() and (ub >= pd.to_datetime(est["result_available_at"], utc=True)).all()
+    assert ub.max() < pd.Timestamp("2019-01-01", tz="UTC") and (est["season"].astype(int) <= 2018).all()
+    # a flagged-kickoff record is bounded by the end of its day anywhere on earth, not by the default time
+    flagged = est["kickoff_estimated"].astype(bool)
+    assert flagged.any() and (ub[flagged] > pd.to_datetime(est.loc[flagged, "kickoff_utc"], utc=True) + pd.Timedelta(hours=60)).all()
+
+
+def test_the_real_upcoming_games_have_their_estimated_records_identified_and_every_bound_before_as_of(run, cfg, store):
+    """The 2,250 estimated roof-history inputs behind the 79 upcoming games are listed by id, and none is unbounded."""
+    from nflpred.serving.extract import build_extracts
+    from nflpred.serving import registry
+    b0 = registry.load_artifact(cfg.paths.experiments / "models", "mdl-af84bea4ab0af6973ade")
+    prep = runner.prepare_asof(cfg, run, store, as_of=run.info.data_horizon)
+    ex = build_extracts(prep.ctx, b0.features, prep.witness)
+    assert len(ex) == 79
+    n = sum(e["availability"]["estimated"]["n"] for e in ex.values())
+    assert n == sum(e["n_estimated_inputs"] for e in ex.values()) == 2250
+    assert all(e["availability"]["estimated"]["n_unbounded"] == 0 for e in ex.values())
+    assert all(e["availability"]["estimated"]["records"]["elo_home"] == [] for e in ex.values())      # no Elo source of an upcoming game is estimated
+    assert max(e["availability"]["estimated"]["max_upper_bound"] or "" for e in ex.values()) < "2019"

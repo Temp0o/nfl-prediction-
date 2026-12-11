@@ -21,6 +21,10 @@ class UnseenTeamError(MissingInputError):
     """A team has no earlier game available at as_of, so its rating would be a made-up default."""
 
 
+class EstimatedAvailabilityError(MissingInputError):
+    """A record that rests on an ESTIMATED availability time has no conservative upper bound strictly before as_of (decision D12): withheld."""
+
+
 @dataclass(frozen=True)
 class InputGuard:
     features: tuple[str, ...]

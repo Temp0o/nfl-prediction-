@@ -11,6 +11,7 @@ import pandas as pd
 
 from ..features import pit
 from ..features import provenance as prov
+from ..phase3_config import EstimatedRule, load_phase3_config
 from ..predictions.engine import EXTRACT_VERSION
 from ..predictions.types import iso
 
@@ -38,13 +39,37 @@ def _sched_value(name: str, v):
     return int(f) if f.is_integer() else f
 
 
+def _availability_block(p, rule: EstimatedRule) -> dict:
+    """Decision D12: which records the prediction relied on whose availability time is only ESTIMATED (explicitly identified, by use), how many, and the
+    latest conservative upper bound on when any of them could have become available. `binding_game_id` is the record that sets that latest bound."""
+    records = {"elo_home": [], "elo_away": [], "indoor": [str(g) for g in p["indoor_est_ids"]], "rating": []}
+    bounds: list[tuple[pd.Timestamp, str]] = []
+    n_unbounded = int(p["indoor_est_unbounded"])
+    for s in ("home", "away"):
+        if p[f"elo_{s}_src_basis"] == prov.RULE_EVENT_LAG_ESTIMATED:
+            gid = str(p[f"elo_{s}_src_game"])
+            records[f"elo_{s}"].append(gid)
+            ub = p[f"elo_{s}_src_upper_bound"]
+            n_unbounded += int(bool(p[f"elo_{s}_src_unbounded"]))
+            if not pd.isna(ub):
+                bounds.append((pd.Timestamp(ub), gid))
+    if not pd.isna(p["indoor_est_upper_bound"]):
+        bounds.append((pd.Timestamp(p["indoor_est_upper_bound"]), "indoor roof history"))
+    latest = max(bounds, key=lambda b: b[0]) if bounds else None
+    n = sum(len(v) for v in records.values())
+    return {"rule": rule.as_dict(),
+            "estimated": {"n": n, "records": records, "n_unbounded": n_unbounded, "max_upper_bound": _t(latest[0]) if latest else None,
+                          "binding_game_id": latest[1] if latest else None}}
+
+
 def build_extracts(ctx: pit.BuildContext, features: tuple[str, ...], witness: pd.DataFrame, groups: list[str] | None = None) -> dict[str, dict]:
     """One extract per target game of an as-of context. `witness` is `provenance.schedule_witness(...)` for those games. `groups` are the
     registered feature groups the model's features come from (default: B0's)."""
     if ctx.cutoff != "asof" or ctx.schedule is None:
         raise ValueError("extracts are built from an as-of context")
     ff = pit.build_frame(ctx, list(groups or B0_GROUPS)).df.set_index("game_id")
-    pv = prov.provenance_table(ctx)
+    rule = load_phase3_config().estimated_rule
+    pv = prov.provenance_table(ctx, rule)
     ahead = prov.games_ahead(ctx)
     n_hist, h_hash = prov.history_fingerprint(ctx)
     t = ctx.targets.set_index("game_id")
@@ -69,5 +94,9 @@ def build_extracts(ctx: pit.BuildContext, features: tuple[str, ...], witness: pd
             "games_ahead": {"home": int(a["games_ahead_home"]), "away": int(a["games_ahead_away"])},
             "bases_allowed": bool(p["bases_allowed"]), "n_estimated_inputs": int(p["n_estimated_inputs"]),
             "n_history_after_cutoff": int(p["n_history_after_cutoff"]), "max_input_known_at": _t(p["max_input_known_at"]),
+            "availability": _availability_block(p, rule),
         }
+        listed = out[gid]["availability"]["estimated"]["n"]
+        if listed != out[gid]["n_estimated_inputs"]:
+            raise ValueError(f"{gid}: the estimated records listed ({listed}) differ from the estimated inputs counted ({out[gid]['n_estimated_inputs']})")
     return out

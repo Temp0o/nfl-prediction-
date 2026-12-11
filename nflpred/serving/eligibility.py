@@ -77,7 +77,10 @@ def _rule_state(out, exc) -> dict:
     if exc is not None or out is None:
         return st
     if out.status == "withheld":
-        st["O10"] = False
+        if any("EstimatedAvailabilityError" in r for r in out.reasons):
+            st["O13"] = False                 # withheld by the estimated-availability bound (D12), not by the input guard
+        else:
+            st["O10"] = False
         return st
     for r in rules.RULES:
         if r.kind == "status":
@@ -91,6 +94,7 @@ def _evidence(ex: dict, as_of: datetime) -> dict:
           "indoor_records": ex["indoor"]["n_avail"], "indoor_disallowed": ex["indoor"].get("n_disallowed_basis", 0),
           "max_input_known_at": ex["max_input_known_at"], "games_ahead": ex["games_ahead"], "schedule_witnessed": ex["schedule_witnessed"],
           "witness_reason": ex["schedule_witness_reason"], "n_estimated_inputs": ex["n_estimated_inputs"], "bases_allowed_flag": ex["bases_allowed"],
+          "estimated": (None if ex["version"] < 2 else {k: ex["availability"]["estimated"][k] for k in ("n", "n_unbounded", "max_upper_bound", "binding_game_id")}),
           "records_defensible": records_defensible(ex, utc(as_of))}
     if ex.get("ratings"):
         ev["rating_inputs"] = {"n_games": ex["ratings"]["provenance"]["n_games"], "bases": ex["ratings"]["provenance"]["bases"],

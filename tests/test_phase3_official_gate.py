@@ -17,7 +17,7 @@ from nflpred.serving import horizon as H
 from nflpred.serving import ledger as lg
 from nflpred.serving import rules
 from test_phase3_artifact import fit, synth
-from test_phase3_engine import CUT, FEATS, K, MIN, issue
+from test_phase3_engine import CUT, FEATS, K, MIN, availability, issue
 from test_phase3_ledger import VERIFIED, extract, make, policy, pred_for
 
 
@@ -51,6 +51,7 @@ CONTROLS = {
     "O10": lambda a: E.build_prediction(a, extract(features={**FEATS, "elo_diff": None}), issue()),
     "O11": lambda a: E.build_prediction(_late_artifact(a), extract(), issue(issued=CUT + 5 * MIN)),
     "O12": lambda a: E.build_prediction(_trained_too_late(a), extract(), issue()),
+    "O13": lambda a: E.build_prediction(a, extract(n_est=2, avail=availability(2, max_ub=E.iso((CUT + MIN).to_pydatetime()))), issue()),
 }
 STATUS_RULES = [r for r in rules.RULES if r.kind == "status"]
 

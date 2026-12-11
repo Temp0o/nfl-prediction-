@@ -14,6 +14,7 @@ import pandas as pd
 from ..features import pit
 from ..features import provenance as prov
 from ..features.config import load_phase2_config
+from ..phase3_config import EstimatedRule, load_phase3_config
 from ..features.ratings import frozen_specs
 from ..models.live_f1 import F1_GROUPS
 from ..predictions.types import iso
@@ -22,7 +23,7 @@ from . import extract as base_extract
 RATING_COLUMNS = ("r_home", "r_away", "n_home", "n_away", "hfa", "edge")
 
 
-def rating_provenance(ctx: pit.BuildContext, max_seasons_back: int) -> dict:
+def rating_provenance(ctx: pit.BuildContext, max_seasons_back: int, rule: EstimatedRule | None = None) -> dict:
     """Which results the rating was fitted on (those available strictly before as_of, within the seasons the rating looks back over), how
     each became known, and the latest `known_at`. One fit per as-of context: every target shares the same cutoff."""
     t = ctx.targets
@@ -40,9 +41,17 @@ def rating_provenance(ctx: pit.BuildContext, max_seasons_back: int) -> dict:
     if not known < as_of:
         raise prov.LeakageError(f"a rating input is known at {known} which is not before as_of {as_of}")
     ids = sorted(used["game_id"].astype(str))
+    rule = rule or load_phase3_config().estimated_rule
+    est = used[(basis == prov.RULE_EVENT_LAG_ESTIMATED).to_numpy()]
+    ub = prov.estimated_upper_bound(est["kickoff_utc"], est["kickoff_estimated"], est["gameday"], rule)
+    finite = ub.dropna()
     return {"n_games": int(len(used)), "bases": counts, "bases_allowed": bool(basis.isin(list(prov.ALLOWED_OFFICIAL)).all()),
-            "n_estimated": int((basis == prov.RULE_EVENT_LAG_ESTIMATED).sum()), "max_known_at": iso(known.to_pydatetime()),
-            "games_hash": prov.stable_hash(ids, 16), "first_season_used": int(used["season"].astype("int64").min())}
+            "n_estimated": int(len(est)), "max_known_at": iso(known.to_pydatetime()),
+            "games_hash": prov.stable_hash(ids, 16), "first_season_used": int(used["season"].astype("int64").min()),
+            # decision D12: the estimated records the rating was fitted on, and whether every one has a conservative upper bound strictly before as_of
+            "estimated_ids": sorted(est["game_id"].astype(str)), "n_unbounded": int((ub.isna() | (ub >= as_of)).sum()),
+            "max_upper_bound": iso(finite.max().to_pydatetime()) if len(finite) else None,
+            "binding_game_id": (str(est.loc[finite.idxmax(), "game_id"]) if len(finite) else None)}
 
 
 def build_f1_extracts(ctx: pit.BuildContext, features: tuple[str, ...], witness: pd.DataFrame) -> dict[str, dict]:
@@ -62,6 +71,12 @@ def build_f1_extracts(ctx: pit.BuildContext, features: tuple[str, ...], witness:
         ex["max_input_known_at"] = max([x for x in (base_known, rp["max_known_at"]) if x]) if (base_known or rp["max_known_at"]) else None
         ex["bases_allowed"] = bool(ex["bases_allowed"]) and rp["bases_allowed"]
         ex["n_estimated_inputs"] = int(ex["n_estimated_inputs"]) + rp["n_estimated"]
+        est = ex["availability"]["estimated"]
+        est["records"]["rating"] = list(rp["estimated_ids"])
+        est["n"] = int(est["n"]) + rp["n_estimated"]
+        est["n_unbounded"] = int(est["n_unbounded"]) + rp["n_unbounded"]
+        if rp["max_upper_bound"] and (est["max_upper_bound"] is None or rp["max_upper_bound"] > est["max_upper_bound"]):
+            est["max_upper_bound"], est["binding_game_id"] = rp["max_upper_bound"], rp["binding_game_id"]
         if ex["features"].get("score_margin_edge") != ex["ratings"]["edge"]:
             raise ValueError(f"{gid}: the frame's score_margin_edge and the rating account disagree")
     return out

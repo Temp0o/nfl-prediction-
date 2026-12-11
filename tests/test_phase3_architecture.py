@@ -15,7 +15,7 @@ SCORING = ("splits", "phase2_splits", "walkforward", "runner", "bootstrap", "pro
            "baseline_suite", "rating_study", "qb_study", "multiplicity", "leakage")
 B0_PATH = [ROOT / "serving" / "extract.py", ROOT / "serving" / "runner.py", ROOT / "models" / "live_b0.py", ROOT / "predictions" / "engine.py",
            ROOT / "predictions" / "artifact.py", ROOT / "predictions" / "status.py", ROOT / "predictions" / "guard.py"]
-LEDGER_MODULES = {"ledger.py", "issue.py", "audit.py", "shadow_status.py"}
+LEDGER_MODULES = {"ledger.py", "issue.py", "audit.py", "shadow_status.py", "windows.py"}
 
 
 def test_the_pure_prediction_modules_are_in_the_phase2_io_free_scan():

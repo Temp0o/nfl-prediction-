@@ -9,6 +9,9 @@ Entry kinds
                 One model per role per target season (the model is fixed all season).
   prediction    an `OfficialPrediction` (official `off-` or provisional `prv-`), the full input extract it was built from, the provenance
                 summary, and the real time it was written.
+  window_closed a game has kicked off and this role has NO official entry for it (decision D13). Written only by the real clock, only at or after
+                kickoff, never carries a prediction, and once it exists nothing more can be recorded for that game and kickoff. It is the persistent
+                record of a missed (or deliberately held) window; it cannot be turned into, or replaced by, an official prediction.
 
 Rules enforced when an entry is appended (and re-checked by `audit`):
   * the time written is the REAL clock: the ledger takes its clock from `SystemClock`, the command line has no clock option, and a substituted
@@ -16,7 +19,8 @@ Rules enforced when an entry is appended (and re-checked by `audit`):
   * `issued_at` is within `write_tolerance_seconds` of the real time written, and nothing is written at or after kickoff;
   * the prediction is rebuilt from the extract and the registered artifact and must be identical (same `prediction_id`), so its status,
     cutoff, probabilities and feature hash are re-derived, never trusted;
-  * `official` needs `official_enabled` (the G2 switch), a witnessed schedule, a registered model, and is written at most once per game and role;
+  * `official` needs `official_enabled` (the G2 switch), a witnessed schedule, a registered model, a version 2 input extract, and is written at most
+    once per game and role; nothing is written for a game whose window has been closed;
   * each entry carries `prev_hash`; `entry_hash` covers the whole entry. Editing, deleting or re-ordering any line breaks every later hash.
 """
 from __future__ import annotations
@@ -30,7 +34,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..predictions.artifact import ModelArtifact
-from ..predictions.engine import IssueContext, build_prediction, provenance_summary
+from ..predictions.engine import IssueContext, build_prediction, legacy_extract, provenance_summary
 from ..predictions.types import ROLES, OfficialPrediction, canonical_json, iso, utc
 from ..config import REPO_ROOT
 from . import horizon
@@ -43,6 +47,15 @@ REAL_LEDGER_ROOT = (REPO_ROOT / "experiments" / "ledger").resolve()
 
 class LedgerError(RuntimeError):
     """An entry was refused, or a ledger file fails verification."""
+
+
+class _AlreadyClosed(Exception):
+    """Internal: the window is already recorded as closed (closing is idempotent)."""
+
+
+def pd_minutes(m: int):
+    from datetime import timedelta
+    return timedelta(minutes=int(m))
 
 
 class SystemClock:
@@ -144,14 +157,22 @@ class Ledger:
     def predictions(self) -> list[dict]:
         return [e for e in self.entries() if e["kind"] == "prediction"]
 
+    def window_closures(self) -> list[dict]:
+        return [e for e in self.entries() if e["kind"] == "window_closed"]
+
+    def closure_for(self, game_id: str, kickoff_utc) -> dict | None:
+        k = iso(utc(kickoff_utc))
+        return next((e for e in self.window_closures() if e["game_id"] == game_id and e["kickoff_utc"] == k), None)
+
     # -------------------------------------------------------------- writing
-    def _append(self, body: dict) -> dict:
+    def _append(self, body: dict, check=None) -> dict:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with open(self.path, "a+") as fh:
             fcntl.flock(fh, fcntl.LOCK_EX)
             try:
                 entries = read_entries(self.path, self.role)         # the chain is verified before every append
-                body = {**body, "seq": len(entries), "role": self.role,
+                extra = (check(entries) if check is not None else None) or {}      # evaluated INSIDE the lock, on the entries that are really there
+                body = {**body, **extra, "seq": len(entries), "role": self.role,
                         "prev_hash": entries[-1]["entry_hash"] if entries else genesis_hash(self.role)}
                 body["entry_hash"] = entry_hash(body)
                 fh.seek(0, 2)
@@ -210,6 +231,8 @@ class Ledger:
             raise LedgerError(f"it is {iso(now)}, at or after kickoff {iso(pred.kickoff_utc)}: nothing may be recorded for a started game")
         if pred.status == "official" and not p.official_enabled:
             raise LedgerError("official issuance is not enabled (config/serving.toml [issuance] official_enabled = false: the G2 hold)")
+        if pred.status == "official" and legacy_extract(extract):
+            raise LedgerError("an official entry needs a version 2 input extract: version 1 carries no upper bounds for estimated availability (decision D12)")
         if horizon_basis not in (horizon.BASIS_ALL_VERIFIED, horizon.BASIS_LATEST_FETCH):
             raise LedgerError(f"unknown data-horizon basis {horizon_basis!r}")
         again = recompute(artifact, extract, pred, p.final_minutes_before_kickoff, horizon_basis=horizon_basis)
@@ -220,6 +243,10 @@ class Ledger:
         prior = self.predictions()
         if any(e["prediction"]["prediction_id"] == pred.prediction_id for e in prior):
             raise LedgerError(f"{pred.prediction_id} is already recorded")
+        closed = self.closure_for(pred.game_id, pred.kickoff_utc)
+        if closed is not None:
+            raise LedgerError(f"the window for {pred.game_id} (kickoff {closed['kickoff_utc']}) was closed at {closed['recorded_at']} with no official entry: "
+                              "nothing more may be recorded for it, and a missed window is never filled in afterwards")
         mine = [e["prediction"] for e in prior if e["game_id"] == pred.game_id]
         if pred.status == "official" and any(m["status"] == "official" for m in mine):
             raise LedgerError(f"an official {self.role} prediction for {pred.game_id} already exists; at most one per game")
@@ -233,3 +260,46 @@ class Ledger:
             "input_extract": extract, "provenance_summary": provenance_summary(extract),
             "serving_policy": {"official_enabled": p.official_enabled, "write_tolerance_seconds": p.write_tolerance_seconds,
                                "final_minutes_before_kickoff": p.final_minutes_before_kickoff}})
+
+    def close_window(self, game_id: str, kickoff_utc, *, season: int, week: int, schedule_snapshot_id: str) -> tuple[dict, bool]:
+        """Record, permanently, that `game_id` has kicked off with no official entry in this ledger (decision D13). Returns (entry, newly_written).
+
+        Everything that matters is decided HERE, not by the caller: the time is the real clock (there is no time argument), the game must already have
+        kicked off, it must not have an official entry, and it must have kicked off after this ledger began (before that it never had a window here).
+        Closing is idempotent. The entry is not a prediction: it has no probabilities, no status and no extract, so it can never be scored or shown as one."""
+        now = utc(self.clock.now())
+        kickoff = utc(kickoff_utc)
+        if now < kickoff:
+            raise LedgerError(f"it is {iso(now)}, before kickoff {iso(kickoff)}: the window of {game_id} is still open and cannot be closed early")
+        regs = self.registrations()
+        if not regs:
+            raise LedgerError("no model is registered in this ledger: it has no windows yet")
+        began = utc(regs[0]["registered_at"])
+        if kickoff <= began:
+            raise LedgerError(f"{game_id} kicked off at {iso(kickoff)}, before this ledger began ({iso(began)}): it never had a window here")
+        cutoff = kickoff - pd_minutes(self.policy.final_minutes_before_kickoff)
+
+        existing: list[dict] = []
+
+        def check(entries: list[dict]) -> dict:
+            if any(e["kind"] == "prediction" and e["game_id"] == game_id and e["prediction"]["status"] == "official"
+                   and e["prediction"]["kickoff_utc"] == iso(kickoff) for e in entries):
+                raise LedgerError(f"{game_id} has an official {self.role} entry for this kickoff: there is no missed window to record")
+            hit = [e for e in entries if e["kind"] == "window_closed" and e["game_id"] == game_id and e["kickoff_utc"] == iso(kickoff)]
+            if hit:
+                existing.append(hit[0])
+                raise _AlreadyClosed()
+            mine = [e for e in entries if e["kind"] == "prediction" and e["game_id"] == game_id]
+            return {"n_entries_for_game": len(mine), "n_entries_in_window": sum(utc(e["prediction"]["issued_at"]) >= cutoff for e in mine),
+                    "last_entry_seq": mine[-1]["seq"] if mine else None,
+                    "last_entry_issued_at": mine[-1]["prediction"]["issued_at"] if mine else None}
+
+        body = {"kind": "window_closed", "ledger_version": LEDGER_VERSION, "game_id": game_id, "season": int(season), "week": int(week),
+                "kickoff_utc": iso(kickoff), "final_cutoff_utc": iso(cutoff), "recorded_at": iso(now), "outcome": "no_official_entry",
+                "reason": "official_issuance_held" if not self.policy.official_enabled else "no_official_entry_issued",
+                "official_enabled": bool(self.policy.official_enabled),
+                "schedule_snapshot_id": schedule_snapshot_id, "closed_by": "nflpred predict close-windows"}
+        try:
+            return self._append(body, check=check), True
+        except _AlreadyClosed:
+            return existing[0], False

@@ -4,7 +4,7 @@
 
 [plan]
 document = "docs/PHASE3_PLAN.md"
-amended = "2026-12-10"            # F1 gate withdrawn, provenance rules strengthened
+amended = "2026-12-11"            # F1 gate withdrawn, provenance rules strengthened (2026-12-10); estimated-availability upper bound D12 (2026-12-11)
 
 [windows]
 source = "config/phase2.toml"     # [windows] there is authoritative: tune, confirm, validation, contaminated, live_start
@@ -24,6 +24,16 @@ official_requires_games_ahead_zero = true
 [availability]
 allowed_official_bases = ["rule_event_lag", "rule_event_lag_estimated", "source_timestamp", "observed_live", "schedule_witnessed"]
 never_evidence = ["initial_load_backfill", "none"]
+
+[availability.estimated]
+# Decision D12 (2026-12-11): a record whose game end is only ESTIMATED (basis rule_event_lag_estimated) may reach a prediction only if a conservative
+# UPPER BOUND on its availability is strictly before as_of; its estimated point time alone is never enough. If the bound is not before as_of, or cannot
+# be computed, the affected prediction is withheld. The bound is  latest possible kickoff + max_event_hours + lag_hours,  where the latest possible kickoff
+# is the stored kickoff, or, when the kickoff itself was a flagged default (no kick time in the source), gameday 00:00 UTC + kickoff_slack_hours
+# (local midnight at UTC-12 is gameday 36:00 UTC, so no real kickoff on that date can be later).
+max_event_hours = 24        # no NFL game runs this long (observed last-play durations in the data are 1.97 to 7.53 hours); a deliberately loose cap
+lag_hours = 36              # the approved result lag; must equal [result_availability] buffer_hours_after_game_end in config/data.toml (asserted by a test)
+kickoff_slack_hours = 36
 
 [baselines]
 trailing_seasons = 3                        # Bt1

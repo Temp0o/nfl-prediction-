@@ -13,7 +13,9 @@ def shadow_status(primary: list[dict], shadow: list[dict], required: int, remain
     p, s = official_games(primary), official_games(shadow)
     paired = p & s
     prov = lambda es: sum(e["kind"] == "prediction" and e["prediction"]["status"] == "provisional" for e in es)       # noqa: E731
+    closed = lambda es: sum(e["kind"] == "window_closed" for e in es)                                                   # noqa: E731
     out = {"required": int(required), "paired_official_games": len(paired), "official_primary": len(p), "official_shadow": len(s),
+           "windows_closed_without_official_primary": closed(primary), "windows_closed_without_official_shadow": closed(shadow),
            "provisional_primary": prov(primary), "provisional_shadow": prov(shadow), "remaining_to_target": max(0, required - len(paired)),
            "comparison_allowed": len(paired) >= required,
            "note": "no interim looks: the comparison is scored once, when paired official games reach the pre-registered number"}

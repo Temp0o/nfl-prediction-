@@ -29,9 +29,17 @@ def art():
     return fit(synth())
 
 
+def availability(n_est=0, *, max_ub="2004-10-01T00:00:00.000000Z", unbounded=0):
+    """The version 2 `availability` block (decision D12): n_est estimated roof-history records, each with a stated latest upper bound."""
+    ids = [f"2004_{i + 1:02d}_AAA_BBB" for i in range(n_est)]
+    return {"rule": {"version": 1, "max_event_hours": 24.0, "lag_hours": 36.0, "kickoff_slack_hours": 36.0},
+            "estimated": {"n": n_est, "records": {"elo_home": [], "elo_away": [], "indoor": ids, "rating": []}, "n_unbounded": unbounded,
+                          "max_upper_bound": max_ub if n_est else None, "binding_game_id": "indoor roof history" if n_est else None}}
+
+
 def extract(as_of=CUT, *, known=None, ahead=(0, 0), witnessed=True, features=None, home_src="2026_14_a", away_src="2026_14_b", allowed=True,
-            n_est=0, stale=(0, 0), kickoff=K):
-    return {"version": 1, "game_id": "2026_15_DET_KC", "home_team": "KC", "away_team": "DET", "kickoff_utc": E.iso(kickoff.to_pydatetime()),
+            n_est=0, stale=(0, 0), kickoff=K, avail=None, version=2):
+    ex = {"version": version, "game_id": "2026_15_DET_KC", "home_team": "KC", "away_team": "DET", "kickoff_utc": E.iso(kickoff.to_pydatetime()),
             "as_of": E.iso(pd.Timestamp(as_of).to_pydatetime()), "features": dict(FEATS if features is None else features),
             "elo": {"home": {"rating": 1520.0, "src_game_id": home_src, "known_at": "2026-12-08T12:00:00.000000Z", "basis": "rule_event_lag", "stale": stale[0]},
                     "away": {"rating": 1490.0, "src_game_id": away_src, "known_at": "2026-12-08T12:00:00.000000Z", "basis": "rule_event_lag", "stale": stale[1]}},
@@ -39,6 +47,9 @@ def extract(as_of=CUT, *, known=None, ahead=(0, 0), witnessed=True, features=Non
             "schedule": {}, "schedule_hash": "h", "schedule_witnessed": witnessed, "schedule_witness_reason": "witnessed" if witnessed else "no_witness_snapshot",
             "games_ahead": {"home": ahead[0], "away": ahead[1]}, "bases_allowed": allowed, "n_estimated_inputs": n_est, "n_history_after_cutoff": 0,
             "max_input_known_at": E.iso((pd.Timestamp(as_of) - 1 * pd.Timedelta(days=1) if known is None else known).to_pydatetime())}
+    if version >= 2:
+        ex["availability"] = availability(n_est) if avail is None else avail
+    return ex
 
 
 def issue(issued=CUT + 5 * MIN, created=CUT + 2 * MIN, horizon=CUT + 1 * MIN, witness="snap-witness"):

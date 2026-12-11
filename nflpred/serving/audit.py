@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -19,11 +20,12 @@ import pandas as pd
 from ..data.snapshot import SnapshotError, SnapshotStore
 from ..features import provenance as prov
 from ..predictions.artifact import ArtifactError, ModelArtifact
-from ..predictions.engine import provenance_summary
+from ..predictions.engine import estimated_bound_problem, legacy_extract, provenance_summary
 from ..predictions.types import ContractError, OfficialPrediction, iso, utc
 from . import horizon
 from . import ledger as lg
 from . import registry
+from . import windows
 
 
 @dataclass(frozen=True)
@@ -55,8 +57,74 @@ def _committed_prefix(path: Path, repo_root: Path) -> tuple[str, str]:
         ("diverged", f"the working file does not begin with the {len(r.stdout)} committed bytes (lines edited, removed or rewritten)")
 
 
+def audit_windows(F: list[Finding], role: str, entries: list[dict], policy: lg.LedgerPolicy, now, official_enabled: bool | None,
+                  schedule: pd.DataFrame | None = None) -> None:
+    """Decision D13: the persistent record of windows that closed without an official entry. Appends findings to F."""
+    last = None
+    for e in entries:
+        t = windows.entry_time(e)
+        if t is None:
+            continue
+        if last is not None and utc(t) < last:
+            F.append(Finding("error", f"{role}#{e['seq']}", "entry time goes backwards: an entry is dated before the one that precedes it"))
+        last = utc(t)
+    began = windows.began_at(entries)
+    official = {(e["game_id"], e["prediction"]["kickoff_utc"]) for e in entries if e["kind"] == "prediction" and e["prediction"]["status"] == "official"}
+    seen: set[tuple[str, str]] = set()
+    mins = timedelta(minutes=int(policy.final_minutes_before_kickoff))
+    for e in entries:
+        if e["kind"] != "window_closed":
+            continue
+        where = f"{role}#{e['seq']}"
+        key = (e.get("game_id"), e.get("kickoff_utc"))
+        if key in seen:
+            F.append(Finding("error", where, f"the window of {key[0]} is recorded as closed twice"))
+        seen.add(key)
+        try:
+            kickoff, rec, cutoff = utc(e["kickoff_utc"]), utc(e["recorded_at"]), utc(e["final_cutoff_utc"])
+        except (KeyError, ValueError, TypeError) as exc:
+            F.append(Finding("error", where, f"window record is malformed: {exc}"))
+            continue
+        if e.get("outcome") != "no_official_entry" or e.get("closed_by") != "nflpred predict close-windows":
+            F.append(Finding("error", where, "window record is not a 'no official entry' closure written by the close-windows command"))
+        if rec < kickoff:
+            F.append(Finding("error", where, f"window of {e['game_id']} recorded at {iso(rec)}, before its kickoff {iso(kickoff)}"))
+        if cutoff != kickoff - mins:
+            F.append(Finding("error", where, "the final cutoff in the window record is not kickoff minus the final-cutoff minutes"))
+        if began is not None and kickoff <= began:
+            F.append(Finding("error", where, f"{e['game_id']} kicked off before this ledger began: it never had a window here"))
+        if key in official:
+            F.append(Finding("error", where, f"{e['game_id']} is recorded as closed with no official entry, but this ledger holds an official entry for it"))
+        before = [x for x in entries if x["kind"] == "prediction" and x["game_id"] == e["game_id"] and x["seq"] < e["seq"]]
+        after = [x for x in entries if x["kind"] == "prediction" and x["game_id"] == e["game_id"] and x["seq"] > e["seq"]
+                 and x["prediction"]["kickoff_utc"] == e["kickoff_utc"]]
+        if after:
+            F.append(Finding("error", where, f"{len(after)} prediction(s) were recorded for {e['game_id']} AFTER its window was closed (seq {[x['seq'] for x in after]})"))
+        if (e.get("n_entries_for_game"), e.get("last_entry_seq")) != (len(before), before[-1]["seq"] if before else None)                 or e.get("n_entries_in_window") != sum(utc(x["prediction"]["issued_at"]) >= cutoff for x in before):
+            F.append(Finding("error", where, "the entry counts in the window record do not match the ledger entries that precede it"))
+        if e.get("reason") != ("official_issuance_held" if not e.get("official_enabled") else "no_official_entry_issued"):
+            F.append(Finding("error", where, "the reason in the window record does not follow from its official_enabled flag"))
+    known: dict[str, str] = {}
+    for e in entries:
+        if e["kind"] == "prediction":
+            known[e["game_id"]] = e["prediction"]["kickoff_utc"]
+    if schedule is not None and began is not None:
+        for r in windows.due_games(schedule, began, now).itertuples(index=False):
+            known.setdefault(r.game_id, iso(utc(pd.Timestamp(r.kickoff_utc).to_pydatetime())))
+        sk = {r.game_id: iso(utc(pd.Timestamp(r.kickoff_utc).to_pydatetime())) for r in schedule.itertuples(index=False)}
+        known = {g: (sk.get(g) or k) for g, k in known.items()}              # the schedule's kickoff wins over the one an old entry carried
+    unrecorded = [g for g, k in sorted(known.items()) if utc(k) <= now and (g, k) not in official and (g, k) not in seen
+                  and (began is None or utc(k) > began)]
+    if unrecorded:
+        F.append(Finding("error" if official_enabled else "warn", role,
+                         f"{len(unrecorded)} game(s) kicked off with no official entry and no recorded window closure (run `nflpred predict close-windows`): "
+                         f"{', '.join(unrecorded[:6])}{' ...' if len(unrecorded) > 6 else ''}"))
+    n_closed = sum(e["kind"] == "window_closed" for e in entries)
+    F.append(Finding("info", role, f"{n_closed} window(s) recorded as closed without an official entry"))
+
+
 def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_dir: Path, manifests: SnapshotStore, repo_root: Path,
-               *, serving_official_enabled: bool | None = None) -> tuple[list[Finding], list[dict]]:
+               *, serving_official_enabled: bool | None = None, now=None, schedule: pd.DataFrame | None = None) -> tuple[list[Finding], list[dict]]:
     F: list[Finding] = []
     role = policy.role
     try:
@@ -68,6 +136,7 @@ def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_di
     F.append(Finding({"ok": "info", "new": "info", "unknown": "warn", "diverged": "error"}[state], role, f"git: {detail}"))
     arts: dict[str, ModelArtifact] = {}
     seen_official: dict[str, int] = {}
+    n_legacy = 0
     for e in entries:
         where = f"{role}#{e['seq']}"
         if e["kind"] == "registration":
@@ -90,6 +159,8 @@ def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_di
             if not utc(art.train["max_known_at"]) < utc(art.created_at) <= utc(e["registered_at"]):
                 F.append(Finding("error", where, "training results / artifact creation / registration are out of order"))
             continue
+        if e["kind"] == "window_closed":
+            continue                                 # checked as a whole by audit_windows below
         # ---- prediction
         if not any(r["model_id"] == e["prediction"]["model_id"] and r["seq"] < e["seq"] for r in entries if r["kind"] == "registration"):
             F.append(Finding("error", where, "prediction made by a model that was not registered earlier in this ledger"))
@@ -129,7 +200,13 @@ def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_di
         known = [utc(k) for _, k in times if k]
         if (max(known) if known else None) != (utc(ex["max_input_known_at"]) if ex["max_input_known_at"] else None):
             F.append(Finding("error", where, "max_input_known_at is not the latest of the records' known_at"))
+        n_legacy += int(legacy_extract(ex))
+        problem = estimated_bound_problem(ex, as_of)
+        if problem is not None:
+            F.append(Finding("error", where, f"estimated availability is not bounded before as_of: {problem}"))
         if pred.status == "official":
+            if legacy_extract(ex):
+                F.append(Finding("error", where, "official entry with a version 1 input extract: no availability bounds for estimated records (D12)"))
             bad = [s for s in ("home", "away") if ex["elo"][s]["basis"] not in prov.ALLOWED_OFFICIAL]
             if (bad or not ex["bases_allowed"] or not ex["schedule_witnessed"] or ex["games_ahead"] != {"home": 0, "away": 0}
                     or ex["indoor"].get("n_disallowed_basis", 0) or (ex.get("ratings") and not ex["ratings"]["provenance"]["bases_allowed"])):
@@ -165,6 +242,9 @@ def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_di
     n_off = sum(e["kind"] == "prediction" and e["prediction"]["status"] == "official" for e in entries)
     F.append(Finding("info", role, f"{n_pred} predictions ({n_off} official, {n_pred - n_off} provisional), "
                                    f"{sum(e['kind'] == 'registration' for e in entries)} registrations"))
+    audit_windows(F, role, entries, policy, utc(now) if now is not None else datetime.now(timezone.utc), serving_official_enabled, schedule)
+    if n_legacy:
+        F.append(Finding("info", role, f"{n_legacy} entries carry a version 1 input extract (written before decision D12): provisional only, no availability bounds recorded"))
     if serving_official_enabled is False and n_off:
         F.append(Finding("warn", role, "official entries exist while official_enabled is false (they predate a hold or were enabled earlier)"))
     return F, entries

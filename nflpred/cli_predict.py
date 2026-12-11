@@ -20,12 +20,17 @@ def register(sub) -> None:
     i.add_argument("--dry-run", action="store_true", help="build everything, write nothing")
     i.set_defaults(fn=cmd_issue)
     a = ps.add_parser("audit", help="re-derive and check every ledger entry (exit code 1 on any error)")
-    a.add_argument("--current-snapshot", help="also report games whose schedule changed since the entry was issued")
+    a.add_argument("--current-snapshot", help="also report games whose schedule changed since the entry was issued, and games whose window closed with no "
+                                              "official entry and no recorded closure (the schedule comes from this snapshot)")
     a.set_defaults(fn=cmd_audit)
     s = ps.add_parser("show", help="print the PRIMARY (official baseline) ledger's predictions; never opens the shadow ledger")
     s.add_argument("--game")
     s.add_argument("--status", choices=("official", "provisional", "all"), default="all")
     s.set_defaults(fn=cmd_show)
+    c = ps.add_parser("close-windows", help="record, permanently, every game that has kicked off with no official entry (decision D13); never builds a prediction")
+    c.add_argument("--snapshot", required=True, help="the snapshot whose schedule says which games have kicked off")
+    c.add_argument("--dry-run", action="store_true", help="list what would be recorded; write nothing")
+    c.set_defaults(fn=cmd_close_windows)
     w = ps.add_parser("window-snapshot", help="snapshot the validated Phase 1 tables plus a window stamp: a NEW snapshot completed now, even when no table changed")
     w.add_argument("--note", default="")
     w.set_defaults(fn=cmd_window_snapshot)
@@ -134,14 +139,14 @@ def cmd_audit(a, cfg) -> int:
     models = cfg.paths.experiments / "models"
     store = SnapshotStore(cfg.paths.store, cfg.paths.manifests)
     findings, entries = [], {}
+    run = runner.load_run_inputs(cfg, store, a.current_snapshot, load_data_cfg(cfg).raw_dir) if a.current_snapshot else None
     for role in ("primary", "shadow"):
         f, e = au.audit_role(policy(role), sc.ledger_file(role), models, runner.horizon_dir(cfg), store, cfg.paths.root,
-                             serving_official_enabled=sc.official_enabled)
+                             serving_official_enabled=sc.official_enabled, schedule=run.dim_game if run is not None else None)
         findings += f
         entries[role] = e
     findings += au.audit_cross(entries["primary"], entries["shadow"])
-    if a.current_snapshot:
-        run = runner.load_run_inputs(cfg, store, a.current_snapshot, load_data_cfg(cfg).raw_dir)
+    if run is not None:
         for role in ("primary", "shadow"):
             findings += au.schedule_drift(entries[role], run.dim_game)
     for f in findings:
@@ -149,6 +154,27 @@ def cmd_audit(a, cfg) -> int:
     errors = sum(f.level == "error" for f in findings)
     print(f"audit: {errors} error(s), {sum(f.level == 'warn' for f in findings)} warning(s)")
     return 1 if errors else 0
+
+
+def cmd_close_windows(a, cfg) -> int:
+    from .data.settings import load_data_cfg
+    from .data.snapshot import SnapshotStore
+    from .serving import runner, windows
+    sc, p3, ledgers, _ = _ctx(cfg)
+    store = SnapshotStore(cfg.paths.store, cfg.paths.manifests)
+    run = runner.load_run_inputs(cfg, store, a.snapshot, load_data_cfg(cfg).raw_dir)
+    print(f"schedule from snapshot {run.info.snapshot_id}; official issuance {'ENABLED' if sc.official_enabled else 'HELD (D10)'}{'  [dry run: nothing is written]' if a.dry_run else ''}")
+    bad = False
+    for role, led in ledgers.items():
+        rep = windows.close_due(led, run.dim_game, run.info.snapshot_id, dry_run=a.dry_run)
+        print(f"[{role}] {'would close' if a.dry_run else 'closed'} {len(rep.closed)}; already closed {len(rep.already_closed)}; "
+              f"has an official entry {len(rep.has_official)}; refused {len(rep.refused)}" + ("; no registered model yet" if rep.none_due and not led.registrations() else ""))
+        for gid in rep.closed[:12]:
+            print(f"    {'would close' if a.dry_run else 'closed'} {gid}")
+        for gid, why in rep.refused:
+            bad = True
+            print(f"    REFUSED {gid}: {why}")
+    return 1 if bad else 0
 
 
 def cmd_show(a, cfg) -> int:
@@ -188,7 +214,7 @@ def _short(game_id: str) -> str:
 
 def _print_checks(checks, *, held_note: str) -> None:
     from .serving import eligibility as el
-    ids = ("O1", "O2", "O4", "O5", "O7", "O8", "O9", "O10", "O11")
+    ids = ("O1", "O2", "O4", "O5", "O7", "O8", "O9", "O10", "O11", "O13")
     print(f"  {'game':<10} {'kickoff UTC':<17} {'cutoff UTC':<17} {'window':<7} {'outcome':<18} " + " ".join(f"{i:>3}" for i in ids) + "  why not official / note")
     for c in checks:
         cells = " ".join(f"{('Y' if c.rule_state.get(i) else 'N') if c.rule_state.get(i) is not None else '-':>3}" for i in ids) if c.rule_state else " ".join("  -" for _ in ids)
@@ -205,6 +231,9 @@ def _evidence_lines(checks) -> None:
             continue
         bases = ev["elo"]
         extra = f"; rating inputs {ev['rating_inputs']['n_games']} games bases {ev['rating_inputs']['bases']}" if "rating_inputs" in ev else ""
+        if ev.get("estimated"):
+            e = ev["estimated"]
+            extra += f"; estimated-time records {e['n']} (unbounded {e['n_unbounded']}, latest upper bound {str(e['max_upper_bound'])[:16]}Z via {e['binding_game_id']})"
         print(f"    {_short(c.game_id):<9} Elo sources home {bases['home'][0]} known {str(bases['home'][1])[:16]}Z, away {bases['away'][0]} known {str(bases['away'][1])[:16]}Z; "
               f"roof history {ev['indoor_records']} records ({ev['indoor_disallowed']} disallowed); latest input known {str(ev['max_input_known_at'])[:16]}Z; "
               f"games ahead {ev['games_ahead']['home']}/{ev['games_ahead']['away']}; schedule {ev['witness_reason']}; defensible={ev['records_defensible']}{extra}")

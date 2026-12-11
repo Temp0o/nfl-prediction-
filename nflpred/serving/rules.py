@@ -37,6 +37,8 @@ I = "tests/test_phase3_issue.py::"
 P = "tests/test_phase3_pit.py::"
 S = "tests/test_phase3_shadow.py::"
 H = "tests/test_phase3_horizon.py::"
+X = "tests/test_phase3_estimated.py::"
+W = "tests/test_phase3_windows.py::"
 
 RULES: tuple[Rule, ...] = (
     # ------------------------------------------------------------------ the as-of and the window (section 5 conditions 1 and 2)
@@ -115,6 +117,19 @@ RULES: tuple[Rule, ...] = (
          "input_guard_failed", WITHHELD,
          ("nflpred/predictions/guard.py::InputGuard", "nflpred/predictions/engine.py::build_prediction"),
          (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_unmodelled_missing_input_is_refused_not_imputed")),
+    Rule("O13", "status", "decision D12 (2026-12-11)",
+         "A record whose availability time is only ESTIMATED (basis `rule_event_lag_estimated`, kept explicitly identifiable in the extract) may reach a prediction "
+         "only if a conservative UPPER BOUND on its availability (latest possible kickoff + a 24 h cap on the game + the 36 h lag) is strictly before as_of. "
+         "The estimated point time alone is never enough. If any bound is not before as_of, or cannot be computed, the prediction (provisional or official) is "
+         "WITHHELD and nothing is recorded. This covers each team's Elo source, the roof history behind indoor_prior and (shadow only) every rating input.",
+         None, WITHHELD,
+         ("nflpred/features/provenance.py::estimated_upper_bound", "nflpred/features/provenance.py::provenance_table", "nflpred/serving/extract.py::_availability_block",
+          "nflpred/serving/shadow_f1.py::rating_provenance", "nflpred/predictions/engine.py::estimated_bound_problem", "nflpred/predictions/engine.py::build_prediction",
+          "nflpred/predictions/guard.py::EstimatedAvailabilityError", "nflpred/serving/audit.py::audit_role"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", X + "test_a_bound_not_strictly_before_as_of_withholds_the_prediction",
+          X + "test_a_record_counted_as_unbounded_withholds_even_if_the_stored_latest_bound_looks_fine",
+          X + "test_an_estimated_source_whose_bound_is_not_yet_before_as_of_is_counted_unbounded_and_the_prediction_is_withheld",
+          X + "test_the_withholding_applies_to_provisional_predictions_too", X + "test_rating_inputs_that_are_estimated_are_identified_and_bounded")),
     # ------------------------------------------------------------------ the model (section 5 condition 9; training window)
     Rule("O11", "status", "section 5 condition 9",
          "The model artifact was created at or before issued_at.",
@@ -143,6 +158,38 @@ RULES: tuple[Rule, ...] = (
          None, REFUSED,
          ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/issue.py::issue_role", "nflpred/serving/audit.py::audit_role"),
          (G + "test_a_missed_window_stays_missing", L + "test_nothing_is_written_for_a_game_that_has_started")),
+    Rule("W7", "write", "decision D12",
+         "An official entry's input extract is version 2: it carries the availability block that identifies every estimated-time record and its upper bound. A version 1 "
+         "extract (written before D12) is read for the provisional entries already in the ledgers and can never be written as official.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/predictions/engine.py::legacy_extract", "nflpred/serving/audit.py::audit_role"),
+         (X + "test_a_version_1_extract_is_still_read_for_legacy_provisional_entries_but_never_written_as_official",
+          X + "test_the_ledger_refuses_a_stored_extract_whose_bound_was_moved_after_the_prediction_was_made")),
+    Rule("W8", "write", "decision D13 (2026-12-11): the persistent missed-window record",
+         "When a game kicks off with no official entry, the role's ledger records a `window_closed` entry: written only by the real clock, only at or after kickoff, "
+         "never for a game that has an official entry for that kickoff, idempotent, hash-chained like every entry, and not a prediction (no probabilities, no status, "
+         "no extract). Once it exists the ledger refuses every later prediction for that game and kickoff, official or provisional, whatever the clock then says, "
+         "so a missed window can never be filled in, backdated or turned into an official entry.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/windows.py::close_due", "nflpred/cli_predict.py::cmd_close_windows"),
+         (W + "test_a_window_cannot_be_closed_while_it_is_still_open", W + "test_closing_is_idempotent_and_leaves_the_file_untouched",
+          W + "test_a_game_with_an_official_entry_has_no_missed_window_to_record",
+          W + "test_after_the_closure_nothing_more_can_be_recorded_for_that_game_and_kickoff_even_if_the_clock_is_wound_back",
+          W + "test_the_close_command_has_no_way_to_set_a_time", W + "test_only_the_real_clock_may_write_a_closure_to_the_repository_ledger_directory",
+          W + "test_closures_never_count_as_predictions_or_official_games")),
+    Rule("A1", "audit-only", "decision D13: tamper evidence for the missed-window record",
+         "The audit re-derives every closure from the ledger: recorded at or after kickoff, the cutoff arithmetic, the entry counts, the reason, no official entry for that "
+         "kickoff, no prediction after it, no duplicate, entry times never going backwards, and (given a schedule) no game that kicked off with neither an official entry "
+         "nor a closure. An unrecorded window is a warning while issuance is held and an error once it is enabled. Removing the last closure is caught against the "
+         "committed file; editing, deleting or reordering any closure breaks the chain.",
+         None, REFUSED,
+         ("nflpred/serving/audit.py::audit_windows", "nflpred/serving/audit.py::_committed_prefix", "nflpred/serving/ledger.py::read_entries"),
+         (W + "test_editing_deleting_or_reordering_a_closure_breaks_the_chain", W + "test_dropping_the_last_closure_is_caught_against_the_committed_version",
+          W + "test_a_closure_forged_before_kickoff_is_an_audit_error",
+          W + "test_an_official_entry_smuggled_in_after_a_closure_is_an_audit_error_even_with_a_valid_chain",
+          W + "test_entries_dated_out_of_order_are_an_audit_error", W + "test_a_closure_whose_counts_or_reason_do_not_match_the_ledger_is_an_audit_error",
+          W + "test_an_unrecorded_missed_window_is_a_warning_while_issuance_is_held_and_an_error_once_it_is_enabled",
+          W + "test_a_game_with_no_entries_at_all_is_found_through_the_schedule")),
     Rule("W4", "write", "section 9.2: at most one official per game per role",
          "At most one official entry per (game, role), immutable; nothing provisional after the official entry.",
          None, REFUSED,

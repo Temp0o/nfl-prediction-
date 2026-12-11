@@ -16,11 +16,12 @@ from typing import Mapping
 
 from ..data.asof import LeakageError
 from .artifact import ArtifactError, ModelArtifact, RawPrediction
-from .guard import InputGuard, MissingInputError
+from .guard import EstimatedAvailabilityError, InputGuard, MissingInputError
 from .status import OFFICIAL_BASES, StatusInputs, decide_status
 from .types import ContractError, OfficialPrediction, canonical_json, iso, utc
 
-EXTRACT_VERSION = 1
+EXTRACT_VERSION = 2                     # version 2 adds the `availability` block (decision D12); version 1 entries stay readable and are never official
+SUPPORTED_EXTRACT_VERSIONS = (1, 2)
 REQUIRED_KEYS = ("version", "game_id", "home_team", "away_team", "kickoff_utc", "as_of", "features", "elo", "indoor", "history", "schedule",
                  "schedule_hash", "schedule_witnessed", "schedule_witness_reason", "games_ahead", "bases_allowed", "n_estimated_inputs",
                  "n_history_after_cutoff", "max_input_known_at")
@@ -57,8 +58,10 @@ def validate_extract(extract: Mapping) -> None:
     missing = [k for k in REQUIRED_KEYS if k not in extract]
     if missing:
         raise ContractError(f"input extract is missing {missing}")
-    if extract["version"] != EXTRACT_VERSION:
+    if extract["version"] not in SUPPORTED_EXTRACT_VERSIONS:
         raise ContractError(f"unknown extract version {extract['version']!r}")
+    if extract["version"] >= 2 and "availability" not in extract:
+        raise ContractError("a version 2 input extract must carry its `availability` block")
 
 
 def provenance_summary(extract: Mapping) -> dict:
@@ -89,6 +92,35 @@ def _degraded(extract: Mapping, guard_notes: tuple[str, ...]) -> tuple[str, ...]
         if extract["elo"][side]["stale"]:
             out.append(f"{side} team's previous result was not yet available at as_of (36-hour rule); its rating is from an earlier game")
     return tuple(out)
+
+
+def estimated_bound_problem(extract: Mapping, as_of: datetime) -> str | None:
+    """Decision D12. Why the records that rest on an ESTIMATED availability time cannot be relied on at `as_of`, or None when they can.
+
+    Each such record must have a conservative upper bound on its availability (latest possible kickoff + a loose cap on the game length + the 36-hour lag,
+    computed in features/provenance.py and stored in the extract) that is STRICTLY before `as_of`. The estimated point time is not enough. Nothing is taken on
+    trust from the summary counts: the stored latest bound is re-compared here and the counts must agree with each other. A version 1 extract (written before
+    this rule existed) carries no bound; it is accepted for provisional entries already in the ledgers and can never support an official entry
+    (`legacy_extract` below), so it is not judged here."""
+    if extract["version"] < 2:
+        return None
+    est = extract["availability"]["estimated"]
+    n = int(est["n"])
+    if n != int(extract["n_estimated_inputs"]) or n != sum(len(v) for v in est["records"].values()):
+        return "the estimated-record counts in the extract disagree with each other"
+    if n == 0:
+        return None
+    if est["max_upper_bound"] is None:
+        return "an estimated record has no computable upper bound on its availability time"
+    if int(est["n_unbounded"]) != 0 or not utc(est["max_upper_bound"]) < as_of:
+        return (f"the latest conservative upper bound on the estimated records' availability, {est['max_upper_bound']}, is not strictly before as_of "
+                f"{iso(as_of)} (record {est.get('binding_game_id')})")
+    return None
+
+
+def legacy_extract(extract: Mapping) -> bool:
+    """A version 1 extract has no availability bounds: its estimated records cannot be shown to be bounded, so the ledger never writes it as official."""
+    return extract["version"] < 2
 
 
 def records_defensible(extract: Mapping, as_of: datetime) -> bool:
@@ -122,6 +154,9 @@ def build_prediction(artifact: ModelArtifact, extract: Mapping, issue: IssueCont
         guard.check_teams(extract["elo"]["home"]["src_game_id"], extract["elo"]["away"]["src_game_id"])
         if not extract["max_input_known_at"]:
             raise MissingInputError("no input record with a known availability time reached the model")
+        problem = estimated_bound_problem(extract, as_of)
+        if problem is not None:
+            raise EstimatedAvailabilityError(problem)
     except MissingInputError as e:
         guard_ok, withheld = False, f"{type(e).__name__}: {e}"
     known = utc(extract["max_input_known_at"]) if extract["max_input_known_at"] else None

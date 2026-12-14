@@ -33,7 +33,7 @@ def market_benchmark(cfg: Config, scored, per_game: pd.DataFrame, win_p: dict | 
         out[name] = {"n": int(ok.sum()), "rmse_model": float(np.sqrt(np.mean((y - model) ** 2))), "rmse_market": float(np.sqrt(np.mean((y - mkt) ** 2))),
                      "mse_gain_model_vs_market": ci["value"], "ci_low": ci["ci_low"], "ci_high": ci["ci_high"]}
     if win_p is not None:
-        pm = pd.DataFrame({"game_id": per_game["game_id"].to_numpy(), "p_model": win_p["p"], "y": win_p["y"], "non_tie": win_p["non_tie"]})
+        pm = pd.DataFrame({"game_id": win_p["game_id"], "p_model": win_p["p"], "y": win_p["y"], "non_tie": win_p["non_tie"]})       # the study's own order, not per_game's
         w = pm.merge(lines[["game_id", "p_home"]], on="game_id", validate="1:1")
         w = w[w["non_tie"] & w["p_home"].notna()]
         pc = np.clip(w["p_home"].to_numpy(), 1e-6, 1 - 1e-6)
@@ -71,7 +71,8 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     add(f"Commit `{(meta.get('git_commit') or 'n/a')[:12]}` (dirty: {meta.get('git_dirty')}), Phase 3 config hash `{meta.get('config_hash')}`, frame hash `{res['frame_hash']}`. "
         f"Variants counter (cumulative, Phase 2 + Phase 3): **{meta.get('variants_total')}**; this study scored {sum(res['variants_counted'].values())} (8 baselines, "
         f"{res['variants_counted']['t1_configs']} T1 configurations, 2 distribution families).\n")
-    add("**This report is the input to G3. Nothing in the confirm window has been scored; `[gates] g3_cleared` is still `false`.**\n")
+    add(f"**This report is the input to G3. Nothing in the confirm window was scored by this study; `[gates] g3_cleared` is `{meta.get('g3_cleared')}` in the configuration this run read.** "
+        "Sign convention for every paired comparison below: a positive gain means the first-named candidate has the LOWER mean squared error (or lower score) than the baseline it is compared with.\n")
 
     add("## 1. Margin: B0 against the constant\n")
     rows = [{"model": k, "RMSE": v["rmse"], "MAE": v["mae"], **{str(s): r for s, r in v["per_season"].items()}} for k, v in res["margin"].items()]
@@ -102,7 +103,7 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
 
     add("## 3. Home and away points\n")
     for side in ("home", "away"):
-        add(f"**{side.title()}**: " + table([{"model": k, "RMSE": v["rmse"]} for k, v in res[f"{side}_baselines"].items()] + [{"model": "joint (T, M)", "RMSE": res[f"{side}_joint"]["rmse"]}]))
+        add(f"**{side.title()}**:\n\n" + table([{"model": k, "RMSE": v["rmse"]} for k, v in res[f"{side}_baselines"].items()] + [{"model": "joint (T, M)", "RMSE": res[f"{side}_joint"]["rmse"]}]))
         gg = res[f"{side}_joint_vs_best_baseline"]
         add(f"Joint vs {res[f'best_{side}_baseline']}: MSE gain {_f(gg['mse_gain'], 4)} (95% CI {_f(gg['mse_gain_ci_low'], 4)} to {_f(gg['mse_gain_ci_high'], 4)}), improved in {_f(100 * gg['season_share_improved'], 0)}% of seasons.\n")
 
@@ -175,12 +176,15 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     pl = res["placebo"]
     add("## 7. Shuffled-outcome placebo\n")
     add(f"Each placebo permutes (home score, away score) pairs within season, seeded. Margin: B0 is refitted on the permuted labels ({pl['n']} permutations). Totals: the T1 winner and the best baseline are "
-        f"REBUILT from the permuted history (ratings, baselines and outcomes all from permuted results; {pl['n_total']} permutations). A model with real skill must lose it, and with no information left neither head may show a gain.\n")
+        f"REBUILT from the permuted history (ratings, baselines and outcomes all from permuted results; {pl['n_total']} permutations). Margin: a constant is optimal when nothing predicts the result, so B0's placebo gain is at or below zero and a real gain must clear it. "
+        "Totals: the placebo null is NOT zero. On shuffled results a more heavily regularised head beats a less regularised one (a strongly shrunk T1 against a baseline that carries team deviations), "
+        "so the real T1-against-baseline gain is to be read against the placebo distribution, and a real gain at or below the placebo's is explained by regularisation alone, never by team information. "
+        "This is a SANITY AND LEAK CHECK, not a significance test: the T1 winner and the best baseline are held fixed (no re-selection over the 24 configurations inside a placebo), so the share of placebos at or above the real gain is not a p-value.\n")
     add(table([{"comparison": k, "real MSE gain": v["real_mse_gain"], "placebo mean": v["placebo_mean"], "placebo 95th pct": v["placebo_p95"], "placebo max": v["placebo_max"], "share of placebos >= real": v["share_placebo_ge_real"]}
                for k, v in pl.items() if isinstance(v, dict)], nd=4))
 
     add("## 8. Pre-declared definitions the owner may overrule before confirm is touched\n")
-    add("All were committed before any tune number existed (commit `df479a4` plus the pre-scoring amendments listed in plan 7.1): the Gaussian is centred at mu plus the pool mean with pool covariance (ddof 1); "
+    add("All were committed (`config/phase3.toml`, `docs/PHASE3_PLAN.md`; the git history dates each) before any tune number existed, including the pre-scoring amendments listed in plan 7.1: the Gaussian is centred at mu plus the pool mean with pool covariance (ddof 1); "
         "win probability uses the integer-lattice continuity correction; energy score in unscaled points (Gaussian: 64000 antithetic whitened draws and the exact pair term); empirical joint region by Mahalanobis distance of pool pairs; "
         "baselines Bm0/Bt0/Bh0/Ba0 from 1999, Bt1 trailing three seasons, Bt2/Bh1/Ba1 shrink n/(n+8) with the 36-hour availability rule; T1 read out directly (no recalibration layer), max_seasons_back 4; "
         "total head = T1 only if its tune RMSE is below the best baseline's; placebo = within-season pair permutation.\n")
@@ -190,6 +194,10 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     add("")
     add("## 10. What the owner decides at G3\n")
     add("Whether to open the confirm window (`g3_cleared = true`), after which each of the six K3 comparisons may be scored once. The T1 winner configuration is committed in `config/phase3.toml` before that.\n")
+    add("**Design question for the owner (the rule was NOT changed by this study).** The pre-declared J3 gate asks that the dependence-preserving joint score be no worse, as a POINT ESTIMATE, than the "
+        "independent-marginals comparator. If M and T are in truth independent, a correct joint model has an expected gain of zero, so the gate then fails about half the time by chance alone "
+        "(a synthetic check with independent residuals gave a small negative gain with a confidence interval below zero and 0% of seasons improved). Options: keep the rule as written, "
+        "adopt a stated non-inferiority margin, or make J3 report-only. The owner decides before confirm; this report only flags it.\n")
     return "\n".join(L)
 
 
@@ -201,7 +209,7 @@ def write_outputs(cfg: Config, res: dict, md: str, mk: dict | None, name: str = 
     dist = dict(slim["distribution"])
     dist.pop("per_game", None)
     dist.pop("base", None)
-    dist["win_probability"] = {f: {k: v for k, v in w.items() if k not in ("p", "y", "non_tie")} for f, w in dist["win_probability"].items()}
+    dist["win_probability"] = {f: {k: v for k, v in w.items() if k not in ("p", "y", "non_tie", "game_id")} for f, w in dist["win_probability"].items()}
     slim["distribution"] = dist
     (out / "tune_results.json").write_text(json.dumps(P.json_ready({"results": slim, "market": mk}), indent=1, sort_keys=True))
     res["per_game"].drop(columns=[c for c in ("Bm0",) if False]).to_csv(out / "tune_per_game.csv.gz", index=False)
@@ -219,13 +227,13 @@ CAVEATS = [
 
 
 def run_and_write(cfg: Config, p2, p3, *, n_placebo: int | None = None, n_placebo_total: int | None = None, draws: int | None = None, n_boot: int | None = None,
-                  out_name: str = "s5") -> dict:
+                  out_name: str = "s5", inputs=None) -> dict:
     """Run the tune study end to end, write the G3 report and results, count the variants, and mark the window use completed."""
     import uuid
 
     from ..provenance import git_info
     from . import phase3_splits as S
-    res = P.run_tune_study(cfg, p2, p3, n_placebo=n_placebo, n_placebo_total=n_placebo_total, draws=draws, n_boot=n_boot)
+    res = P.run_tune_study(cfg, p2, p3, n_placebo=n_placebo, n_placebo_total=n_placebo_total, draws=draws, n_boot=n_boot, inputs=inputs)
     tok = res["authorisation"]["tune_token"]
     inc = res["n_boot"]
     d = res["distribution"]
@@ -236,7 +244,7 @@ def run_and_write(cfg: Config, p2, p3, *, n_placebo: int | None = None, n_placeb
                          "note": "8 baselines (Bm0 Bt0 Bt1 Bt2 Bh0 Ba0 Bh1 Ba1), 24 T1 configurations, 2 distribution families, scored on the tune window; B0 margin head is frozen and counted in Phase 2"})
     g = git_info(cfg.paths.root)
     meta = {"git_commit": g["commit"], "git_dirty": g["dirty"], "config_hash": p3.hash(), "variants_total": prior + n_var, "caveats": CAVEATS,
-            "temperature_band": p3.raw["calibration"]["temperature_allowed_if_slope_outside"]}
+            "temperature_band": p3.raw["calibration"]["temperature_allowed_if_slope_outside"], "g3_cleared": p3.raw["gates"]["g3_cleared"]}
     md = render_tune_report(res, mk, meta)
     out = write_outputs(cfg, res, md, mk, out_name)
     run_id = uuid.uuid4().hex[:12]

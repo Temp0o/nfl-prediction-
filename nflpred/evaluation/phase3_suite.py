@@ -209,7 +209,7 @@ def distribution_study(table: S.ResidualTable, scored: S.Phase3Scored, p3: Phase
     for f in families:
         p = np.clip(pg[f]["p_home"].to_numpy(), 1e-6, 1 - 1e-6)
         ll = logloss_per_game(y_win[nt], p[nt])
-        res["win_probability"][f] = {"logloss": float(ll.mean()), "brier": float(brier_per_game(y_win[nt], p[nt]).mean()), "n": int(nt.sum()),
+        res["win_probability"][f] = {"game_id": base["game_id"].to_numpy(), "logloss": float(ll.mean()), "brier": float(brier_per_game(y_win[nt], p[nt]).mean()), "n": int(nt.sum()),
                                      "calibration": calibration_slope_intercept(y_win[nt], p[nt]), "p": p, "y": y_win, "non_tie": nt}
     return res
 
@@ -300,6 +300,25 @@ def total_variants(cfg: Config) -> int:
     return P2S.total_variants(cfg) + (sum(json.loads(line)["n_variants"] for line in p.read_text().splitlines() if line.strip()) if p.exists() else 0)
 
 
+def total_head_rule(gain: dict, need: float) -> tuple[dict, bool]:
+    """The pre-declared `total_mean_rule` and `t2_gate` (config/phase3.toml): the joint model's total mean is the T1 winner ONLY IF its tune RMSE (point estimate) is below
+    the best baseline's; the T2 gate additionally needs the winner to improve at least `need` of the tune seasons. Decided here, on tune, and never revisited."""
+    beats = bool(gain["rmse_cand"] < gain["rmse_base"])
+    gate = {"t1_beats_best_baseline_point_estimate": beats, "season_share_improved": gain["season_share_improved"], "season_share_required": need,
+            "met": bool(beats and gain["season_share_improved"] >= need)}
+    return gate, beats
+
+
+def _known_ns(values, name: str) -> np.ndarray:
+    """Measured availability times as int64 ns, REFUSING a missing one. (A NaN cast to int64 becomes the most negative integer, which would pass any `< cutoff` check.)
+    The columns are float64, whose grid at this magnitude is 256 ns, so the value is rounded UP to the next representable float: never below the true time."""
+    v = np.asarray(values, dtype="float64")
+    bad = ~np.isfinite(v)
+    if bad.any():
+        raise S.Phase3ScopeError(f"{name}: {int(bad.sum())} forecast(s) have no measured availability time; an unmeasured forecast cannot be shown to be out of sample")
+    return np.nextafter(v, np.inf).astype("int64")
+
+
 def _score_heads(y: pd.DataFrame, heads: dict[str, np.ndarray], tune_mask: np.ndarray, target: str) -> dict:
     return {k: rmse_by_season(y.loc[tune_mask, target], v[tune_mask], y.loc[tune_mask, "season"]) for k, v in heads.items()}
 
@@ -336,7 +355,8 @@ def run_tune_study(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, inputs: TuneInp
     chk = walk_forward_regression(inp.frame, G.b0().regression(), tok)
     m = b0[b0["season"].isin(tune_seasons)].merge(chk[["game_id", "yhat"]], on="game_id", validate="1:1")
     res["b0_walk_matches_phase2"] = bool(np.allclose(m["mu_m"], m["yhat"], atol=1e-9)) and len(m) == len(chk)
-    assert res["b0_walk_matches_phase2"], "the Phase 3 B0 walk differs from the Phase 2 walk-forward"
+    if not res["b0_walk_matches_phase2"]:
+        raise S.Phase3ScopeError("the Phase 3 B0 walk differs from the Phase 2 walk-forward")
 
     # --- the frame all heads are joined on
     base = inp.targets[["game_id", "season", "week", "cutoff_utc"]].copy()
@@ -352,7 +372,16 @@ def run_tune_study(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, inputs: TuneInp
     R.assert_fit_uses_only_available(obs, inp.ctx.targets)
     t1 = {spec_key(sp): TP.expected_points_table(obs, sp, inp.targets, inp.tidx).reindex(d["game_id"]).reset_index(drop=True) for sp in specs}
     d = d.reset_index(drop=True)
-    assert d["mu_m"].notna().all() and all(np.isfinite(v["total"]).all() for v in t1.values()), "a head is missing for some games"
+    if not (d["mu_m"].notna().all() and all(np.isfinite(v["total"]).all() for v in t1.values()) and all(np.isfinite(d[c]).all() for c in ("Bm0", "Bt0", "Bt1", "Bt2", "Bh0", "Ba0", "Bh1", "Ba1"))):
+        raise S.Phase3ScopeError("a head is missing for some games; every head must produce a forecast for every game")
+    # every head that can drive a selection, a gate or a residual is checked against each game's cutoff, not only the selected one
+    cut_ns = d["cutoff_ns"].to_numpy(dtype="int64")
+    known = {"B0": _known_ns(d["b0_known_ns"], "B0 margin head"), "baselines": _known_ns(d["base_known_ns"], "baselines")}
+    for k, v in t1.items():
+        known[k] = _known_ns(v["fit_max_avail_ns"], k)
+    late = {k: int((v >= cut_ns).sum()) for k, v in known.items() if (v >= cut_ns).any()}
+    if late:
+        raise S.Phase3ScopeError(f"in-sample forecasts: a result used by a head was not available strictly before the game's cutoff: {late}")
     tune = d["season"].isin(tune_seasons).to_numpy()
     res["n_tune_games"] = int(tune.sum())
     yy = lambda col: d.loc[tune, col]
@@ -378,13 +407,11 @@ def run_tune_study(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, inputs: TuneInp
     res["best_total_baseline"] = best_base_t
     res["total_t1_vs_best_baseline"] = paired_rmse_gain(yy("total"), yy(best_base_t), t1[win_key].loc[tune, "total"], yy("season"), yy("week"), n_boot=inc, level=level, seed=SEED + 1)
     g = res["total_t1_vs_best_baseline"]
-    need = float(p3.raw["inference"]["min_season_consistency"])
-    res["t2_gate"] = {"t1_beats_best_baseline_point_estimate": bool(g["rmse_cand"] < g["rmse_base"]), "season_share_improved": g["season_share_improved"],
-                      "season_share_required": need, "met": bool(g["rmse_cand"] < g["rmse_base"] and g["season_share_improved"] >= need)}
-    use_t1 = bool(g["rmse_cand"] < g["rmse_base"])                                      # total_mean_rule: decided here, on tune, never revisited
+    gate, use_t1 = total_head_rule(g, float(p3.raw["inference"]["min_season_consistency"]))
+    res["t2_gate"] = gate
     res["total_head"] = win_key if use_t1 else best_base_t
     mu_t = t1[win_key]["total"].to_numpy() if use_t1 else d[best_base_t].to_numpy()
-    total_known = t1[win_key]["fit_max_avail_ns"].to_numpy() if use_t1 else d["base_known_ns"].to_numpy()
+    total_known = known[win_key] if use_t1 else known["baselines"]
     res["t1_margin_diagnostic"] = rmse_by_season(yy("margin"), t1[win_key].loc[tune, "margin"], yy("season"))
 
     # --- home / away points: baselines, and the joint model's derived H and A
@@ -402,7 +429,7 @@ def run_tune_study(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, inputs: TuneInp
     tab = d[["game_id", "season", "week", "cutoff_ns"]].copy()
     tab["mu_m"], tab["mu_t"] = d["mu_m"].to_numpy(), mu_t
     tab["m"], tab["t"] = d["margin"].to_numpy(dtype=float), d["total"].to_numpy(dtype=float)
-    tab["train_max_known_ns"] = np.maximum(d["b0_known_ns"].to_numpy(dtype=float), total_known).astype("int64")      # the margin head and the total head both feed M and T
+    tab["train_max_known_ns"] = np.maximum(known["B0"], total_known)                  # the margin head and the total head both feed M and T
     table = S.ResidualTable.build(tab, pool_tok, tok)
     res["residual_pool_sizes"] = {int(s): int(table.pool_for(int(s), start).n) for s in tune_seasons}
     study = distribution_study(table, tok, p3, draws=draws, n_boot=n_boot)

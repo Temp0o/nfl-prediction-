@@ -84,26 +84,16 @@ def test_every_warmup_forecast_is_measured_to_use_only_results_available_before_
         S.ResidualTable(d2)
 
 
-def test_a_permuted_history_keeps_the_schedule_and_availability_but_removes_the_information(setup):
-    """Warm-up seasons only. Real: T1's margin beats the constant on 2005-2008. Permuted: the same machinery, rebuilt from permuted results, shows no skill."""
+def test_a_permuted_history_keeps_the_schedule_and_availability_and_moves_the_results(setup):
+    """STRUCTURE ONLY. This test never scores a real outcome: the warm-up seasons are residual-pool members only (plan section 10, D7) and the power of the placebo is
+    checked on a synthetic league in test_phase3_study_synthetic.py."""
     cfg, p2, p3, inp = setup
     ctx2 = P.permuted_context(inp.ctx, seed=P.SEED + 3000)
     h1, h2 = inp.ctx.history, ctx2.history
     for c in ("game_id", "season", "home_team", "away_team", "kickoff_utc", "score_available_at"):
         assert h1[c].equals(h2[c])
-    for s in (2005, 2006):
+    for s in sorted(h1["season"].unique()):
         a, b = h1[h1["season"] == s], h2[h2["season"] == s]
-        assert sorted(zip(a["home_score"], a["away_score"])) == sorted(zip(b["home_score"], b["away_score"]))
-    spec = P.t1_grid_specs(p3)[11]
-    t = inp.targets[inp.targets["season"].isin([2005, 2006, 2007, 2008])].reset_index(drop=True)
-
-    def margin_gain(ctx):
-        obs = TP.points_observations(ctx, inp.tidx)
-        pred = TP.expected_points_table(obs, spec, t, inp.tidx)["margin"].to_numpy()
-        h = ctx.history.set_index("game_id").loc[t["game_id"]]
-        y = (h["home_score"] - h["away_score"]).to_numpy(dtype=float)
-        const = PB.baseline_table(ctx, t)["Bm0"].to_numpy()
-        return float(np.mean((y - const) ** 2 - (y - pred) ** 2))
-    real = margin_gain(inp.ctx)
-    perm = [margin_gain(P.permuted_context(inp.ctx, seed=P.SEED + 3000 + k)) for k in range(3)]
-    assert real > 5.0 and max(perm) < 1.0 and np.mean(perm) < real / 5                # the information is gone: the rebuilt machinery gains (almost) nothing
+        assert sorted(zip(a["home_score"], a["away_score"])) == sorted(zip(b["home_score"], b["away_score"]))      # the multiset of results is unchanged within a season
+    moved = ((h1["home_score"].to_numpy() != h2["home_score"].to_numpy()) | (h1["away_score"].to_numpy() != h2["away_score"].to_numpy())).mean()
+    assert moved > 0.9                                                                                            # and nearly every game now carries another game's result

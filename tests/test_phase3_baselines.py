@@ -61,6 +61,21 @@ def test_team_pace_baselines_match_hand_arithmetic_and_shrink_toward_the_league(
     assert (6 / 14) * (90 - lm["Bt1"]) > (1 / 9) * (42 - lm["Bt1"])
 
 
+def test_the_shrinkage_uses_each_teams_own_game_count_when_the_counts_differ():
+    """Equal counts (the test above) cannot tell a home count used for the away team from the right one: here X has played three games and Y one."""
+    cur = [game("c1", 2022, "X", "Z", 28, 14, "2022-09-08"), game("c2", 2022, "Z", "X", 17, 31, "2022-09-15"), game("c3", 2022, "X", "Z", 20, 13, "2022-09-22"),
+           game("c4", 2022, "Y", "Z", 20, 23, "2022-09-22"), game("c5", 2022, "X", "Y", 0, 0, "2022-10-20")]
+    r = B.baseline_table(ctx_of(PRIOR + cur), first_season=2020).loc["c5"]
+    lm = B.league_means(pd.DataFrame(PRIOR), 2022, first_season=2020)
+    L = (lm["Bh0"] + lm["Ba0"]) / 2
+    assert r["n_home"] == 3 and r["n_away"] == 1
+    sx, ax, sy, ay = 28 + 31 + 20, 14 + 17 + 13, 20, 23                              # X scored 79 and allowed 44 in three games; Y scored 20 and allowed 23 in one
+    kx, ky = 3 / 11, 1 / 9
+    assert r["Bt2"] == pytest.approx(lm["Bt1"] + kx * ((sx + ax) / 3 - lm["Bt1"]) + ky * ((sy + ay) / 1 - lm["Bt1"]))
+    assert r["Bh1"] == pytest.approx(lm["Bh0"] + kx * (sx / 3 - L) + ky * (ay / 1 - L))
+    assert r["Ba1"] == pytest.approx(lm["Ba0"] + ky * (sy / 1 - L) + kx * (ax / 3 - L))
+
+
 def test_a_score_is_used_only_when_available_strictly_before_the_cutoff():
     thu = game("thu", 2022, "X", "Z", 40, 10, "2022-09-08")
     tgt_on_time = game("t1", 2022, "X", "Y", 0, 0, "2022-09-10")                     # 2 days later: the Thursday score (36h) is available

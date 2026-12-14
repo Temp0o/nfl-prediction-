@@ -96,10 +96,13 @@ cutoff = "final"                            # features and ratings are built at 
 [joint]
 margin_mean = "B0"                          # the joint model's margin mean is the frozen B0 ridge margin head (GaussianLinear alpha 10, trained on seasons < S). No margin candidate is confirmed.
 total_mean = "T1"                           # T1, or the declared best baseline when T1 does not beat it
+total_mean_rule = "T1 when its tune-window walk-forward total RMSE is lower than the best baseline's (point estimate, no threshold); otherwise the best baseline. Decided on the tune window, recorded in the G3 report, and never revisited after a confirm number exists, so the distribution scored on confirm does not depend on a confirm result."
+t2_gate = "the plan section 7 gate: T1 beats the best baseline with a favourable point estimate on the tune window AND at least 70% of the tune seasons improved; otherwise T2 is dropped"
 home_away = "H = (T + M) / 2, A = (T - M) / 2"
 gaussian_location = "pool_mean"             # Gaussian family: N(mu + mean pool residual, pool covariance with ddof = 1). Both families share the pool's first moment.
 win_probability = "P(M* >= 0.5) + 0.5 * P(-0.5 <= M* < 0.5), M* = mu_M + r_M continuous (integer-lattice continuity correction, identical formula for both families)"
-line_probability = "P(M* > line) and P(T* > line) on the continuous forecast, pushes ignored"
+line_probability = "P(M* > line) and P(T* > line) on the continuous forecast; a push (the result lands exactly on the line) is given probability zero and nothing is renormalised, so for an integer line the figure is a continuous-forecast approximation. Not in family K3; reported for information only."
+joint_event_probability = "P(M* > a and T* > b) on the continuous forecast with strict inequalities and no lattice correction; released only after the J gates (plan 6.4); not in family K3"
 empirical_quantile_method = "linear"        # numpy default interpolation; the empirical CDF is the right-continuous step function P(X <= x)
 joint_region_empirical = "Mahalanobis distance of the pool's residual pairs to the pool mean under the pool covariance; the region is {d <= p-quantile of the pool distances}"
 
@@ -118,18 +121,33 @@ total_Bt1 = "mean total over seasons S-3 .. S-1 (trailing three seasons)"
 total_Bt2 = "Bt1_S + d_home + d_away, where for team X with n_X games of season S whose scores were available strictly before the target game's cutoff and mean game total tbar_X, d_X = n_X / (n_X + 8) * (tbar_X - Bt1_S); a team with no such game has d_X = 0"
 home_Bh0 = "mean home points over seasons training_first_season .. S-1"
 away_Ba0 = "mean away points over seasons training_first_season .. S-1"
-home_Bh1 = "Bh0_S + s_n(home team's mean points scored this season - L_S) + s_n(away team's mean points allowed this season - L_S), s_n(x) = n / (n + 8) * x with n that team's available games of season S, L_S = (Bh0_S + Ba0_S) / 2 the league points per team-game; the same available-before-cutoff rule as Bt2"
-away_Bh1 = "Ba1 symmetric: Ba0_S + s_n(away team's mean points scored - L_S) + s_n(home team's mean points allowed - L_S)"
+home_Bh1 = "Bh0_S + s_n(home team's mean points scored this season, over ALL its available games of the season, home and away - L_S) + s_n(away team's mean points allowed this season - L_S), s_n(x) = n / (n + 8) * x with n that team's available games of season S, L_S = (Bh0_S + Ba0_S) / 2 the league points per team-game; the same available-before-cutoff rule as Bt2"
+away_Ba1 = "symmetric to Bh1: Ba0_S + s_n(away team's mean points scored - L_S) + s_n(home team's mean points allowed - L_S)"
+level_note = "Bt1 is a trailing three-season mean while Bh1 and Ba1 shrink toward the expanding league level L_S; both are deliberate pre-declared choices and are reported as such"
 selection = "per target, the baseline with the lowest tune-window walk-forward RMSE among its listed baselines (plan section 7); Bm1 is the margin reference for B0 and is compared with Bm0 in K3 as margin_B0_vs_constant"
 
 [energy_score]
-gaussian_draws = 4000                       # standard-normal draws, common random numbers across games, fixed seed
+gaussian_draws = 16000                      # standard-normal draws, common random numbers across games, fixed seed. AMENDED 2026-12-14 from 4000 BEFORE any scoring: synthetic-data measurement showed 4000 draws give a 0.08% (max 0.18%) Monte Carlo error, above the 0.1% test bound; 16000 give about 0.04%
 seed = 20261214
 estimator = "Gaussian family: E||X-y|| by the mean over the draws (V-statistic), E||X-X'|| by the unbiased U-statistic (i != j), the latter computed once per distribution; empirical family: exact V-statistics over the pool"
 norm = "Euclidean norm in points, (M, T) unscaled"
-mc_error_test = "tests assert the Monte Carlo error is below 0.1% of the score (against 1.0% adoption threshold)"
+mc_error_test = "tests assert the Monte Carlo error is below 0.1% of the score (against the 1.0% adoption threshold)"
 
 [placebo]
 margin_total = "shuffle each season's (home score, away score) PAIRS among that season's games with a seed derived from (seed, season, sorted game ids), so M and T move together"
 seed = 20261214
 
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Window gates (nflpred/evaluation/phase3_splits.py). CLOSED until the owner reviews and commits the change; nothing in the code can open them.
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+[gates]
+g3_cleared = false                          # the confirm window (2016-2021) stays closed until the owner has reviewed the tune report (plan section 14, G3)
+validation_candidates = []                  # at most three "model_id:params_hash" strings, registered before validation is touched
+contaminated_descriptive = false            # D6: one descriptive report on 2024-2025 after the freeze, labelled contaminated
+
+[independent_comparator]
+# The J3 comparator of plan 6.4 (dependence-preserving joint versus independent marginals). DECLARED 2026-12-14 before any scoring.
+coordinates = "the margin and total residuals (r_M, r_T): the comparator keeps both marginals of the family it is compared with and removes only the dependence"
+gaussian = "the same mean and location, the pool covariance replaced by its diagonal (zero covariance); scored with the Gaussian energy estimator of [energy_score]"
+empirical = "the product of the pool's two marginal distributions: every r_M paired with every r_T (n squared atoms, exactly zero sample correlation); E||X-y|| exactly over the atoms, E||X-X'|| exactly over the product of the two pair-difference distributions, each summarised by 3000 equal-count bins (exact up to binning, tested against brute force)"
+reason = "a single permuted copy of the pool would carry a spurious sample correlation of about +-0.025 and add noise to the J3 difference"

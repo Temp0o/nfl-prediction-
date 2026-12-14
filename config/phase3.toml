@@ -127,14 +127,16 @@ level_note = "Bt1 is a trailing three-season mean while Bh1 and Ba1 shrink towar
 selection = "per target, the baseline with the lowest tune-window walk-forward RMSE among its listed baselines (plan section 7); Bm1 is the margin reference for B0 and is compared with Bm0 in K3 as margin_B0_vs_constant"
 
 [energy_score]
-gaussian_draws = 16000                      # standard-normal draws, common random numbers across games, fixed seed. AMENDED 2026-12-14 from 4000 BEFORE any scoring: synthetic-data measurement showed 4000 draws give a 0.08% (max 0.18%) Monte Carlo error, above the 0.1% test bound; 16000 give about 0.04%
+gaussian_draws = 64000                      # standard-normal draws (antithetic, whitened), common random numbers across games, fixed seed. AMENDED 2026-12-14 BEFORE any scoring, twice: 4000 -> 16000 (4000 draws gave a 0.08% Monte Carlo error, max 0.18%), then 16000 -> 64000 with the estimator below (measured on synthetic Gaussian and t5 truths over 20 seeds: seed-to-seed SD 0.07-0.11% at 16000, 0.03-0.05% at 64000, against the 1.0% adoption threshold)
 seed = 20261214
-estimator = "Gaussian family: E||X-y|| by the mean over the draws (V-statistic), E||X-X'|| by the unbiased U-statistic (i != j), the latter computed once per distribution; empirical family: exact V-statistics over the pool"
+estimator = "Gaussian family: E||X-y|| by the mean over the antithetic, whitened draws (their sample mean and covariance equal the family's exactly); E||X-X'|| EXACTLY, from X-X' ~ N(0, 2 Sigma): sqrt(pi/2) times the mean over theta of sqrt(l1 cos^2 theta + l2 sin^2 theta), l the eigenvalues of 2 Sigma, by the periodic trapezoid rule with 4096 points (computed once per distribution); empirical family: exact V-statistics over the pool. AMENDED 2026-12-14 before any scoring: the unbiased U-statistic pair term over draws had a seed-to-seed standard deviation of 0.45% of the score, enough to matter against the 1% adoption rule"
 norm = "Euclidean norm in points, (M, T) unscaled"
 mc_error_test = "tests assert the Monte Carlo error is below 0.1% of the score (against the 1.0% adoption threshold)"
 
 [placebo]
-margin_total = "shuffle each season's (home score, away score) PAIRS among that season's games with a seed derived from (seed, season, sorted game ids), so M and T move together"
+margin_total = "shuffle each season's (home score, away score) PAIRS among that season's games (the games taken in sorted game-id order, the permutation drawn from a generator seeded with (seed, season)), so M and T move together and every outcome is still a real result of that season"
+margin_permutations = 200                   # B0 refitted on permuted labels, against the constant (a within-season permutation leaves the constant unchanged)
+totals_permutations = 200                   # the T1 winner against the best total baseline, BOTH rebuilt from the permuted history (ratings, baselines and labels all from permuted results)
 seed = 20261214
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------

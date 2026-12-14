@@ -40,7 +40,7 @@ INFO  primary: 14 held window(s), intentional and never recorded as missed (offi
 INFO  primary: rollout: official issuance has never been activated in this ledger (no rollout marker)
 INFO  primary: 0 expected window(s) recorded as missed
 INFO  primary: 79 entries carry a version 1 input extract (written before decision D12): provisional only, no availability bounds recorded
-INFO  shadow: (the same eight lines for the shadow ledger; 358761 committed bytes are an exact prefix)
+INFO  shadow: (the same seven lines for the shadow ledger; 358761 committed bytes are an exact prefix)
 audit: 0 error(s), 0 warning(s)
 ```
 
@@ -75,7 +75,7 @@ See section 6 of this report for the final totals of the full-suite run. Focused
 
 ## 6. Verification
 
-* **Full suite** (`python -m pytest -q -p no:cacheprovider`, real-data tests included): **704 collected, 704 passed, 0 failed, 0 skipped** (G2c: 658; net +46 = 48 new rollout tests, with the windows tests rewritten in place). Per-file counts are in section 4.
+* **Full suite** (`python -m pytest -q -p no:cacheprovider`, real-data tests included): **704 collected, 704 passed, 0 failed, 0 skipped** (G2c: 657; net +47 = 48 new rollout tests, minus one windows test merged during the rewrite, 24 to 23). Per-file counts are in section 4.
 * **Baseline** `python -m nflpred baseline verify`: **28/28 configurations reproduce the original results** (bitwise, max|diff| 0).
 * **Frozen files**: `git diff b6392f4 -- src nflpred/baseline_v0.py tests/golden config/default.toml config/phase2.toml` is empty; `nflpred/data` differs from `4388a70` only in `download.py` and `settings.py` (D9-B, unchanged); `config/serving.toml` is untouched (`official_enabled = false`); `origin/main` is still `4388a7057485d5b9b772766851e278183c613b70`.
 * **Ledgers**: both sha256 values at the top of this report were re-checked after the audit and the dry run; they are unchanged.

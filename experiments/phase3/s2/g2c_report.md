@@ -2,6 +2,7 @@
 
 Container date 2026-12-11. Branch `claude/serene-gauss-rviang`; `origin/main` = `4388a70`, untouched (an ancestor of HEAD).
 **`official_enabled = false` in `config/serving.toml` is unchanged and was not committed as `true`. No official entry exists. No unattended issuer was implemented.**
+**Addendum of 2026-12-14 (section 7): the owner decided that windows held by D10 are not missed windows and are not to be closed or recorded; D14 decisions are recorded; still nothing implemented and no closure written.**
 No reserved window was scored or read in this stage (validation 2022-23, contaminated 2024-25, 2026 informational): the work reads schedule, kickoff, game day, availability times and ledger structure only.
 
 G2b was approved including D11. The owner's three decisions of 2026-12-11 and where each is answered:
@@ -91,7 +92,7 @@ A `window_closed` entry in the same per-role hash chain as the predictions. It i
 ### 2.3 Audit behaviour
 
 * Re-derives every closure (recorded >= kickoff, cutoff arithmetic, counts taken from the chain, reason matches `official_enabled`, no official entry for that kickoff, no prediction after it, no duplicate, entry times monotone, kickoff after the ledger began).
-* **Unrecorded windows:** a game that kicked off with no official entry and no closure is a **warning while `official_enabled` is false** and an **error once it is true** (the severity change is the point of the switch: while issuance is held, a missing closure is expected until `close-windows` runs).
+* **Unrecorded windows (as built in G2c; superseded in part by D15, section 7):** a game that kicked off with no official entry and no closure is a **warning while `official_enabled` is false** and an **error once it is true**. D15 says a window held by D10 is intentional, not a finding; the audit wording and the held-window branch of `close-windows` are therefore due to change, with your approval.
 * With the schedule (`audit --current-snapshot`), it also finds games that kicked off with no entry of any kind (a game the issuer never saw).
 * Rule A1 (audit-only) in the rules table records this.
 
@@ -105,13 +106,13 @@ A `window_closed` entry in the same per-role hash chain as the predictions. It i
 
 ### 2.6 What I did **not** do (your call)
 
-No real closure was written to `experiments/ledger/*.jsonl`. A real closure would be a permanent, hash-chained, pushed record, and the ledger files are append-only evidence; you asked to review before the automation exists, so I only ran the command with `--dry-run` on the real schedule (0 games had kicked off at 00:48Z; Thursday's MIN@NE kicks off at 01:15Z). After review, `python -m nflpred predict close-windows --snapshot <id>` records MIN@NE and later games as they pass kickoff. Closures written then would carry reason `official_issuance_held`.
+No real closure was written to `experiments/ledger/*.jsonl`. A real closure would be a permanent, hash-chained, pushed record, and the ledger files are append-only evidence; you asked to review before the automation exists, so I only ran the command with `--dry-run` on the real schedule (0 games had kicked off at 00:48Z; Thursday's MIN@NE kicks off at 01:15Z). **Superseded on 2026-12-14 (D15): do not run it for real while issuance is held.** A window passed under the hold is a held window, not a missed one, and gets no record. Missed-window recording starts only after the automation is reviewed and tested, official issuance is enabled and the live rollout has started, and only for windows the system was expected to issue.
 
 ## 3. D14: the automation proposal (decision 3)
 
 `docs/PHASE3_AUTOMATION.md`: the architecture (stateless per-minute tick, per-slot state machine, planner/preflight/steps/state/notify modules, no new dependencies), per-game cutoff handling (slots by distinct cutoff, start at cutoff + 2 min, retries every 4 min, hard stop 3 min before the earliest kickoff, flex handled by re-planning every tick), the fail-closed matrix (clock, code pin, config, audit, disk, network, validation, torn ledger, crash at any step), the notification design (events, severities, chain heads in notifications, external dead-man's switch), durability (a dedicated live branch with a push-only deploy key, never `main`), access control (dedicated account, root-owned approved-commit file and HALT kill switch), a five-stage rollout with acceptance criteria and the fault-injection test plan. **Nothing in it is implemented or scheduled.**
 
-Decisions I need from you are in its section 11 (notification channel, heartbeat service, deployment form, ledger durability target, timing parameters, whether to refresh provisional entries on a schedule, rollout length, on-call owner). One small implementation consequence is flagged there: a window-scoped issue mode (`--scope window`) so a cycle writes only games whose window is open.
+The eight decisions asked for in its section 11 were answered on 2026-12-14 and are recorded there (section 7 below). One small implementation consequence is flagged there: a window-scoped issue mode (`--scope window`) so a cycle writes only games whose window is open.
 
 ## 4. Tests and checks
 
@@ -144,3 +145,35 @@ The updated rule table is `g2c_rules.txt` (output of `python -m nflpred predict 
 ## 6. Nothing was changed that you asked me to preserve
 
 B0 is the only official baseline and is unchanged. F1 (`B0+F1_score_ridge`) is shadow-only and unchanged. The market stays a benchmark only. No model was refit, tuned or scored. No new dependency. `main` is untouched. `official_enabled` is `false`.
+
+## 7. Addendum of 2026-12-14: owner follow-up
+
+### 7.1 Held windows are not missed windows (D15)
+
+You decided not to run `close-windows` for Thursday's game or any upcoming game, to keep the provisional entries and ledgers unchanged, and to begin recording missed windows only after the automation is reviewed and tested, issuance is enabled and the live rollout has started, for games the system was actually expected to issue. Done in documentation only:
+
+* `docs/PHASE3_PLAN.md`: decision row **D15**, D13 scope amended, section 5 sentence, and a new section 9.2 subsection **"Held windows versus missed production windows"** with a side-by-side table (meaning, failure or not, ledger record, audit severity, alert, miss statistics).
+* `docs/PHASE3_AUTOMATION.md`: new section 0 with the same distinction; a terminal runner state `HELD` (nothing written, quiet) separate from `ABANDONED` then `CLOSED`; alerts, stages, tests and non-goals revised so a hold is never turned into a miss.
+* **No real closure was written. `experiments/ledger/primary.jsonl` and `shadow.jsonl` are byte-identical to the pushed commit (`git status` clean).** `official_enabled` is `false`.
+
+### 7.2 The G2c code does not yet match D15 (needs your approval to change)
+
+Observed today (2026-12-14 17:59Z, read-only): `predict audit --current-snapshot snap-ec4fab2fb7936adb` reports **0 errors and 2 warnings**, one per role: "14 game(s) kicked off with no official entry and no recorded window closure (run `nflpred predict close-windows`)". Those 14 week-14 games are **held windows**; the warning is not a finding, and its advice must not be followed. Three more points where the built code and D15 disagree:
+
+1. `close-windows` would write a closure with reason `official_issuance_held`, recording a held window as a miss.
+2. There is no rollout marker, so enabling issuance later would turn every earlier held game into an apparent miss unless closures are refused for games before the rollout start.
+3. There is no notion of an armed slate, which the supervised rollout needs.
+
+Proposed changes (not made): refuse closures while issuance is held and report such games as "held (not recorded)"; make the audit say "held window (intentional)" at information level and stop suggesting `close-windows`; add a hash-chained rollout marker (the first expected final cutoff, committed by you with `official_enabled = true`, written into each ledger by the first real run) and refuse closures before it; add an armed-slates list for the supervised rollout; drop `official_issuance_held` from the values a new closure can carry; test every case with negative controls. Details: `docs/PHASE3_PLAN.md` section 9.2.
+
+### 7.3 D14 decisions recorded
+
+Notifications **ntfy + email**; external hosted **dead-man's switch**; **systemd timer under a dedicated account**; **push-only live branch plus nightly off-machine backup**; initial **timing values accepted subject to fault-injection testing**; **no scheduled provisional refresh** initially; **two-week stages**; **manual supervision** during the initial rollout, no unattended 24/7 operation assumed. Their consequences for the design are in `docs/PHASE3_AUTOMATION.md` sections 10 and 11. Still open: the ntfy server and topic, the SMTP account, the dead-man's-switch provider, the arming mechanism, the rollout start value, and the first live slate.
+
+### 7.4 Not done, by your instruction
+
+No automation implemented, no official issuance enabled, no real window closure written, no S3 or joint modelling. B0 is the only official baseline, F1 is shadow-only, all reserved-window restrictions stand and `main` is untouched.
+
+### 7.5 Environment note
+
+Your `/plugin marketplace add` and `/plugin install` lines returned "`/plugin` isn't available in this environment" here (a cloud session), so the logo-design plugin was not installed; this has nothing to do with the project and nothing in the repository depends on it.

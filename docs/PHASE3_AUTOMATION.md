@@ -18,9 +18,9 @@ The automation must keep two cases apart everywhere (state machine, alerts, ledg
 | Alert | none; counted in the daily summary | critical |
 | In the miss statistics | no | yes |
 
-An **expected production window** exists only when all of these hold: the owner has reviewed and approved this automation and the code at a pinned commit; the owner has committed `official_enabled = true`; the game's final cutoff is at or after the owner-committed rollout start; and, during the supervised rollout (section 11, decision 8), the owner has armed that slate. Everything before that is held. The runner therefore never calls `close-windows` for a held window, and while `official_enabled = false` it never calls it at all.
+An **expected production window** exists only when all of these hold: the owner has reviewed and approved this automation and the code at a pinned commit; the owner has committed `official_enabled = true`; the owner has run `nflpred predict start-rollout`, which appends a hash-chained `rollout_started` marker to each ledger and fixes the activation time from the real clock; the game's final cutoff is after that activation time; and, during the supervised rollout (section 11, decision 8), the owner has explicitly armed the game's slate with `nflpred predict arm-slate`, which appends a hash-chained `slate_armed` entry strictly before the slate's earliest final cutoff. Everything else is held. The classification is derived from the ledger's own entries and the real clock, never from the current value of `official_enabled` or from an editable file, so it cannot be changed after the fact. The runner never calls `close-windows` for a held window; `close-windows` itself refuses while issuance is held and for every window that is not expected.
 
-The current code (G2c) does not yet enforce this; the required changes are listed in `docs/PHASE3_PLAN.md` section 9.2 (D15) and need the owner's approval before they are made. **No real closure has been written for Thursday's game, for any other week-14 game, or for any upcoming game, and the ledgers are unchanged.**
+**The code now enforces this (G2d, 2026-12-14; `docs/PHASE3_PLAN.md` section 9.2, rules W8-W11 and A1-A3).** `official_enabled` is still `false`, no rollout date is set, `start-rollout` and `arm-slate` have not been run for real, and **no real closure has been written for Thursday's game, for any other week-14 game, or for any upcoming game; the ledgers are unchanged.** The first live rollout is preferred to be a **Sunday slate** (owner, 2026-12-14); that is a preference only, not a date.
 
 ## 1. Principles
 
@@ -188,7 +188,7 @@ Each stage needs the owner's explicit go before the next, lasts two weeks (owner
 | 3. Supervised live rehearsal (owner go required) | Real sweeps, snapshots and window-scoped issue with `official_enabled = false` (entries written are provisional, inside windows only); **still no closures and no scheduled provisional refresh** | 2 consecutive game weeks, every window `HELD`, 0 audit errors, ledgers pushed to the live branch and the nightly backup verified, drills repeated on the server (power pull, network cut, clock step, push failure) |
 | 4. Live rollout (owner decision) | The owner reviews the stage 3 evidence and the code at the approved commit, then commits `official_enabled = true` and the rollout start (first expected final cutoff) and arms the first slate; one watched slate first | From the rollout start, armed windows are **expected production windows**: a miss is critical and is recorded with `close-windows`. All earlier windows stay held forever |
 
-Prerequisite for stage 4: the D15 code changes (`docs/PHASE3_PLAN.md` section 9.2: refuse closures while held, rollout marker, held-window audit wording) are approved, implemented and tested first. They are not part of this proposal's stages 0-3 only because stages 0-3 do not write closures at all.
+Prerequisite for stage 4: the D15 code changes (`docs/PHASE3_PLAN.md` section 9.2: refuse closures while held, rollout marker, armed slates, held-window audit wording) are **implemented and tested (G2d)** and awaiting the owner's review. Stage 4 itself is the owner running `start-rollout` and then `arm-slate` for the first slate, by hand, after committing `official_enabled = true`; the unattended runner (not built) never starts a rollout and never arms a slate.
 
 ## 11. Owner decisions (2026-12-14) and what each means
 
@@ -207,9 +207,9 @@ Companion decision **D15** (section 0): held windows are not missed windows.
 
 **Still open (small, not blocking review):**
 * Which ntfy server and topic, which SMTP account, and which dead-man's-switch provider.
-* **Arming (recommended, please confirm).** During the supervised rollout the owner marks each slate the system is expected to issue (a committed list, for example `config/armed_slates.toml`, or a file under `/etc/nflpred`). Unarmed slates are held windows, so an unsupervised slate can never be counted as a production miss. Without it, "expected" would mean every game after the rollout start whether or not anyone was watching.
-* The rollout start value and where it is committed (section 0, and `docs/PHASE3_PLAN.md` section 9.2 change 3).
-* Whether the first live slate (stage 4) should be a Thursday or a Sunday slate (a Sunday has four slots, 20 minutes apart at the closest; a Thursday has one).
+* **Arming (decided by D15, implemented in G2d).** During the supervised rollout each slate the system is expected to issue is armed explicitly with `nflpred predict arm-slate` (a hash-chained ledger entry per role, not an editable file), strictly before the slate's earliest final cutoff; `--disarm` withdraws it before then. Unarmed slates are held windows, so an unsupervised slate can never be counted as a production miss. Leaving supervised mode (every game after the rollout becomes expected) is not implemented and would need its own decision.
+* **The rollout start** is not a configured value: it is the real-clock `activated_at` of the `rollout_started` marker the owner writes with `nflpred predict start-rollout`. **No date is set.**
+* **First live slate: a Sunday slate is preferred (owner, 2026-12-14).** A Sunday has four slots, 20 minutes apart at the closest; a Thursday has one. This is a preference to be confirmed at stage 4, not a scheduled date.
 
 ## 12. How it will be tested (implementation stage, after approval)
 

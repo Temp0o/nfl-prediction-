@@ -56,10 +56,30 @@ def pred_for(art, ex, issued, *, created=None, horizon=None, role="primary", wit
     return E.build_prediction(art, ex, iss).prediction
 
 
-def make(tmp_path, art, *, role="primary", enabled=True, now=CUT + 5 * MIN, name="primary.jsonl"):
-    clock = FakeClock(now)
+GAME_ID = "2026_15_DET_KC"
+R0 = pd.Timestamp("2026-12-11T00:00:00Z")           # the ledger starts, the rollout begins and the slate is armed days before the window opens
+
+
+def activate(led, clock, games=((GAME_ID, K),), *, season=2026, week=15, slate="sunday"):
+    """Decision D15: official issuance becomes active (marker) and the slate is armed, each at the real time the clock shows, one minute apart.
+    The clock must be before the earliest final cutoff of `games`. Leaves the clock one minute later."""
+    clock.t = clock.t + MIN
+    led.start_rollout(code_commit="c" * 40, serving_config_sha256="d" * 64)
+    clock.t = clock.t + MIN
+    if games:
+        led.arm_slate(list(games), season=season, week=week, slate=slate, schedule_snapshot_id="snap-sched")
+
+
+def make(tmp_path, art, *, role="primary", enabled=True, now=CUT + 5 * MIN, name="primary.jsonl", rollout=None, armed=((GAME_ID, K),)):
+    """A ledger with one registered model. With issuance enabled it is also rolled out and `armed` is armed (decision D15), all long before `now`,
+    so a test can write an official entry in the window; pass rollout=False for the bare ledger. The clock ends at `now`."""
+    now = pd.Timestamp(now)
+    clock = FakeClock(min(now, R0))
     led = lg.Ledger(tmp_path / name, policy(role, enabled), clock)
     led.register(art, "a" * 64)
+    if enabled and rollout is not False:
+        activate(led, clock, armed)
+    clock.t = now
     return led, clock
 
 
@@ -69,16 +89,16 @@ def test_a_registered_model_can_write_an_official_entry_and_the_chain_verifies(t
     pred = pred_for(art, extract(), clock.now())
     e = led.append_prediction(pred, extract(), art, horizon_basis=VERIFIED)
     ents = led.entries()
-    assert [x["kind"] for x in ents] == ["registration", "prediction"] and e["seq"] == 1 and e["prev_hash"] == ents[0]["entry_hash"]
+    assert [x["kind"] for x in ents] == ["registration", "rollout_started", "slate_armed", "prediction"] and e["seq"] == 3 and e["prev_hash"] == ents[2]["entry_hash"]
     assert ents[0]["prev_hash"] == lg.genesis_hash("primary") and e["prediction"]["status"] == "official"
     assert e["outputs"]["total"] is None and "not yet approved" in e["outputs"]["not_released_reason"]
     assert e["written_at"] == E.iso(clock.now())
 
 
 def test_any_edit_deletion_or_reordering_breaks_the_chain(tmp_path, art):
-    led, clock = make(tmp_path, art)
-    for _ in range(1):
-        led.append_prediction(pred_for(art, extract(), clock.now()), extract(), art, horizon_basis=VERIFIED)
+    led, clock = make(tmp_path, art, enabled=False)
+    prov_ex = extract(witnessed=False)
+    led.append_prediction(pred_for(art, prov_ex, clock.now(), witness=None), prov_ex, art, horizon_basis=VERIFIED)
     lines = led.path.read_text().split("\n")[:-1]
     # control: untouched file verifies
     assert len(lg.read_entries(led.path, "primary")) == 2
@@ -179,6 +199,11 @@ def test_official_entries_need_the_g2_switch_a_witness_and_are_unique(tmp_path, 
     with pytest.raises(lg.LedgerError, match="G2 hold"):
         led.append_prediction(off, ex, art, horizon_basis=VERIFIED)                                                      # switch off: refused by the ledger itself
     on = lg.Ledger(led.path, policy("primary", True), clock)
+    with pytest.raises(lg.LedgerError, match="held window"):
+        on.append_prediction(off, ex, art, horizon_basis=VERIFIED)                                                       # switch on, but no rollout marker and no arming: still held (D15)
+    clock.t = R0 + 10 * MIN
+    activate(on, clock)                                                                                                  # the rollout starts and the slate is armed, days earlier
+    clock.t = CUT + 5 * MIN
     on.append_prediction(off, ex, art, horizon_basis=VERIFIED)
     clock.t = CUT + 6 * MIN
     with pytest.raises(lg.LedgerError, match="already"):
@@ -254,8 +279,9 @@ def test_the_two_ledgers_have_separate_genesis_hashes():
 
 
 def test_audit_cross_flags_a_model_in_both_ledgers(tmp_path, art):
-    led, clock = make(tmp_path, art)
-    led.append_prediction(pred_for(art, extract(), clock.now()), extract(), art, horizon_basis=VERIFIED)
+    led, clock = make(tmp_path, art, enabled=False)
+    prov_ex = extract(witnessed=False)
+    led.append_prediction(pred_for(art, prov_ex, clock.now(), witness=None), prov_ex, art, horizon_basis=VERIFIED)
     both = led.entries()
     assert au.audit_cross(both, []) == []
     shadowish = [dict(e, role="shadow") for e in both]

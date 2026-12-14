@@ -18,7 +18,7 @@ from nflpred.serving import registry, runner, shadow_f1
 from nflpred.serving import snapshot as snap
 from nflpred.serving.extract import build_extracts
 from nflpred.serving.shadow_f1 import build_f1_extracts
-from test_phase3_ledger import FakeClock, policy
+from test_phase3_ledger import FakeClock, activate, policy
 
 SNAP = "snap-55b02cb76ac5a6f5"
 B0_ID = "mdl-af84bea4ab0af6973ade"
@@ -62,16 +62,25 @@ def f1(cfg, p3, run):
     return shadow_f1.fit_live_f1(cfg, p3, run, target_season=2026, created_at=pd.Timestamp("2026-12-10T12:00:00Z").to_pydatetime(), commit=COMMIT)
 
 
-def setup_ledgers(tmp_path, b0, f1, *, now=T_PROV, enabled=False, shadow=True):
+THURSDAY = ("2026_14_MIN_NE", pd.Timestamp("2026-12-11T01:15:00Z"))        # final cutoff 2026-12-10T23:45Z
+T_ROLLOUT = pd.Timestamp("2026-12-10T20:00:00Z")                           # with issuance enabled, the ledgers begin, the rollout starts and the Thursday slate is armed before the cutoff
+
+
+def setup_ledgers(tmp_path, b0, f1, *, now=T_PROV, enabled=False, shadow=True, armed=(THURSDAY,)):
     models = tmp_path / "models"
     registry.save_artifact(models, b0)
     registry.save_artifact(models, f1)
-    clock = FakeClock(now)
+    clock = FakeClock(min(pd.Timestamp(now), T_ROLLOUT) if enabled else now)
     led = {"primary": lg.Ledger(tmp_path / "primary.jsonl", policy("primary", enabled), clock)}
     led["primary"].register(b0, lg.file_sha256(registry.artifact_path(models, b0.model_id)))
     if shadow:
         led["shadow"] = lg.Ledger(tmp_path / "shadow.jsonl", policy("shadow", enabled), clock)
         led["shadow"].register(f1, lg.file_sha256(registry.artifact_path(models, f1.model_id)))
+    if enabled and armed:
+        for role in led:                                                   # decision D15: no official entry without the marker and an armed slate, in each ledger
+            clock.t = T_ROLLOUT
+            activate(led[role], clock, armed, season=2026, week=14, slate="thursday")
+    clock.t = pd.Timestamp(now)
     return led, clock, models
 
 

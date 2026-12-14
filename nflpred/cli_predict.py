@@ -27,10 +27,22 @@ def register(sub) -> None:
     s.add_argument("--game")
     s.add_argument("--status", choices=("official", "provisional", "all"), default="all")
     s.set_defaults(fn=cmd_show)
-    c = ps.add_parser("close-windows", help="record, permanently, every game that has kicked off with no official entry (decision D13); never builds a prediction")
+    c = ps.add_parser("close-windows", help="record, permanently, every EXPECTED production window that ended with no official entry (D13, D15); refused while "
+                                           "official issuance is held; held windows are never recorded; never builds a prediction")
     c.add_argument("--snapshot", required=True, help="the snapshot whose schedule says which games have kicked off")
     c.add_argument("--dry-run", action="store_true", help="list what would be recorded; write nothing")
     c.set_defaults(fn=cmd_close_windows)
+    sr = ps.add_parser("start-rollout", help="record in both ledgers the moment official issuance actually becomes active (D15); refused while official_enabled is false; "
+                                             "needs a clean tree at the commit that holds the enabled config")
+    sr.add_argument("--dry-run", action="store_true", help="show what would be recorded; write nothing")
+    sr.set_defaults(fn=cmd_start_rollout)
+    ar = ps.add_parser("arm-slate", help="declare, before its first window opens, that official entries are expected for a slate (or --disarm it) (D15)")
+    ar.add_argument("--snapshot", required=True, help="the snapshot whose schedule lists the slate's games")
+    ar.add_argument("--week", type=int, required=True)
+    ar.add_argument("--slate", choices=("thursday", "sunday", "monday"), required=True, help="the games whose US-Eastern kickoff day is this")
+    ar.add_argument("--disarm", action="store_true", help="withdraw the expectation (only before the slate's first window opens)")
+    ar.add_argument("--dry-run", action="store_true", help="list the games and what would be recorded; write nothing")
+    ar.set_defaults(fn=cmd_arm_slate)
     w = ps.add_parser("window-snapshot", help="snapshot the validated Phase 1 tables plus a window stamp: a NEW snapshot completed now, even when no table changed")
     w.add_argument("--note", default="")
     w.set_defaults(fn=cmd_window_snapshot)
@@ -126,7 +138,8 @@ def cmd_issue(a, cfg) -> int:
         for gid, why in r.withheld[:5]:
             print(f"    withheld {gid}: {why}")
         if r.held_official:
-            print(f"    held (would be official): {', '.join(r.held_official)}")
+            why = sorted(set(r.held_why.values()))
+            print(f"    held (would be official, an intended hold, not a failure; {'; '.join(why)}): {', '.join(r.held_official)}")
     return 1 if bad else 0
 
 
@@ -163,17 +176,99 @@ def cmd_close_windows(a, cfg) -> int:
     sc, p3, ledgers, _ = _ctx(cfg)
     store = SnapshotStore(cfg.paths.store, cfg.paths.manifests)
     run = runner.load_run_inputs(cfg, store, a.snapshot, load_data_cfg(cfg).raw_dir)
-    print(f"schedule from snapshot {run.info.snapshot_id}; official issuance {'ENABLED' if sc.official_enabled else 'HELD (D10)'}{'  [dry run: nothing is written]' if a.dry_run else ''}")
+    print(f"schedule from snapshot {run.info.snapshot_id}; official issuance {'ENABLED' if sc.official_enabled else 'HELD (D10): nothing is recorded, every passed window is a HELD window, not a missed one'}"
+          f"{'  [dry run: nothing is written]' if a.dry_run else ''}")
     bad = False
     for role, led in ledgers.items():
         rep = windows.close_due(led, run.dim_game, run.info.snapshot_id, dry_run=a.dry_run)
-        print(f"[{role}] {'would close' if a.dry_run else 'closed'} {len(rep.closed)}; already closed {len(rep.already_closed)}; "
-              f"has an official entry {len(rep.has_official)}; refused {len(rep.refused)}" + ("; no registered model yet" if rep.none_due and not led.registrations() else ""))
+        print(f"[{role}] {'would record' if a.dry_run else 'recorded'} {len(rep.closed)} missed expected window(s); already recorded {len(rep.already_closed)}; "
+              f"has an official entry {len(rep.has_official)}; HELD (not recorded) {len(rep.held)}; refused {len(rep.refused)}"
+              + ("; no registered model yet" if rep.none_due and not led.registrations() else ""))
         for gid in rep.closed[:12]:
-            print(f"    {'would close' if a.dry_run else 'closed'} {gid}")
+            print(f"    {'would record' if a.dry_run else 'recorded'} missed expected window {gid}")
+        reasons = sorted({w for _, w in rep.held})
+        if rep.held:
+            print(f"    held, intentional, never recorded as missed ({'; '.join(reasons)}): {', '.join(g for g, _ in rep.held[:8])}{' ...' if len(rep.held) > 8 else ''}")
         for gid, why in rep.refused:
             bad = True
             print(f"    REFUSED {gid}: {why}")
+    return 1 if bad else 0
+
+
+def _config_sha256() -> str:
+    import hashlib
+    from .serving_config import SERVING_CONFIG
+    return hashlib.sha256(SERVING_CONFIG.read_bytes()).hexdigest()
+
+
+def cmd_start_rollout(a, cfg) -> int:
+    from .serving import ledger as lg
+    from .serving import runner
+    sc, p3, ledgers, _ = _ctx(cfg)
+    if not sc.official_enabled:
+        print("refused: official issuance is held (config/serving.toml official_enabled = false). The rollout cannot be started, and every window that passes "
+              "under the hold is a held window, never recorded as missed.")
+        return 1
+    try:
+        commit = runner.code_commit(cfg, require_clean=True)
+    except RuntimeError as e:
+        print(f"refused: {e}")
+        return 1
+    sha = _config_sha256()
+    bad = False
+    for role, led in ledgers.items():
+        if a.dry_run:
+            m = next((e for e in led.entries() if e["kind"] == "rollout_started"), None)
+            print(f"[{role}] would {'keep the existing marker from ' + m['activated_at'] if m else 'record the rollout marker (commit ' + commit[:10] + ', config sha256 ' + sha[:12] + ')'}  [dry run]")
+            continue
+        try:
+            e, new = led.start_rollout(code_commit=commit, serving_config_sha256=sha)
+        except lg.LedgerError as ex:
+            bad = True
+            print(f"[{role}] REFUSED: {ex}")
+            continue
+        print(f"[{role}] {'recorded' if new else 'already recorded'}: official issuance active since {e['activated_at']} (seq {e['seq']}, commit {e['code_commit'][:10]}, config sha256 {e['serving_config_sha256'][:12]})")
+    return 1 if bad else 0
+
+
+def cmd_arm_slate(a, cfg) -> int:
+    from .data.settings import load_data_cfg
+    from .data.snapshot import SnapshotStore
+    from .serving import eligibility as el
+    from .serving import ledger as lg
+    from .serving import runner
+    sc, p3, ledgers, _ = _ctx(cfg)
+    store = SnapshotStore(cfg.paths.store, cfg.paths.manifests)
+    run = runner.load_run_inputs(cfg, store, a.snapshot, load_data_cfg(cfg).raw_dir)
+    now = runner.utc_now()
+    first = el.upcoming(run, now, week=a.week)
+    if first.empty:
+        print(f"no upcoming games in week {a.week}")
+        return 1
+    dg = run.dim_game
+    wk = dg[(dg["season"] == first["season"].iloc[0]) & (dg["week"] == a.week)]                  # the WHOLE slate, including any game that has already kicked off
+    wk = wk[[el.slate_of(k) == a.slate for k in wk["kickoff_utc"]]].sort_values("kickoff_utc")
+    if wk.empty:
+        print(f"no {a.slate} games in week {a.week}")
+        return 1
+    import pandas as pd
+    games = [(r.game_id, pd.Timestamp(r.kickoff_utc).to_pydatetime()) for r in wk.itertuples(index=False)]
+    action = "disarm" if a.disarm else "arm"
+    print(f"{action} {a.slate} slate of {int(first['season'].iloc[0])} week {a.week} from snapshot {run.info.snapshot_id}: {len(games)} game(s), "
+          f"first final cutoff {min(el.final_cutoff(k, p3.final_minutes_before_kickoff) for _, k in games):%Y-%m-%d %H:%MZ}"
+          f"{'  [dry run]' if a.dry_run else ''}")
+    bad = False
+    for role, led in ledgers.items():
+        if a.dry_run:
+            print(f"[{role}] would {action}: {', '.join(g for g, _ in games)}")
+            continue
+        try:
+            e, new = led.arm_slate(games, season=int(first["season"].iloc[0]), week=a.week, slate=a.slate, schedule_snapshot_id=run.info.snapshot_id, action=action)
+        except lg.LedgerError as ex:
+            bad = True
+            print(f"[{role}] REFUSED: {ex}")
+            continue
+        print(f"[{role}] {action + 'ed' if new else 'already recorded'}: {len(e['games'])} game(s) (seq {e['seq']}, recorded {e['recorded_at']})")
     return 1 if bad else 0
 
 
@@ -212,7 +307,7 @@ def _short(game_id: str) -> str:
     return game_id.split("_", 2)[2] if game_id.count("_") >= 2 else game_id
 
 
-def _print_checks(checks, *, held_note: str) -> None:
+def _print_checks(checks, *, held_note) -> None:
     from .serving import eligibility as el
     ids = ("O1", "O2", "O4", "O5", "O7", "O8", "O9", "O10", "O11", "O13")
     print(f"  {'game':<10} {'kickoff UTC':<17} {'cutoff UTC':<17} {'window':<7} {'outcome':<18} " + " ".join(f"{i:>3}" for i in ids) + "  why not official / note")
@@ -220,7 +315,7 @@ def _print_checks(checks, *, held_note: str) -> None:
         cells = " ".join(f"{('Y' if c.rule_state.get(i) else 'N') if c.rule_state.get(i) is not None else '-':>3}" for i in ids) if c.rule_state else " ".join("  -" for _ in ids)
         note = ", ".join(c.reasons) if c.reasons and c.outcome != el.ELIGIBLE else (c.detail[:70] if c.detail else "")
         if c.outcome == el.ELIGIBLE:
-            note = held_note
+            note = held_note(c) if callable(held_note) else held_note
         print(f"  {_short(c.game_id):<10} {c.kickoff:%m-%d %H:%MZ}     {c.final_cutoff:%m-%d %H:%MZ}     {c.window:<7} {c.outcome:<18} {cells}  {note}")
 
 
@@ -264,7 +359,19 @@ def cmd_eligibility(a, cfg) -> int:
     ids = list(games["game_id"])
     print(f"{len(ids)} game(s): week {int(games['week'].iloc[0])}, slate {a.slate}")
     builders_by_name = {sc.primary_model: build_extracts, "B0+F1_score_ridge": build_f1_extracts}
-    held = "HELD: official_enabled = false" if not sc.official_enabled else "would be written"
+    from .serving import rollout
+    from .predictions.types import iso
+
+    def held_for(role):
+        """Per game: would an official entry be written for it? Judged from the ledger's own marker and arming entries (D15); reads only."""
+        entries = ledgers[role].entries()
+
+        def note(c):
+            if not sc.official_enabled:
+                return "HELD: official_enabled = false"
+            cls = rollout.classify(entries, c.game_id, iso(c.kickoff), c.final_cutoff)
+            return "would be written" if cls == rollout.EXPECTED else f"HELD: {rollout.EXPLAIN[cls]}"
+        return note
     arts = {}
     for role in ("primary", "shadow"):
         art = _active(ledgers[role], models)
@@ -274,7 +381,7 @@ def cmd_eligibility(a, cfg) -> int:
         builder = builders_by_name[art.model_name]
         print(f"\n== REAL STATE, {role} {art.model_name} {art.model_id} ==")
         checks = el.check_games(cfg, p3, run, store, art, builder, role=role, timeline_for=el.real_timeline(run, now), game_ids=ids, commit=commit)
-        _print_checks(checks, held_note=held)
+        _print_checks(checks, held_note=held_for(role))
         n = {}
         for c in checks:
             n[c.outcome] = n.get(c.outcome, 0) + 1
@@ -293,10 +400,10 @@ def cmd_eligibility(a, cfg) -> int:
                 ok = all(c.outcome == sc_.expect for c in checks)
                 print(f"\n[{role}] scenario {sc_.name}: {sc_.text}\n  expected {sc_.expect} for every game: {'MATCHES' if ok else 'DOES NOT MATCH'}; outcomes {n}; reasons {reasons}")
                 if sc_.name == "on_time":
-                    _print_checks(checks, held_note=held)
+                    _print_checks(checks, held_note=held_for(role))
                     _evidence_lines(checks)
                 elif not ok:
-                    _print_checks(checks, held_note=held)
+                    _print_checks(checks, held_note=held_for(role))
     return 0
 
 

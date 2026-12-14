@@ -39,6 +39,7 @@ S = "tests/test_phase3_shadow.py::"
 H = "tests/test_phase3_horizon.py::"
 X = "tests/test_phase3_estimated.py::"
 W = "tests/test_phase3_windows.py::"
+R = "tests/test_phase3_rollout.py::"
 
 RULES: tuple[Rule, ...] = (
     # ------------------------------------------------------------------ the as-of and the window (section 5 conditions 1 and 2)
@@ -165,23 +166,59 @@ RULES: tuple[Rule, ...] = (
          ("nflpred/serving/ledger.py::Ledger", "nflpred/predictions/engine.py::legacy_extract", "nflpred/serving/audit.py::audit_role"),
          (X + "test_a_version_1_extract_is_still_read_for_legacy_provisional_entries_but_never_written_as_official",
           X + "test_the_ledger_refuses_a_stored_extract_whose_bound_was_moved_after_the_prediction_was_made")),
-    Rule("W8", "write", "decision D13 (2026-12-11): the persistent missed-window record",
-         "When a game kicks off with no official entry, the role's ledger records a `window_closed` entry: written only by the real clock, only at or after kickoff, "
-         "never for a game that has an official entry for that kickoff, idempotent, hash-chained like every entry, and not a prediction (no probabilities, no status, "
-         "no extract). Once it exists the ledger refuses every later prediction for that game and kickoff, official or provisional, whatever the clock then says, "
-         "so a missed window can never be filled in, backdated or turned into an official entry.",
+    Rule("W8", "write", "decisions D13 (2026-12-11) and D15 (2026-12-14): the persistent record of MISSED windows, and only missed ones",
+         "When an EXPECTED production window (rollout active before its cutoff, slate armed before it) ends at kickoff with no official entry, the role's ledger records a "
+         "`window_closed` entry: written only by the real clock, only at or after kickoff, only while official issuance is enabled, never for a game that has an official "
+         "entry for that kickoff, idempotent, hash-chained like every entry, and not a prediction (no probabilities, no status, no extract). A HELD window (issuance held, "
+         "no rollout marker, opened before the rollout, or never armed) is refused: it is never recorded as missed. Once a closure exists the ledger refuses every later "
+         "prediction for that game and kickoff, official or provisional, whatever the clock then says, so a missed window can never be filled in, backdated or turned "
+         "into an official entry.",
          None, REFUSED,
-         ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/windows.py::close_due", "nflpred/cli_predict.py::cmd_close_windows"),
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/windows.py::close_due", "nflpred/cli_predict.py::cmd_close_windows", "nflpred/serving/rollout.py::classify"),
          (W + "test_a_window_cannot_be_closed_while_it_is_still_open", W + "test_closing_is_idempotent_and_leaves_the_file_untouched",
           W + "test_a_game_with_an_official_entry_has_no_missed_window_to_record",
           W + "test_after_the_closure_nothing_more_can_be_recorded_for_that_game_and_kickoff_even_if_the_clock_is_wound_back",
           W + "test_the_close_command_has_no_way_to_set_a_time", W + "test_only_the_real_clock_may_write_a_closure_to_the_repository_ledger_directory",
-          W + "test_closures_never_count_as_predictions_or_official_games")),
-    Rule("A1", "audit-only", "decision D13: tamper evidence for the missed-window record",
-         "The audit re-derives every closure from the ledger: recorded at or after kickoff, the cutoff arithmetic, the entry counts, the reason, no official entry for that "
-         "kickoff, no prediction after it, no duplicate, entry times never going backwards, and (given a schedule) no game that kicked off with neither an official entry "
-         "nor a closure. An unrecorded window is a warning while issuance is held and an error once it is enabled. Removing the last closure is caught against the "
-         "committed file; editing, deleting or reordering any closure breaks the chain.",
+          W + "test_closures_never_count_as_predictions_or_official_games",
+          R + "test_close_window_is_refused_while_official_issuance_is_held_and_nothing_is_written",
+          R + "test_a_window_with_no_rollout_marker_is_held_even_when_the_flag_is_on",
+          R + "test_close_due_reports_held_windows_identically_in_a_dry_run_and_a_real_run",
+          R + "test_a_game_that_kicked_off_before_the_rollout_stays_held_after_issuance_is_enabled",
+          R + "test_an_unarmed_window_is_held_and_creates_no_record_no_warning_and_no_error")),
+    Rule("W9", "write", "decision D15: official entries exist only in expected, armed windows",
+         "An official entry is written only if the role's ledger holds a valid rollout marker whose activation time is before the game's final cutoff and the (game, kickoff) "
+         "was armed strictly before that cutoff and not disarmed. With issuance held, no marker, a window that opened before the rollout, or an unarmed game, the official "
+         "entry is refused (and `issue` reports the game as held, with the reason, instead of writing it).",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/serving/issue.py::official_hold_reason", "nflpred/serving/rollout.py::classify"),
+         (R + "test_official_entries_need_the_marker_and_an_armed_game", R + "test_official_issuance_is_held_back_for_every_non_expected_window",
+          R + "test_a_game_flexed_to_a_new_kickoff_is_not_expected_until_it_is_armed_again",
+          W + "test_a_rescheduled_game_gets_a_fresh_window_for_its_new_kickoff_only_and_it_must_be_armed_again")),
+    Rule("W10", "write", "decision D15: the hash-chained rollout marker",
+         "`rollout_started` records the moment official issuance actually became active: real clock only (no time argument), refused while official_enabled is false and "
+         "with no registered model, names the commit and the sha256 of the committed config/serving.toml it started under, written once (a second start returns the "
+         "first and moves nothing). Every window whose final cutoff is at or before it is a historical held window for ever.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/cli_predict.py::cmd_start_rollout", "nflpred/serving/rollout.py::marker"),
+         (R + "test_start_rollout_is_refused_while_issuance_is_held_and_without_a_registered_model",
+          R + "test_the_marker_is_stamped_by_the_real_clock_names_its_config_and_is_written_once",
+          R + "test_neither_start_rollout_nor_arm_slate_can_be_given_a_time",
+          R + "test_a_game_that_kicked_off_before_the_rollout_stays_held_after_issuance_is_enabled")),
+    Rule("W11", "write", "decision D15: only explicitly armed slates are expected",
+         "`slate_armed` declares (arm) or withdraws (disarm) the expectation for explicit (game, kickoff) pairs. Real clock only; refused while issuance is held, before the "
+         "marker, and at or after the slate's EARLIEST final cutoff, so an expectation can never be created or removed after the window opened. Idempotent, whole-slate "
+         "only, one kickoff per game; a game whose kickoff moves is not expected until it is armed again.",
+         None, REFUSED,
+         ("nflpred/serving/ledger.py::Ledger", "nflpred/cli_predict.py::cmd_arm_slate", "nflpred/serving/rollout.py::armed_by"),
+         (R + "test_arming_and_disarming_only_before_the_first_window_opens", R + "test_disarming_before_the_cutoff_removes_the_expectation",
+          R + "test_arming_is_idempotent_whole_slate_only_and_one_kickoff_per_game", R + "test_a_historical_window_cannot_be_armed_retroactively",
+          R + "test_arming_is_what_turns_a_held_window_into_an_expected_one")),
+    Rule("A1", "audit-only", "decisions D13 and D15: tamper evidence for the missed-window record",
+         "The audit re-derives every closure from the ledger: recorded at or after kickoff, the cutoff arithmetic, the entry counts, a reason that never says the window was "
+         "merely held, no official entry for that kickoff, no prediction after it, no duplicate, entry times never going backwards, that it points at the marker and the "
+         "arming entry that made it an expected window, and that it WAS an expected window (a closure of a held window is an error however the chain is repaired). Given a "
+         "schedule it finds games that kicked off with neither an official entry nor a closure: an expected one is a warning while issuance is held and an error once it "
+         "is enabled. Removing the last closure is caught against the committed file; editing, deleting or reordering any closure breaks the chain.",
          None, REFUSED,
          ("nflpred/serving/audit.py::audit_windows", "nflpred/serving/audit.py::_committed_prefix", "nflpred/serving/ledger.py::read_entries"),
          (W + "test_editing_deleting_or_reordering_a_closure_breaks_the_chain", W + "test_dropping_the_last_closure_is_caught_against_the_committed_version",
@@ -189,7 +226,36 @@ RULES: tuple[Rule, ...] = (
           W + "test_an_official_entry_smuggled_in_after_a_closure_is_an_audit_error_even_with_a_valid_chain",
           W + "test_entries_dated_out_of_order_are_an_audit_error", W + "test_a_closure_whose_counts_or_reason_do_not_match_the_ledger_is_an_audit_error",
           W + "test_an_unrecorded_missed_window_is_a_warning_while_issuance_is_held_and_an_error_once_it_is_enabled",
-          W + "test_a_game_with_no_entries_at_all_is_found_through_the_schedule")),
+          W + "test_a_game_with_no_entries_at_all_is_found_through_the_schedule",
+          R + "test_a_forged_closure_of_a_historical_held_window_is_an_audit_error_even_with_a_valid_chain",
+          R + "test_a_closure_recorded_with_the_held_reason_is_an_audit_error", R + "test_a_closure_must_point_at_its_marker_and_arming_entry")),
+    Rule("A2", "audit-only", "decision D15: tamper evidence for the rollout marker and the armed slates",
+         "The audit errors on a marker that is not enabled/supervised, has no activation time, is dated in the future, precedes the first registration, goes backwards "
+         "against earlier entries, is a second marker, or names a commit whose config/serving.toml does not have the recorded sha256 and official_enabled = true (checked "
+         "against git; unverifiable is a warning). It errors on an arming entry written at or after its slate's earliest cutoff, before the marker, with wrong cutoff "
+         "arithmetic or not by the command, and on an official entry in a window that was not expected. Arming recorded too late arms nothing. The two role ledgers must "
+         "agree on the marker and on what is armed.",
+         None, REFUSED,
+         ("nflpred/serving/audit.py::audit_windows", "nflpred/serving/audit.py::marker_config_problems", "nflpred/serving/audit.py::audit_cross",
+          "nflpred/serving/rollout.py::classify"),
+         (R + "test_a_forged_rollout_marker_is_an_audit_error", R + "test_a_second_marker_never_moves_the_activation_time",
+          R + "test_a_marker_backdated_before_earlier_entries_or_before_the_first_registration_is_an_audit_error",
+          R + "test_a_marker_placed_before_the_registration_is_an_audit_error", R + "test_a_forged_arming_entry_is_an_audit_error",
+          R + "test_an_arming_forged_after_the_cutoff_arms_nothing", R + "test_an_arming_before_the_marker_arms_nothing",
+          R + "test_an_official_entry_in_a_held_window_is_an_audit_error_even_with_a_valid_chain",
+          R + "test_deleting_the_marker_or_an_arming_entry_breaks_the_chain_and_the_committed_prefix",
+          R + "test_the_marker_is_checked_against_the_committed_config_it_names", R + "test_the_two_roles_must_agree_on_the_marker_and_on_what_is_armed",
+          R + "test_audit_role_reads_a_ledger_with_a_marker_arming_and_closure_without_choking")),
+    Rule("A3", "audit-only", "decision D15: held windows are reported as held, never as missed",
+         "A game that kicked off with no official entry in a window that was held (issuance held, no marker, opened before the rollout, unarmed) is reported at information "
+         "level as an intentional held window and never as a warning, an error or a miss; the classification is re-derived from the ledger entries alone, so flipping "
+         "today's official_enabled flag or auditing years later cannot reclassify history.",
+         None, REFUSED,
+         ("nflpred/serving/audit.py::audit_windows", "nflpred/serving/rollout.py::classify"),
+         (R + "test_the_audit_reports_a_held_window_as_information_and_never_as_a_warning_or_an_error",
+          R + "test_flipping_the_audits_issuance_flag_never_reclassifies_history",
+          R + "test_the_real_clock_is_not_consulted_by_the_audit_to_classify_a_window",
+          R + "test_an_unarmed_window_is_held_and_creates_no_record_no_warning_and_no_error")),
     Rule("W4", "write", "section 9.2: at most one official per game per role",
          "At most one official entry per (game, role), immutable; nothing provisional after the official entry.",
          None, REFUSED,

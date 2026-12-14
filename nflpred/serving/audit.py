@@ -24,8 +24,7 @@ from ..predictions.engine import estimated_bound_problem, legacy_extract, proven
 from ..predictions.types import ContractError, OfficialPrediction, iso, utc
 from . import horizon
 from . import ledger as lg
-from . import registry
-from . import windows
+from . import registry, rollout, windows
 
 
 @dataclass(frozen=True)
@@ -59,7 +58,9 @@ def _committed_prefix(path: Path, repo_root: Path) -> tuple[str, str]:
 
 def audit_windows(F: list[Finding], role: str, entries: list[dict], policy: lg.LedgerPolicy, now, official_enabled: bool | None,
                   schedule: pd.DataFrame | None = None) -> None:
-    """Decision D13: the persistent record of windows that closed without an official entry. Appends findings to F."""
+    """Decisions D13 and D15: the rollout marker, the armed slates, the persistent record of missed (EXPECTED) windows, and the plain reporting of
+    held windows. Every classification is re-derived from the entries with `rollout.classify`; `official_enabled` (today's flag) only sets the severity of
+    an unrecorded expected window and never changes how any window is classified. Appends findings to F."""
     last = None
     for e in entries:
         t = windows.entry_time(e)
@@ -69,9 +70,72 @@ def audit_windows(F: list[Finding], role: str, entries: list[dict], policy: lg.L
             F.append(Finding("error", f"{role}#{e['seq']}", "entry time goes backwards: an entry is dated before the one that precedes it"))
         last = utc(t)
     began = windows.began_at(entries)
+    regs = [e for e in entries if e["kind"] == "registration"]
+    mins = timedelta(minutes=int(policy.final_minutes_before_kickoff))
+
+    # ---- the rollout marker (D15): when official issuance actually became active
+    markers = [e for e in entries if e["kind"] == rollout.KIND_MARKER]
+    for n, m in enumerate(markers):
+        where = f"{role}#{m['seq']}"
+        if n:
+            F.append(Finding("error", where, "a second rollout marker: a ledger has one activation marker and the first one stands"))
+            continue
+        problem = rollout.marker_problem(m)
+        if problem:
+            F.append(Finding("error", where, f"rollout marker is not usable: {problem}"))
+        if not regs or m["seq"] < regs[0]["seq"]:
+            F.append(Finding("error", where, "the rollout marker precedes the first model registration"))
+        try:
+            if utc(m["activated_at"]) > now:
+                F.append(Finding("error", where, "the rollout marker is dated in the future"))
+        except (KeyError, ValueError, TypeError, AttributeError):
+            pass
+        if not m.get("serving_config_sha256") or not m.get("code_commit") or m.get("started_by") != "nflpred predict start-rollout":
+            F.append(Finding("error", where, "the rollout marker does not name its config hash, its code commit and the command that wrote it"))
+
+    # ---- armed slates (D15): fixed strictly before the earliest cutoff, judged from the ledger alone
+    for a in (e for e in entries if e["kind"] == rollout.KIND_ARMED):
+        where = f"{role}#{a['seq']}"
+        m = rollout.marker(entries, upto_seq=a["seq"])
+        if m is None:
+            F.append(Finding("error", where, "a slate is armed with no valid rollout marker before it"))
+        try:
+            rec = utc(a["recorded_at"])
+            rows = a["games"]
+            earliest = min(utc(g["final_cutoff_utc"]) for g in rows)
+            declared = utc(a["earliest_cutoff_utc"])
+            bad_cut = [g["game_id"] for g in rows if utc(g["final_cutoff_utc"]) != utc(g["kickoff_utc"]) - mins]
+        except (KeyError, ValueError, TypeError, AttributeError) as exc:
+            F.append(Finding("error", where, f"slate record is malformed: {exc}"))
+            continue
+        if a.get("action") not in rollout.ACTIONS or not rows or a.get("written_by") != "nflpred predict arm-slate":
+            F.append(Finding("error", where, "the slate record is not an arm/disarm entry written by the arm-slate command"))
+        if bad_cut or declared != earliest:
+            F.append(Finding("error", where, f"the cutoffs in the slate record are not kickoff minus the final-cutoff minutes {bad_cut[:3]}"))
+        if rec >= earliest:
+            F.append(Finding("error", where, f"the slate was {a.get('action')}ed at {iso(rec)}, at or after its earliest final cutoff {iso(earliest)}: "
+                                             "an expectation created or removed after its window opened counts for nothing"))
+        if m is not None and rec < utc(m["activated_at"]):
+            F.append(Finding("error", where, "the slate was armed before the rollout marker"))
+        if rec > now:
+            F.append(Finding("error", where, "the slate record is dated in the future"))
+        if a.get("action") == "disarm":
+            for g in rows:
+                if rollout.armed_by(entries, g["game_id"], g["kickoff_utc"], utc(g["final_cutoff_utc"]), upto_seq=a["seq"]) is None:
+                    F.append(Finding("error", where, f"{g['game_id']} is disarmed but was not armed"))
+                    break
+
+    # ---- official entries only in expected windows
+    for e in (x for x in entries if x["kind"] == "prediction" and x["prediction"]["status"] == "official"):
+        kick = e["prediction"]["kickoff_utc"]
+        cls = rollout.classify(entries, e["game_id"], kick, utc(kick) - mins, upto_seq=e["seq"])
+        if cls != rollout.EXPECTED:
+            F.append(Finding("error", f"{role}#{e['seq']}", f"official entry for {e['game_id']} in a held window ({rollout.EXPLAIN[cls]}): "
+                                                            "official entries exist only in expected, armed windows"))
+
+    # ---- the closures: only EXPECTED windows may be recorded as missed
     official = {(e["game_id"], e["prediction"]["kickoff_utc"]) for e in entries if e["kind"] == "prediction" and e["prediction"]["status"] == "official"}
     seen: set[tuple[str, str]] = set()
-    mins = timedelta(minutes=int(policy.final_minutes_before_kickoff))
     for e in entries:
         if e["kind"] != "window_closed":
             continue
@@ -82,7 +146,7 @@ def audit_windows(F: list[Finding], role: str, entries: list[dict], policy: lg.L
         seen.add(key)
         try:
             kickoff, rec, cutoff = utc(e["kickoff_utc"]), utc(e["recorded_at"]), utc(e["final_cutoff_utc"])
-        except (KeyError, ValueError, TypeError) as exc:
+        except (KeyError, ValueError, TypeError, AttributeError) as exc:
             F.append(Finding("error", where, f"window record is malformed: {exc}"))
             continue
         if e.get("outcome") != "no_official_entry" or e.get("closed_by") != "nflpred predict close-windows":
@@ -100,10 +164,21 @@ def audit_windows(F: list[Finding], role: str, entries: list[dict], policy: lg.L
                  and x["prediction"]["kickoff_utc"] == e["kickoff_utc"]]
         if after:
             F.append(Finding("error", where, f"{len(after)} prediction(s) were recorded for {e['game_id']} AFTER its window was closed (seq {[x['seq'] for x in after]})"))
-        if (e.get("n_entries_for_game"), e.get("last_entry_seq")) != (len(before), before[-1]["seq"] if before else None)                 or e.get("n_entries_in_window") != sum(utc(x["prediction"]["issued_at"]) >= cutoff for x in before):
+        if (e.get("n_entries_for_game"), e.get("last_entry_seq")) != (len(before), before[-1]["seq"] if before else None) \
+                or e.get("n_entries_in_window") != sum(utc(x["prediction"]["issued_at"]) >= cutoff for x in before):
             F.append(Finding("error", where, "the entry counts in the window record do not match the ledger entries that precede it"))
-        if e.get("reason") != ("official_issuance_held" if not e.get("official_enabled") else "no_official_entry_issued"):
-            F.append(Finding("error", where, "the reason in the window record does not follow from its official_enabled flag"))
+        if e.get("reason") != "no_official_entry_issued" or e.get("official_enabled") is not True:
+            F.append(Finding("error", where, "a window record that says official issuance was held (or not enabled): a held window is never recorded as missed (D15)"))
+        cls = rollout.classify(entries, e["game_id"], e["kickoff_utc"], cutoff, upto_seq=e["seq"])
+        if cls != rollout.EXPECTED:
+            F.append(Finding("error", where, f"{e['game_id']} is recorded as a MISSED window but it was a held window ({rollout.EXPLAIN[cls]}): "
+                                             "only an expected, armed window can be missed (D15)"))
+        else:
+            mk, ar = rollout.marker(entries, upto_seq=e["seq"]), rollout.armed_by(entries, e["game_id"], e["kickoff_utc"], cutoff, upto_seq=e["seq"])
+            if e.get("expected_window") != {"rollout_seq": mk["seq"], "armed_seq": ar["seq"]}:
+                F.append(Finding("error", where, "the window record does not point at the rollout marker and the arming entry that make it an expected window"))
+
+    # ---- windows that kicked off with no official entry and no closure: held (intentional) or expected-and-unrecorded
     known: dict[str, str] = {}
     for e in entries:
         if e["kind"] == "prediction":
@@ -113,14 +188,55 @@ def audit_windows(F: list[Finding], role: str, entries: list[dict], policy: lg.L
             known.setdefault(r.game_id, iso(utc(pd.Timestamp(r.kickoff_utc).to_pydatetime())))
         sk = {r.game_id: iso(utc(pd.Timestamp(r.kickoff_utc).to_pydatetime())) for r in schedule.itertuples(index=False)}
         known = {g: (sk.get(g) or k) for g, k in known.items()}              # the schedule's kickoff wins over the one an old entry carried
-    unrecorded = [g for g, k in sorted(known.items()) if utc(k) <= now and (g, k) not in official and (g, k) not in seen
-                  and (began is None or utc(k) > began)]
-    if unrecorded:
+    held: dict[str, list[str]] = {}
+    expected_unrecorded: list[str] = []
+    for g, k in sorted(known.items()):
+        if utc(k) > now or (g, k) in official or (g, k) in seen or (began is not None and utc(k) <= began):
+            continue
+        cls = rollout.classify(entries, g, k, utc(k) - mins)
+        (held.setdefault(cls, []) if rollout.is_held(cls) else expected_unrecorded).append(g)
+    for cls, ids in held.items():
+        F.append(Finding("info", role, f"{len(ids)} held window(s), intentional and never recorded as missed ({rollout.EXPLAIN[cls]}): "
+                                       f"{', '.join(ids[:6])}{' ...' if len(ids) > 6 else ''}"))
+    if expected_unrecorded:
         F.append(Finding("error" if official_enabled else "warn", role,
-                         f"{len(unrecorded)} game(s) kicked off with no official entry and no recorded window closure (run `nflpred predict close-windows`): "
-                         f"{', '.join(unrecorded[:6])}{' ...' if len(unrecorded) > 6 else ''}"))
-    n_closed = sum(e["kind"] == "window_closed" for e in entries)
-    F.append(Finding("info", role, f"{n_closed} window(s) recorded as closed without an official entry"))
+                         f"{len(expected_unrecorded)} EXPECTED production window(s) ended with no official entry and no recorded closure (run `nflpred predict close-windows`): "
+                         f"{', '.join(expected_unrecorded[:6])}{' ...' if len(expected_unrecorded) > 6 else ''}"))
+    mk = rollout.marker(entries)
+    F.append(Finding("info", role, f"rollout: {'active since ' + str(mk['activated_at']) + f', {len(rollout.armed_windows(entries))} window(s) armed' if mk else 'official issuance has never been activated in this ledger (no rollout marker)'}"))
+    F.append(Finding("info", role, f"{sum(e['kind'] == 'window_closed' for e in entries)} expected window(s) recorded as missed"))
+
+
+def marker_config_problems(m: dict, repo_root: Path) -> list[Finding]:
+    """Check the marker against git: the commit it names must exist, hold a config/serving.toml with exactly the recorded sha256 and official_enabled = true, and
+    must not be newer than the activation time. (A marker that names a config that never existed is forged.) Unverifiable => a warning, never silence."""
+    import hashlib
+    import tomllib
+    where = "rollout marker"
+    commit = m.get("code_commit", "")
+    try:
+        if subprocess.run(["git", "rev-parse", "--git-dir"], cwd=repo_root, capture_output=True, timeout=60).returncode != 0:
+            return [Finding("warn", where, "this is not a git checkout: the marker's config and commit could not be verified")]
+        blob = subprocess.run(["git", "show", f"{commit}:config/serving.toml"], cwd=repo_root, capture_output=True, timeout=60)
+        when = subprocess.run(["git", "show", "-s", "--format=%ct", commit], cwd=repo_root, capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return [Finding("warn", where, "git is not available: the marker's config and commit could not be verified")]
+    if blob.returncode != 0 or when.returncode != 0:
+        return [Finding("error", where, f"commit {commit!r} named by the rollout marker does not exist or has no config/serving.toml")]
+    out: list[Finding] = []
+    if hashlib.sha256(blob.stdout).hexdigest() != m.get("serving_config_sha256"):
+        out.append(Finding("error", where, "config/serving.toml at the marker's commit does not match the sha256 recorded in the marker"))
+    try:
+        if tomllib.loads(blob.stdout.decode()).get("issuance", {}).get("official_enabled") is not True:
+            out.append(Finding("error", where, "config/serving.toml at the marker's commit does not have official_enabled = true"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        out.append(Finding("error", where, "config/serving.toml at the marker's commit cannot be read"))
+    try:
+        if datetime.fromtimestamp(int(when.stdout.strip()), timezone.utc) > utc(m["activated_at"]) + timedelta(seconds=2):
+            out.append(Finding("error", where, "the commit named by the rollout marker is newer than the marker itself"))
+    except (ValueError, KeyError, TypeError):
+        out.append(Finding("error", where, "the commit time or the activation time of the marker cannot be read"))
+    return out
 
 
 def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_dir: Path, manifests: SnapshotStore, repo_root: Path,
@@ -159,8 +275,11 @@ def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_di
             if not utc(art.train["max_known_at"]) < utc(art.created_at) <= utc(e["registered_at"]):
                 F.append(Finding("error", where, "training results / artifact creation / registration are out of order"))
             continue
-        if e["kind"] == "window_closed":
+        if e["kind"] in ("window_closed", rollout.KIND_MARKER, rollout.KIND_ARMED):
             continue                                 # checked as a whole by audit_windows below
+        if e["kind"] != "prediction":
+            F.append(Finding("error", where, f"unknown entry kind {e['kind']!r}"))
+            continue
         # ---- prediction
         if not any(r["model_id"] == e["prediction"]["model_id"] and r["seq"] < e["seq"] for r in entries if r["kind"] == "registration"):
             F.append(Finding("error", where, "prediction made by a model that was not registered earlier in this ledger"))
@@ -243,6 +362,9 @@ def audit_role(policy: lg.LedgerPolicy, path: Path, models_dir: Path, horizon_di
     F.append(Finding("info", role, f"{n_pred} predictions ({n_off} official, {n_pred - n_off} provisional), "
                                    f"{sum(e['kind'] == 'registration' for e in entries)} registrations"))
     audit_windows(F, role, entries, policy, utc(now) if now is not None else datetime.now(timezone.utc), serving_official_enabled, schedule)
+    first_marker = next((e for e in entries if e["kind"] == rollout.KIND_MARKER), None)
+    if first_marker is not None:
+        F.extend(marker_config_problems(first_marker, repo_root))
     if n_legacy:
         F.append(Finding("info", role, f"{n_legacy} entries carry a version 1 input extract (written before decision D12): provisional only, no availability bounds recorded"))
     if serving_official_enabled is False and n_off:
@@ -263,6 +385,11 @@ def audit_cross(primary: list[dict], shadow: list[dict]) -> list[Finding]:
     if any(e["kind"] == "prediction" and e["prediction"]["role"] != "primary" for e in primary) or \
             any(e["kind"] == "prediction" and e["prediction"]["role"] != "shadow" for e in shadow):
         F.append(Finding("error", "cross", "an entry carries the other ledger's role"))
+    mp, ms = rollout.marker(primary), rollout.marker(shadow)
+    if (mp is None) != (ms is None):
+        F.append(Finding("error", "cross", "the rollout is active in one ledger only: the marker is written to both roles (re-run start-rollout to complete it)"))
+    if rollout.armed_windows(primary) != rollout.armed_windows(shadow):
+        F.append(Finding("error", "cross", "the two ledgers do not arm the same windows: arming is written to both roles (re-run arm-slate to complete it)"))
     return F
 
 

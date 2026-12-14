@@ -1,0 +1,1 @@
+{"cumulative_before": 86, "kind": "phase3_tune_study", "n_variants": 34, "note": "8 baselines (Bm0 Bt0 Bt1 Bt2 Bh0 Ba0 Bh1 Ba1), 24 T1 configurations, 2 distribution families, scored on the tune window; B0 margin head is frozen and counted in Phase 2", "stage": "s5_tune", "ts": "2026-12-14T23:52:44Z", "windows": ["tune"]}

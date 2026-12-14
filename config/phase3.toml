@@ -140,6 +140,27 @@ totals_permutations = 200                   # the T1 winner against the best tot
 seed = 20261214
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
+# S5 TUNE SELECTION, RECORDED 2026-12-14 from the tune-window study (experiments/phase3/s5, run a0174c41dea5, code commit 91e4fb84f496) in a commit that precedes
+# every confirm scoring, as plan section 7 requires. Selected on the TUNE window (2009-2015) only; frozen from here: nothing below is changed after a confirm
+# number exists. These are readings of the pre-declared rules ([joint] total_mean_rule, [t1] objective, [baselines.definitions] selection), not new choices.
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+[tune_selection]
+recorded = "2026-12-14"
+study_run_id = "a0174c41dea5"
+t1_key = "T1(hl=365,carry=0.6,lam=6)"
+t1_half_life_days = 365
+t1_season_carry = 0.6
+t1_lambda = 6
+t1_tune_total_rmse = 13.3952
+t1_winner_at_grid_edge = "season carry (the lowest value in the grid); the grid is not extended"
+best_total_baseline = "Bt2"                 # tune RMSE 13.5393 (Bt0 14.0504, Bt1 13.8658)
+best_home_baseline = "Bh1"
+best_away_baseline = "Ba1"
+total_head = "T1"                           # T1 tune RMSE is below the best baseline's, so [joint] total_mean_rule selects T1
+t2_gate_met = true                          # the point estimate favours T1 and 5 of 7 tune seasons (71.4%) improved, against the required 70%; see the G3 report for the placebo reading of this gain
+distribution_family = "gaussian"            # the default; the empirical family needs [distribution] adoption on tune AND confirm (tune reading: 0.08% energy reduction, below the 1.0% rule)
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
 # Window gates (nflpred/evaluation/phase3_splits.py). CLOSED until the owner reviews and commits the change; nothing in the code can open them.
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 [gates]

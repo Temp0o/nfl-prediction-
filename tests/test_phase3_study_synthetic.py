@@ -258,6 +258,32 @@ def test_permuting_the_history_does_not_touch_the_real_context(study):
     assert inp.ctx.history[["home_score", "away_score"]].equals(before)
 
 
+def test_equal_terms_comparison_agrees_with_the_joint_study_and_the_baseline_joint_is_paired(study, study_baseline_head):
+    env, inp, res = study
+    et = res["equal_terms"]
+    assert len(et) == 5
+    keys = list(et)
+    margin, total_head, total_t1 = et[keys[0]], et[keys[1]], et[keys[2]]
+    summ = res["distribution"]["summary"]
+    for fam in ("gaussian", "empirical"):
+        # two code paths for the same law: the joint distribution's margin and total CRPS and the pooled single-head CRPS
+        assert margin[fam]["loss_candidate"] == pytest.approx(summ[fam]["crps_margin"], rel=1e-9)
+        assert total_head[fam]["loss_candidate"] == pytest.approx(summ[fam]["crps_total"], rel=1e-9)
+        assert total_head[fam]["mean_gain"] == pytest.approx(total_t1[fam]["mean_gain"])                  # T1 is the total head here, so the two comparisons are one
+        assert margin[fam]["mean_gain"] > 0 and margin[fam]["season_share_improved"] > 0.5               # the planted margin skill shows in the distribution too
+    bj = res["baseline_joint"]
+    assert bj["mu_m"] == "Bm0" and bj["mu_t"] == res["best_total_baseline"]
+    for fam, v in bj["energy_gain_joint_model_vs_baseline"].items():
+        assert v["n"] == res["distribution"]["n"] and np.isfinite(v["mean_gain"]) and v["loss_baseline"] > v["loss_candidate"]
+    for fam in res["distribution"]["pit"]:
+        for w, v in res["distribution"]["pit"][fam].items():
+            assert len(v["hist"]) == 10 and sum(v["hist"]) == pytest.approx(1.0) and v["n"] == res["distribution"]["n"], (fam, w)
+    # the other branch: the joint model's total head IS the baseline, so the head-vs-baseline gain is exactly zero while the T1 winner's is not reported as zero
+    env2, inp2, res2 = study_baseline_head
+    k2 = list(res2["equal_terms"])
+    assert all(res2["equal_terms"][k2[1]][f]["mean_gain"] == 0.0 for f in ("gaussian", "empirical"))
+
+
 def test_the_report_renders_from_the_study_and_the_outputs_are_written(study, monkeypatch):
     env, inp, res = study
     pg = res["per_game"]
@@ -265,7 +291,7 @@ def test_the_report_renders_from_the_study_and_the_outputs_are_written(study, mo
     mk = R.market_benchmark(env.cfg, None, pg, res["distribution"]["win_probability"]["gaussian"], n_boot=50, level=0.95)
     meta = {"git_commit": None, "git_dirty": None, "config_hash": env.p3.hash(), "variants_total": 120, "caveats": R.CAVEATS, "temperature_band": (0.9, 1.1), "g3_cleared": False}
     md = R.render_tune_report(res, mk, meta)
-    for h in ("## 1. Margin", "## 2. Total", "## 3. Home and away", "## 4. Joint predictive distribution", "## 5. Win probability", "## 6. Market", "## 7. Shuffled-outcome placebo", "## 10."):
+    for h in ("## 1. Margin", "## 2. Total", "## 3. Home and away", "## 4. Joint predictive distribution", "## 5. Win probability", "## 6. Market", "## 7. Shuffled-outcome placebo", "## 10.", "### PIT histograms", "### Against the baselines on equal terms"):
         assert h in md
     assert "g3_cleared` is `False`" in md and "Sign convention" in md
     assert "**Home**:\n\n|" in md and "**Away**:\n\n|" in md                                      # the heading must not be glued onto the table header

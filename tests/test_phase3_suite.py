@@ -238,3 +238,79 @@ def test_the_data_for_the_pool_is_never_silently_filtered(env):
     df.loc[df.index[5], "mu_t"] = np.nan
     with pytest.raises(S.Phase3ScopeError, match="missing or non-finite"):
         S.ResidualTable(df)
+
+
+# ------------------------------------------------------------------------------------------------ equal-terms comparison, PIT, paired gains
+def _rows(seed=3, per=40, seasons=(1, 2, 3, 4), bias=1.0, sd=5.0):
+    rng = np.random.default_rng(seed)
+    out = []
+    for s in seasons:
+        mu = rng.normal(0, 3, per)
+        out.append(pd.DataFrame({"game_id": [f"{s}_{i:03d}" for i in range(per)], "season": s, "week": 1 + np.arange(per) % 17, "mu": mu, "y": mu + rng.normal(bias, sd, per)}))
+    return pd.concat(out, ignore_index=True)
+
+
+def _phi_cdf(z):
+    return 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))
+
+
+def test_pooled_marginal_crps_equals_brute_force_for_both_families_and_uses_only_earlier_seasons():
+    rows = _rows()
+    out = P.pooled_marginal_crps(rows, [3], start=1)
+    pool = (rows[rows["season"].isin([1, 2])]["y"] - rows[rows["season"].isin([1, 2])]["mu"]).to_numpy()
+    cur = rows[rows["season"] == 3].sort_values("game_id")
+    assert (out["game_id"].to_numpy() == cur["game_id"].to_numpy()).all() and (out["season"] == 3).all()
+    pair = np.abs(pool[:, None] - pool[None, :]).mean()
+    brute_emp = np.array([np.abs(mu + pool - y).mean() - 0.5 * pair for mu, y in zip(cur["mu"], cur["y"])])
+    assert np.allclose(out["crps_empirical"], brute_emp, atol=1e-10)
+    m, sd = pool.mean(), pool.std(ddof=1)
+
+    def closed(y, mu):
+        z = (y - mu - m) / sd
+        return sd * (z * (2 * _phi_cdf(z) - 1) + 2 * math.exp(-0.5 * z * z) / math.sqrt(2 * math.pi) - 1 / math.sqrt(math.pi))
+    assert np.allclose(out["crps_gaussian"], [closed(y, mu) for mu, y in zip(cur["mu"], cur["y"])], atol=1e-10)
+    # season 2 sees season 1 only: changing the outcomes of seasons 2 (itself), 3 and 4 in other ways cannot move season 1's pool, and a later season never enters
+    changed = rows.assign(y=np.where(rows["season"] >= 3, rows["y"] + 50.0, rows["y"]))
+    a, b = P.pooled_marginal_crps(rows, [2], start=1), P.pooled_marginal_crps(changed, [2], start=1)
+    assert np.allclose(a[["crps_gaussian", "crps_empirical"]].to_numpy(), b[["crps_gaussian", "crps_empirical"]].to_numpy())
+    with pytest.raises(S.Phase3ScopeError, match="pool"):
+        P.pooled_marginal_crps(rows, [1], start=1)                                  # no earlier season: no pool
+
+
+def test_the_pooled_marginal_crps_of_the_joint_model_equals_the_joint_distributions_own_marginal_crps():
+    """The equal-terms comparison and the joint distribution are the SAME predictive law for H (linear in M and T), so their CRPS must agree."""
+    from nflpred.models import joint as J
+    table = synth_table(seed=5)
+    tab = table.df
+    last = 2015
+    sub = tab[tab["season"] == last]
+    pool = table.pool_for(last, 2003)
+    dist = J.build(sub["mu_m"].to_numpy(), sub["mu_t"].to_numpy(), pool, "gaussian", joint_released=True)
+    h = (sub["t"].to_numpy() + sub["m"].to_numpy()) / 2.0
+    rows = pd.DataFrame({"game_id": tab["game_id"], "season": tab["season"], "week": tab["week"], "mu": (tab["mu_t"] + tab["mu_m"]) / 2.0, "y": (tab["t"] + tab["m"]) / 2.0})
+    out = P.pooled_marginal_crps(rows, [last], start=2003).sort_values("game_id")
+    ref = pd.Series(D.crps_marginal(dist, "home", h), index=sub["game_id"].to_numpy()).sort_index()
+    assert np.allclose(out["crps_gaussian"].to_numpy(), ref.to_numpy(), atol=1e-9)
+
+
+def test_paired_gain_signs_and_the_equal_terms_study_gives_zero_for_identical_heads():
+    season, week = np.repeat([1, 2, 3], 20), np.tile(np.arange(20), 3)
+    g = P.paired_gain(np.full(60, 2.0), np.full(60, 1.0), season, week, n_boot=50, level=0.95, seed=1)
+    assert g["mean_gain"] == pytest.approx(1.0) and g["relative_gain"] == pytest.approx(0.5) and g["season_share_improved"] == 1.0
+    assert g["loss_baseline"] == pytest.approx(2.0) and g["loss_candidate"] == pytest.approx(1.0)
+    rows = _rows()
+    d = rows.rename(columns={"y": "tgt"}).assign(tgt=rows["y"])
+    same = P.equal_terms_study(d, {"same": ("tgt", rows["mu"].to_numpy(), rows["mu"].to_numpy())}, [3, 4], 1, n_boot=50, level=0.95)
+    for fam in ("gaussian", "empirical"):
+        assert same["same"][fam]["mean_gain"] == 0.0 and same["same"][fam]["season_share_improved"] == 0.0
+    closer = rows["mu"].to_numpy() + 0.7 * (rows["y"].to_numpy() - rows["mu"].to_numpy())                                                   # a head that knows 70% of the outcome's deviation
+    better = P.equal_terms_study(d, {"better": ("tgt", closer, rows["mu"].to_numpy())}, [3, 4], 1, n_boot=50, level=0.95)
+    assert better["better"]["gaussian"]["mean_gain"] > 0 and better["better"]["gaussian"]["season_share_improved"] == 1.0
+
+
+def test_pit_summary_is_flat_for_uniform_values_and_flags_a_pile_up():
+    rng = np.random.default_rng(0)
+    flat = P.pit_summary(rng.uniform(size=20000))
+    assert len(flat["hist"]) == 10 and abs(sum(flat["hist"]) - 1.0) < 1e-12 and flat["max_abs_dev_se"] < 4.0
+    pile = P.pit_summary(np.full(1000, 0.05))
+    assert pile["hist"][0] == 1.0 and pile["max_abs_dev_se"] > 50.0

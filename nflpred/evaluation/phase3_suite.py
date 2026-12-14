@@ -96,6 +96,61 @@ def spec_key(spec) -> str:
     return f"T1(hl={int(spec.half_life_days)},carry={spec.season_carry:g},lam={spec.lam:g})"
 
 
+# ------------------------------------------------------------------------------------------------ paired comparisons on equal terms
+def paired_gain(base_loss, cand_loss, season, week, *, n_boot: int, level: float, seed: int) -> dict:
+    """Candidate against baseline on identical games for a loss that is LOWER when better (CRPS, energy score). Positive `mean_gain` = the candidate scores lower."""
+    b, c = np.asarray(base_loss, dtype=float), np.asarray(cand_loss, dtype=float)
+    gain = b - c
+    ci = mean_ci(gain, _clusters(season, week), n_boot=n_boot, level=level, seed=seed)
+    return {"mean_gain": ci["value"], "ci_low": ci["ci_low"], "ci_high": ci["ci_high"], "relative_gain": ci["value"] / float(b.mean()),
+            "loss_baseline": float(b.mean()), "loss_candidate": float(c.mean()),
+            "season_share_improved": float(season_improvement_share(-gain, np.asarray(season))), "n": int(len(gain))}
+
+
+def pit_summary(values, bins: int = 10) -> dict:
+    """The PIT histogram (share of values per bin; flat = 1/bins) and its largest distance from flat in binomial standard errors (independent games assumed)."""
+    v = np.asarray(values, dtype=float)
+    h = D.pit_histogram(v, bins)
+    se = float(np.sqrt((1.0 / bins) * (1.0 - 1.0 / bins) / len(v)))
+    return {"hist": [float(x) for x in h], "max_abs_dev_se": float(np.max(np.abs(h - 1.0 / bins)) / se), "n": int(len(v))}
+
+
+def pooled_marginal_crps(rows: pd.DataFrame, scored_seasons, start: int) -> pd.DataFrame:
+    """Per-game CRPS of ONE point-forecast head turned into a predictive distribution by the same out-of-sample pool the joint model uses (plan section 7: baselines
+    and candidates on equal terms). `rows` has game_id, season, week, mu (the head's forecast) and y (the outcome), one row per game, every forecast out of sample.
+    For each scored season S the pool is the residuals y - mu of seasons start..S-1; Gaussian family: N(mu + pool mean, pool sd, ddof 1); empirical family: mu plus the pool
+    residuals as they are. Returns game_id, season, week, crps_gaussian, crps_empirical for the scored seasons, sorted by (season, game_id)."""
+    from .calibration import gaussian_crps_per_game
+    r = rows.sort_values(["season", "game_id"], kind="stable").reset_index(drop=True)
+    resid = (r["y"] - r["mu"]).to_numpy(dtype=float)
+    parts = []
+    for s in sorted(int(x) for x in scored_seasons):
+        pool = resid[((r["season"] >= start) & (r["season"] < s)).to_numpy()]
+        if len(pool) < 2:
+            raise S.Phase3ScopeError(f"season {s}: the out-of-sample pool has {len(pool)} residual(s); at least two are needed")
+        cur = r[r["season"] == s]
+        mu, y = cur["mu"].to_numpy(dtype=float), cur["y"].to_numpy(dtype=float)
+        parts.append(pd.DataFrame({"game_id": cur["game_id"].to_numpy(), "season": s, "week": cur["week"].to_numpy(),
+                                   "crps_gaussian": gaussian_crps_per_game(y, mu + pool.mean(), np.full(len(y), pool.std(ddof=1))),
+                                   "crps_empirical": D.crps_empirical(mu, np.sort(pool), y)}))
+    return pd.concat(parts, ignore_index=True)
+
+
+def equal_terms_study(d: pd.DataFrame, comparisons: dict, tune_seasons, start: int, *, n_boot: int, level: float) -> dict:
+    """Candidate against baseline CRPS on equal terms, for each named comparison {name: (target column, candidate forecast array, baseline forecast array)}; `d` carries
+    game_id, season, week and the targets, one row per game (pool and tune seasons). Both families."""
+    out = {}
+    for k, (name, (col, cand, base)) in enumerate(comparisons.items()):
+        frame = d[["game_id", "season", "week"]].assign(y=d[col].to_numpy(dtype=float))
+        c = pooled_marginal_crps(frame.assign(mu=np.asarray(cand, dtype=float)), tune_seasons, start)
+        b = pooled_marginal_crps(frame.assign(mu=np.asarray(base, dtype=float)), tune_seasons, start)
+        if not (c["game_id"].to_numpy() == b["game_id"].to_numpy()).all():
+            raise S.Phase3ScopeError("equal-terms comparison: candidate and baseline are not on the same games")
+        out[name] = {fam: paired_gain(b[f"crps_{fam}"], c[f"crps_{fam}"], c["season"], c["week"], n_boot=n_boot, level=level, seed=SEED + 40 + 2 * k + (fam == "empirical"))
+                     for fam in ("gaussian", "empirical")}
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ the distribution study
 def _season_distribution_arrays(sub: pd.DataFrame, pool: J.ResidualPool, family: str, levels, *, draws: int):
     """Per-game scores of one family on one season. `sub` has mu_m, mu_t, m, t. `es_ind` is the J3 comparator of config [independent_comparator]: the Gaussian with a
@@ -117,6 +172,8 @@ def _season_distribution_arrays(sub: pd.DataFrame, pool: J.ResidualPool, family:
             if which in ("margin", "total"):
                 out[f"is_{which}_{lvl}"] = D.interval_score(lo, hi, y, lvl)
         out[f"cov_joint_{lvl}"] = np.asarray(dist.region_contains(lvl, m, t), dtype=float)
+    for which, y in (("margin", m), ("total", t), ("home", h), ("away", a)):
+        out[f"pit_{which}"] = D.pit(dist, which, y)
     mom = dist.implied()
     out["implied_cov_ha"] = np.full(len(sub), mom["cov_home_away"])
     out["implied_corr_mt"] = np.full(len(sub), mom["corr_margin_total"])
@@ -170,6 +227,7 @@ def distribution_study(table: S.ResidualTable, scored: S.Phase3Scored, p3: Phase
             "crps_margin": float(df["crps_m"].mean()), "crps_total": float(df["crps_t"].mean()),
             "interval_score": {k: float(df[k].mean()) for k in df.columns if k.startswith("is_")},
             "coverage": coverage_block(df)}
+    res["pit"] = {f: {w: pit_summary(pg[f][f"pit_{w}"].to_numpy()) for w in ("margin", "total", "home", "away")} for f in families}
     # empirical vs Gaussian on identical games
     if set(families) == {"gaussian", "empirical"}:
         g, e = pg["gaussian"], pg["empirical"]
@@ -435,6 +493,25 @@ def run_tune_study(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, inputs: TuneInp
     study = distribution_study(table, tok, p3, draws=draws, n_boot=n_boot)
     res["distribution"] = study
     res["adoption_tune"] = adoption_check_tune(study, p3)
+
+    # --- the distribution against the baselines on equal terms (plan section 7): same families, same kind of out-of-sample pool
+    t1_win_total = t1[win_key]["total"].to_numpy()
+    res["equal_terms"] = equal_terms_study(
+        d.assign(home_pts=d["home_score"].astype(float), away_pts=d["away_score"].astype(float)),
+        {"margin: B0 vs Bm0": ("margin", d["mu_m"].to_numpy(), d["Bm0"].to_numpy()),
+         f"total: {res['total_head']} (joint model's head) vs {best_base_t}": ("total", mu_t, d[best_base_t].to_numpy()),
+         f"total: {win_key} (T1 winner) vs {best_base_t}": ("total", t1_win_total, d[best_base_t].to_numpy()),
+         f"home points: joint vs {res['best_home_baseline']}": ("home_pts", mu_h, d[res["best_home_baseline"]].to_numpy()),
+         f"away points: joint vs {res['best_away_baseline']}": ("away_pts", mu_a, d[res["best_away_baseline"]].to_numpy())},
+        tune_seasons, start, n_boot=inc, level=level)
+    tab_b = tab.assign(mu_m=d["Bm0"].to_numpy(), mu_t=d[best_base_t].to_numpy(), train_max_known_ns=known["baselines"])
+    study_b = distribution_study(S.ResidualTable.build(tab_b, pool_tok, tok), tok, p3, draws=draws, n_boot=n_boot)
+    if not (study_b["base"]["game_id"].to_numpy() == study["base"]["game_id"].to_numpy()).all():
+        raise S.Phase3ScopeError("the baseline joint study is not on the same games as the joint model's")
+    res["baseline_joint"] = {"mu_m": "Bm0", "mu_t": best_base_t, "summary": study_b["summary"], "pit": study_b["pit"], "dependence": study_b["dependence"],
+                             "energy_gain_joint_model_vs_baseline": {
+                                 f: paired_gain(study_b["per_game"][f]["es"], study["per_game"][f]["es"], study["base"]["season"], study["base"]["week"], n_boot=inc, level=level, seed=SEED + 60 + (f == "empirical"))
+                                 for f in study["per_game"]}}
 
     # --- B0 classifier (Phase 2 logistic) on the same games, for the win-probability comparison
     cls = walk_forward(inp.frame, G.b0().classifier(), tok)

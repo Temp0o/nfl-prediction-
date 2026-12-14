@@ -153,6 +153,26 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
         add("Residual variance by weeks into the season:\n")
         add(table(dep["var_by_week_bucket"]))
 
+    add("### PIT histograms (share of games per decile of the predictive CDF; flat = 0.100)\n")
+    pit_rows = []
+    for f in d["pit"]:
+        for w, v in d["pit"][f].items():
+            pit_rows.append({"family": f, "target": w, **{f"{k + 1}": x for k, x in enumerate(v["hist"])}, "max |dev| (SE)": v["max_abs_dev_se"]})
+    add(table(pit_rows, nd=3))
+    add("Scores are integers and the forecasts continuous (the empirical CDF is a step function), so mild deviations from flat at the ends are expected; the SE column assumes independent games.\n")
+    add("### Against the baselines on equal terms (plan section 7): same families, same kind of out-of-sample residual pool\n")
+    et_rows = []
+    for name, fams in res["equal_terms"].items():
+        for fam, v in fams.items():
+            et_rows.append({"comparison": name, "family": fam, "CRPS baseline": v["loss_baseline"], "CRPS candidate": v["loss_candidate"], "gain": v["mean_gain"],
+                            "CI low": v["ci_low"], "CI high": v["ci_high"], "gain %": 100 * v["relative_gain"], "seasons improved %": 100 * v["season_share_improved"]})
+    add(table(et_rows, nd=4))
+    bj = res["baseline_joint"]
+    add(f"Joint (M, T) energy score: the model against the baseline pair (Bm0, {bj['mu_t']}) with its own pool, paired on identical games:\n")
+    add(table([{"family": f, "energy baseline": v["loss_baseline"], "energy model": v["loss_candidate"], "gain": v["mean_gain"], "CI low": v["ci_low"], "CI high": v["ci_high"], "gain %": 100 * v["relative_gain"],
+                "seasons improved %": 100 * v["season_share_improved"]} for f, v in bj["energy_gain_joint_model_vs_baseline"].items()], nd=4))
+    add("Positive gain = the candidate scores lower (better). A candidate whose point forecast is the baseline's (for example when T1 does not beat the baseline on tune) shows a gain of exactly zero.\n")
+
     add("## 5. Win probability\n")
     wp = d["win_probability"]
     rows = [{"model": f"B0 margin head, {f} family", "log loss": wp[f]["logloss"], "Brier": wp[f]["brier"], "calibration slope": wp[f]["calibration"]["slope"], "intercept": wp[f]["calibration"]["intercept"]} for f in wp]

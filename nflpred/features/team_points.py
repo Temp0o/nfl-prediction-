@@ -21,7 +21,7 @@ from . import ratings
 from .pit import BuildContext, to_ns
 from .ratings import Obs, RatingSpec
 
-COLUMNS = ("mu", "eta", "o_home", "d_home", "o_away", "d_away", "n_home", "n_away", "home_pts", "away_pts", "total", "margin")
+COLUMNS = ("mu", "eta", "o_home", "d_home", "o_away", "d_away", "n_home", "n_away", "home_pts", "away_pts", "total", "margin", "fit_max_avail_ns")
 
 
 def points_spec(half_life_days: float, season_carry: float, lam: float, max_seasons_back: int = 4) -> RatingSpec:
@@ -45,7 +45,7 @@ def expected_points_table(obs: Obs, spec: RatingSpec, targets: pd.DataFrame, tid
     season = targets["season"].astype("int64").to_numpy()
     cut = to_ns(targets["cutoff_utc"])
     nt = len(targets)
-    cols = {c: np.full(nt, np.nan) for c in ("mu", "eta", "o_home", "d_home", "o_away", "d_away", "n_home", "n_away")}
+    cols = {c: np.full(nt, np.nan) for c in ("mu", "eta", "o_home", "d_home", "o_away", "d_away", "n_home", "n_away", "fit_max_avail_ns")}
     for kav, rows in ratings.group_targets(obs, targets):
         if kav == 0:
             continue
@@ -57,6 +57,7 @@ def expected_points_table(obs: Obs, spec: RatingSpec, targets: pd.DataFrame, tid
         if not keep.any():
             continue
         f = ratings.fit_offdef(obs.a[sl][keep], obs.b[sl][keep], obs.h[sl][keep], obs.y[sl][keep], w[keep], n, spec.lam)
+        cols["fit_max_avail_ns"][rows] = float(obs.avail_ns[sl][keep].max())      # MEASURED: the latest availability time of any result the fit used
         cols["mu"][rows], cols["eta"][rows] = f["mu"], f["eta"]
         cols["o_home"][rows], cols["d_home"][rows] = f["o"][hi[rows]], f["d"][hi[rows]]
         cols["o_away"][rows], cols["d_away"][rows] = f["o"][ai[rows]], f["d"][ai[rows]]

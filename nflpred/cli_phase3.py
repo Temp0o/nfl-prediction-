@@ -18,6 +18,11 @@ def register(sub) -> None:
     g.add_argument("--snapshot", required=True)
     g.add_argument("--model", required=True, help="model_id of a saved artifact")
     g.set_defaults(fn=cmd_g1_report)
+    t = ps.add_parser("tune-study", help="S5: baselines, T1 grid, B0 margin, joint distribution and dependence on the TUNE window only (2009-2015); writes the G3 report. "
+                                          "The confirm window is never touched.")
+    t.add_argument("--placebos", type=int, default=None, help="margin placebo permutations (default: config [placebo] margin_permutations)")
+    t.add_argument("--placebos-total", type=int, default=None, help="totals placebo permutations (default: config [placebo] totals_permutations)")
+    t.set_defaults(fn=cmd_tune_study)
 
 
 def _setup(a, cfg):
@@ -66,4 +71,13 @@ def cmd_g1_report(a, cfg) -> int:
                                                          "model_id": art.model_id, "rows": rows}, indent=1, sort_keys=True))
     print(text)
     print(f"wrote {out / 'g1_report.md'} and {out / 'g1_provisional.json'}")
+    return 0
+
+
+def cmd_tune_study(a, cfg) -> int:
+    from .evaluation import phase3_report as R
+    from .features.config import load_phase2_config
+    from .phase3_config import load_phase3_config
+    res = R.run_and_write(cfg, load_phase2_config(), load_phase3_config(), n_placebo=a.placebos, n_placebo_total=a.placebos_total)
+    print(f"tune study complete: report and results in {res['report_dir']} (run {res['run_id']}); the confirm window was not touched")
     return 0

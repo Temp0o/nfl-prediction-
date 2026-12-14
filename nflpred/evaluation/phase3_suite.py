@@ -1,0 +1,476 @@
+"""Phase 3 evaluation drivers (docs/PHASE3_PLAN.md sections 6, 7 and 14, S5): heads, baselines, T1 tuning, the joint-distribution study.
+
+Everything here is computed from walk-forward, out-of-sample predictions. The tune study loads data through the tune window's last season only, so nothing
+after it can reach a feature, rating, baseline or residual pool by construction. The market is read in `phase3_report` (benchmark only); nothing in this
+module reads it."""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from ..config import Config
+from ..features.config import Phase2Cfg
+from ..models import game_model as G
+from ..models import joint as J
+from ..phase3_config import Phase3Cfg
+from . import distribution as D
+from . import phase3_splits as S
+from .bootstrap import mean_ci
+from .calibration import calibration_slope_intercept
+from .independent import product_energy_per_game
+from .metrics import brier_per_game, logloss_per_game
+from .multiplicity import season_improvement_share
+
+SEED = 20261214
+
+
+def _clusters(season, week) -> np.ndarray:
+    return (pd.Series(np.asarray(season)).astype(str) + "-" + pd.Series(np.asarray(week)).astype(str)).to_numpy()
+
+
+# ------------------------------------------------------------------------------------------------ the B0 margin head, walked forward
+def b0_margin_walk(frame: pd.DataFrame, seasons, spec: G.LadderSpec | None = None, avail_ns: pd.Series | None = None) -> pd.DataFrame:
+    """The frozen B0 ridge margin head (`GaussianLinear(10)` on the six B0 features), fitted on every season before S and predicted on season S, for each S in
+    `seasons` (warm-up and scored alike: this module holds no authorisation, the caller decides which rows may be reported).
+
+    `avail_ns` (game_id -> the time, in ns UTC, at which that game's result became available) makes the walk MEASURE what it used: `train_max_known_ns` is the latest
+    availability time of any result in the fitting set, for the residual table's out-of-sample check. Without it the column is not produced.
+
+    Same fitting rule as `regression.walk_forward_regression`, which is checked against this function on the scored seasons."""
+    spec = spec or G.b0()
+    reg = spec.regression()
+    feats = list(reg.features)
+    d = frame[frame[reg.target].notna()]
+    parts = []
+    for s in seasons:
+        train, test = d[d["season"] < s], d[d["season"] == s]
+        if train.empty or test.empty:
+            raise S.Phase3ScopeError(f"B0 walk, season {s}: need prior-season training data and games to predict")
+        model = reg.factory()
+        model.fit(train[feats], train[reg.target])
+        part = pd.DataFrame({"game_id": test["game_id"].to_numpy(), "season": int(s), "week": test["week"].to_numpy(),
+                             "mu_m": np.asarray(model.predict(test[feats]), dtype=float), "m": test["margin"].to_numpy(dtype=float),
+                             "t": test["total"].to_numpy(dtype=float)})
+        if avail_ns is not None:
+            known = train["game_id"].map(avail_ns)
+            if known.isna().any():
+                raise S.Phase3ScopeError(f"B0 walk, season {s}: {int(known.isna().sum())} training result(s) have no availability time; the walk cannot be shown to be out of sample")
+            part["train_max_known_ns"] = int(known.astype("int64").max())
+        parts.append(part)
+    return pd.concat(parts, ignore_index=True)
+
+
+# ------------------------------------------------------------------------------------------------ point-forecast comparison
+def rmse_by_season(y, pred, season) -> dict:
+    y, p, s = np.asarray(y, dtype=float), np.asarray(pred, dtype=float), np.asarray(season)
+    per = {int(k): float(np.sqrt(np.mean((y[s == k] - p[s == k]) ** 2))) for k in sorted(set(s.tolist()))}
+    return {"rmse": float(np.sqrt(np.mean((y - p) ** 2))), "mae": float(np.mean(np.abs(y - p))), "n": int(len(y)), "per_season": per}
+
+
+def paired_rmse_gain(y, base, cand, season, week, *, n_boot: int, level: float, seed: int) -> dict:
+    """Candidate vs baseline on identical games. Positive `gain` = the candidate's mean squared error is lower. Also the paired cluster-bootstrap CI of the
+    squared-error difference, the share of seasons the candidate improved, and the RMSE of each."""
+    y, b, c = (np.asarray(a, dtype=float) for a in (y, base, cand))
+    sq_diff = (y - b) ** 2 - (y - c) ** 2                      # > 0 where the candidate is closer
+    ci = mean_ci(sq_diff, _clusters(season, week), n_boot=n_boot, level=level, seed=seed)
+    return {"rmse_base": float(np.sqrt(np.mean((y - b) ** 2))), "rmse_cand": float(np.sqrt(np.mean((y - c) ** 2))),
+            "mse_gain": ci["value"], "mse_gain_ci_low": ci["ci_low"], "mse_gain_ci_high": ci["ci_high"],
+            "season_share_improved": float(season_improvement_share(-sq_diff, np.asarray(season))), "n": int(len(y))}
+
+
+def pick_best_baseline(rmses: dict[str, float]) -> str:
+    """The baseline with the lowest tune RMSE; an exact tie goes to the earlier-listed (simpler) one."""
+    return min(rmses, key=lambda k: (round(rmses[k], 9), list(rmses).index(k)))
+
+
+def t1_grid_specs(p3: Phase3Cfg, max_seasons_back: int = 4) -> list:
+    from ..features import team_points as TP
+    g = p3.raw["t1_grid"]
+    return [TP.points_spec(h, c, l, max_seasons_back) for h in g["half_life_days"] for c in g["season_carry"] for l in g["lambda"]]
+
+
+def spec_key(spec) -> str:
+    return f"T1(hl={int(spec.half_life_days)},carry={spec.season_carry:g},lam={spec.lam:g})"
+
+
+# ------------------------------------------------------------------------------------------------ the distribution study
+def _season_distribution_arrays(sub: pd.DataFrame, pool: J.ResidualPool, family: str, levels, *, draws: int):
+    """Per-game scores of one family on one season. `sub` has mu_m, mu_t, m, t. `es_ind` is the J3 comparator of config [independent_comparator]: the Gaussian with a
+    diagonal covariance, or the exact product of the pool's two marginals for the empirical family."""
+    dist = J.build(sub["mu_m"].to_numpy(), sub["mu_t"].to_numpy(), pool, family, joint_released=True)       # released INTERNALLY: this scores J2, it is not an output
+    m, t = sub["m"].to_numpy(dtype=float), sub["t"].to_numpy(dtype=float)
+    h, a = (t + m) / 2.0, (t - m) / 2.0
+    if isinstance(dist.family, J.GaussianFamily):
+        es_ind = D.EnergyScorer(D.independent_comparator(dist.family), draws=draws, seed=SEED).per_game(dist.mu_m, dist.mu_t, m, t)
+    else:
+        es_ind = product_energy_per_game(pool.r_m, pool.r_t, m - dist.mu_m, t - dist.mu_t)
+    out = {"es": D.EnergyScorer(dist.family, draws=draws, seed=SEED).per_game(dist.mu_m, dist.mu_t, m, t), "es_ind": es_ind,
+           "crps_m": D.crps_marginal(dist, "margin", m), "crps_t": D.crps_marginal(dist, "total", t),
+           "p_home": dist.p_home_win()}
+    for lvl in levels:
+        for which, y in (("margin", m), ("total", t), ("home", h), ("away", a)):
+            lo, hi = dist.interval(which, lvl)
+            out[f"cov_{which}_{lvl}"] = D.covered(lo, hi, y)
+            if which in ("margin", "total"):
+                out[f"is_{which}_{lvl}"] = D.interval_score(lo, hi, y, lvl)
+        out[f"cov_joint_{lvl}"] = np.asarray(dist.region_contains(lvl, m, t), dtype=float)
+    mom = dist.implied()
+    out["implied_cov_ha"] = np.full(len(sub), mom["cov_home_away"])
+    out["implied_corr_mt"] = np.full(len(sub), mom["corr_margin_total"])
+    return out
+
+
+def distribution_study(table: S.ResidualTable, scored: S.Phase3Scored, p3: Phase3Cfg, *, draws: int | None = None, n_boot: int | None = None,
+                       families=("gaussian", "empirical"), comparison: str | None = None) -> dict:
+    """Section 6 on the scored seasons of `scored`: for each season S the pool is the expanding out-of-sample pool of seasons start..S-1; both families are
+    scored on identical games. Returns per-game arrays (`per_game[family]`), summaries, the empirical-vs-Gaussian comparison, the J1-J4 gate readings and the
+    dependence report of the scored seasons' own out-of-sample residuals."""
+    draws = int(draws or p3.raw["energy_score"]["gaussian_draws"])
+    n_boot = int(n_boot or p3.raw["inference"]["bootstrap_n"])
+    level = float(p3.raw["inference"]["ci_level"])
+    levels = [float(x) for x in p3.raw["coverage"]["levels"]]
+    pooled_tol, season_tol = float(p3.raw["coverage"]["pooled_tolerance_se"]), float(p3.raw["coverage"]["season_tolerance_se"])
+    start = int(p3.raw["residual_pool"]["start_season"])
+    rows = table.scored_rows(scored, comparison).sort_values(["season", "game_id"], kind="stable").reset_index(drop=True)
+    seasons = sorted(rows["season"].unique().tolist())
+    per_game = {f: [] for f in families}
+    for s in seasons:
+        sub = rows[rows["season"] == s]
+        pool = table.pool_for(int(s), start)
+        for f in families:
+            arrs = _season_distribution_arrays(sub, pool, f, levels, draws=draws)
+            per_game[f].append(pd.DataFrame({"game_id": sub["game_id"].to_numpy(), "season": s, "week": sub["week"].to_numpy(), **arrs}))
+    pg = {f: pd.concat(v, ignore_index=True) for f, v in per_game.items()}
+    base = rows[["game_id", "season", "week", "mu_m", "mu_t", "m", "t"]].reset_index(drop=True)
+    for f in families:
+        assert (pg[f]["game_id"].to_numpy() == base["game_id"].to_numpy()).all()
+    groups = _clusters(base["season"], base["week"])
+    res: dict = {"seasons": seasons, "n": int(len(base)), "levels": levels, "draws": draws, "per_game": pg, "base": base, "pool_sizes": {
+        int(s): int(table.pool_for(int(s), start).n) for s in seasons}}
+
+    def coverage_block(df: pd.DataFrame) -> dict:
+        blk = {}
+        for which in ("margin", "total", "home", "away", "joint"):
+            for lvl in levels:
+                col = f"cov_{which}_{lvl}"
+                z_pool = D.coverage_z(df[col], lvl)
+                per = {int(k): D.coverage_z(g[col], lvl) for k, g in df.groupby("season")}
+                blk[f"{which}_{lvl}"] = {"coverage": float(df[col].mean()), "z_pooled": z_pool, "pooled_ok": abs(z_pool) <= pooled_tol,
+                                         "z_by_season": per, "seasons_ok": all(abs(z) <= season_tol for z in per.values())}
+        return blk
+
+    res["summary"] = {}
+    for f in families:
+        df = pg[f]
+        res["summary"][f] = {
+            "energy": float(df["es"].mean()), "energy_independent": float(df["es_ind"].mean()),
+            "crps_margin": float(df["crps_m"].mean()), "crps_total": float(df["crps_t"].mean()),
+            "interval_score": {k: float(df[k].mean()) for k in df.columns if k.startswith("is_")},
+            "coverage": coverage_block(df)}
+    # empirical vs Gaussian on identical games
+    if set(families) == {"gaussian", "empirical"}:
+        g, e = pg["gaussian"], pg["empirical"]
+        diff = g["es"].to_numpy() - e["es"].to_numpy()                       # > 0: the empirical family has the lower (better) energy score
+        ci = mean_ci(diff, groups, n_boot=n_boot, level=level, seed=SEED)
+        rel = ci["value"] / float(g["es"].mean())
+        dist_cov = lambda df: float(np.mean([abs(df[f"cov_{w}_{l}"].mean() - l) for w in ("margin", "total") for l in levels]))
+        res["empirical_vs_gaussian"] = {
+            "relative_energy_reduction": rel, "diff_ci": ci, "season_share_improved": float(season_improvement_share(-diff, base["season"].to_numpy())),
+            "crps_margin_diff": float(g["crps_m"].mean() - e["crps_m"].mean()), "crps_total_diff": float(g["crps_t"].mean() - e["crps_t"].mean()),
+            "coverage_distance_gaussian": dist_cov(g), "coverage_distance_empirical": dist_cov(e),
+            "by_season": {int(k): float((g.loc[g.season == k, "es"].mean() - e.loc[e.season == k, "es"].mean()) / g.loc[g.season == k, "es"].mean()) for k in seasons}}
+    # J3: dependence-preserving joint vs independent marginals, per family
+    j3 = {}
+    for f in families:
+        d3 = pg[f]["es_ind"].to_numpy() - pg[f]["es"].to_numpy()               # > 0: keeping the dependence helps
+        ci3 = mean_ci(d3, groups, n_boot=n_boot, level=level, seed=SEED + 7)
+        j3[f] = {"mean_gain": ci3["value"], "ci_low": ci3["ci_low"], "ci_high": ci3["ci_high"], "relative_gain": ci3["value"] / float(pg[f]["es"].mean()),
+                 "season_share_improved": float(season_improvement_share(-d3, base["season"].to_numpy())), "point_estimate_ok": bool(ci3["value"] >= 0.0)}
+    res["j3"] = j3
+    # the dependence report of the scored seasons' own residuals, and J4
+    r_m, r_t = (base["m"] - base["mu_m"]).to_numpy(), (base["t"] - base["mu_t"]).to_numpy()
+    dep = D.dependence_report(r_m, r_t, groups, mu_t=base["mu_t"].to_numpy(), week=base["week"].to_numpy(), n_boot=n_boot, level=level, seed=SEED + 11)
+    res["dependence"] = dep
+    implied = float(pg[families[0]]["implied_cov_ha"].mean())
+    ci_cov = dep["cov_home_away"]
+    res["j4"] = {"implied_cov_ha": implied, "observed_cov_ha": ci_cov["value"], "ci_low": ci_cov["ci_low"], "ci_high": ci_cov["ci_high"],
+                 "inside": bool(ci_cov["ci_low"] <= implied <= ci_cov["ci_high"])}
+    res["j1"] = {f: {w: {str(l): {"pooled_ok": res["summary"][f]["coverage"][f"{w}_{l}"]["pooled_ok"], "seasons_ok": res["summary"][f]["coverage"][f"{w}_{l}"]["seasons_ok"]}
+                         for l in levels} for w in ("home", "away")} for f in families}
+    res["j2"] = {f: {str(l): {"pooled_ok": res["summary"][f]["coverage"][f"joint_{l}"]["pooled_ok"], "seasons_ok": res["summary"][f]["coverage"][f"joint_{l}"]["seasons_ok"]}
+                     for l in levels} for f in families}
+    # win probability (ties excluded, as in the Phase 2 classifier path)
+    nt = (base["m"] != 0).to_numpy()
+    y_win = (base["m"].to_numpy() > 0).astype(float)
+    res["win_probability"] = {}
+    for f in families:
+        p = np.clip(pg[f]["p_home"].to_numpy(), 1e-6, 1 - 1e-6)
+        ll = logloss_per_game(y_win[nt], p[nt])
+        res["win_probability"][f] = {"logloss": float(ll.mean()), "brier": float(brier_per_game(y_win[nt], p[nt]).mean()), "n": int(nt.sum()),
+                                     "calibration": calibration_slope_intercept(y_win[nt], p[nt]), "p": p, "y": y_win, "non_tie": nt}
+    return res
+
+
+def adoption_check_tune(res: dict, p3: Phase3Cfg) -> dict:
+    """Tune-stage reading of the section 6.3 adoption rule. The rule needs the tune AND the confirm window; this reports only what tune says (confirm is not touched)."""
+    d = p3.raw["distribution"]
+    ev = res["empirical_vs_gaussian"]
+    return {"relative_reduction": ev["relative_energy_reduction"], "meets_gain": bool(ev["relative_energy_reduction"] >= float(d["adoption_min_relative_gain"])),
+            "season_share": ev["season_share_improved"], "meets_season_share": bool(ev["season_share_improved"] >= float(d["adoption_min_season_share"])),
+            "crps_not_worse": bool(ev["crps_margin_diff"] >= 0 and ev["crps_total_diff"] >= 0),
+            "coverage_not_worse": bool(ev["coverage_distance_empirical"] <= ev["coverage_distance_gaussian"]),
+            "note": "tune-stage reading only; adoption needs the confirm window as well (sections 6.3, 14: G3 first), so the default stays Gaussian"}
+
+
+def json_ready(obj):
+    """Make a result tree JSON-serialisable (numpy, DataFrame, keys)."""
+    if isinstance(obj, dict):
+        return {str(k): json_ready(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [json_ready(v) for v in obj]
+    if isinstance(obj, (np.floating, float)):
+        return None if not np.isfinite(obj) else float(obj)
+    if isinstance(obj, (np.integer,)):
+        return int(obj)
+    if isinstance(obj, (np.bool_, bool)):
+        return bool(obj)
+    if isinstance(obj, np.ndarray):
+        return None
+    if isinstance(obj, pd.DataFrame):
+        return None
+    return obj
+
+
+# ------------------------------------------------------------------------------------------------ the tune study (S5): data through the tune window only
+@dataclass
+class TuneInputs:
+    last_season: int
+    dim_game: pd.DataFrame
+    ctx: object
+    tidx: dict
+    frame: pd.DataFrame           # B0 features + labels, all played games through last_season
+    frame_hash: str
+    targets: pd.DataFrame         # played games of the pool and tune seasons: the rows every head is evaluated on
+    avail_ns: pd.Series           # game_id -> when that game's result became available (ns UTC), for the measured out-of-sample check
+
+
+def load_tune_inputs(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, dim_game: pd.DataFrame | None = None, team_game: pd.DataFrame | None = None) -> TuneInputs:
+    """The Phase 1 tables are read from disk whole and CUT at the tune window's last season immediately, BEFORE any feature, rating, baseline or pool is built: nothing
+    after that season reaches a number in the study."""
+    from ..features import pit, ratings
+    from ..features.availability import PHASE1_RULE
+    from . import phase2_suite as P2S
+    from . import rating_study as RS
+    last = p2.window("tune")[1]
+    if dim_game is None or team_game is None:
+        dim_game, team_game = RS.load_inputs(cfg)
+    dg = dim_game[dim_game["season"].astype("int64") <= last].reset_index(drop=True)
+    tg = team_game[team_game["game_id"].isin(dg["game_id"])]
+    assert int(dg["season"].max()) == last
+    frame, fh = P2S.build_frame(cfg, p2, dg, tg, cutoff="final", last_season=last, groups=["elo", "context"])
+    ctx = pit.make_context(dg, "final", p2, cfg.asof, PHASE1_RULE, team_game=tg)
+    tidx = ratings.team_index(dg)
+    start = int(p3.raw["residual_pool"]["start_season"])
+    t = ctx.targets
+    keep = t["game_id"].isin(ctx.history["game_id"]) & (t["season"].astype("int64") >= start) & (t["season"].astype("int64") <= last)
+    avail = pd.Series(pit.to_ns(ctx.history["score_available_at"]), index=ctx.history["game_id"].to_numpy())
+    return TuneInputs(last, dg, ctx, tidx, frame, fh, t[keep].reset_index(drop=True), avail)
+
+
+def variants_path(cfg: Config):
+    return cfg.paths.experiments / "phase3" / "variants_log.jsonl"
+
+
+def log_variants(cfg: Config, entry: dict):
+    """Append-only count of every variant scored in Phase 3 (the counter continues Phase 2's 86; R2: the number of experiments is part of the evidence)."""
+    from ..provenance import utc_now_iso
+    path = variants_path(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as f:
+        f.write(json.dumps({"ts": utc_now_iso(), **entry}, sort_keys=True) + "\n")
+    return path
+
+
+def total_variants(cfg: Config) -> int:
+    from . import phase2_suite as P2S
+    p = variants_path(cfg)
+    return P2S.total_variants(cfg) + (sum(json.loads(line)["n_variants"] for line in p.read_text().splitlines() if line.strip()) if p.exists() else 0)
+
+
+def _score_heads(y: pd.DataFrame, heads: dict[str, np.ndarray], tune_mask: np.ndarray, target: str) -> dict:
+    return {k: rmse_by_season(y.loc[tune_mask, target], v[tune_mask], y.loc[tune_mask, "season"]) for k, v in heads.items()}
+
+
+def run_tune_study(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, inputs: TuneInputs | None = None, n_placebo: int | None = None, n_placebo_total: int | None = None,
+                   draws: int | None = None, n_boot: int | None = None) -> dict:
+    """The S5 study on the tune window (2009-2015) with warm-up pool seasons 2003-2008. Authorisation is logged BEFORE anything is scored. The confirm window,
+    validation, contaminated and live seasons are never loaded."""
+    from ..features import points_baselines as PB
+    from ..features import ratings as R
+    from ..features import team_points as TP
+    from ..features.pit import to_ns
+    from .rating_study import grid_edges, pick_best
+    from .regression import walk_forward_regression
+    from .walkforward import walk_forward
+
+    inc = int(p3.raw["inference"]["bootstrap_n"]) if n_boot is None else int(n_boot)
+    level = float(p3.raw["inference"]["ci_level"])
+    n_placebo = int(p3.raw["placebo"]["margin_permutations"]) if n_placebo is None else int(n_placebo)
+    n_placebo_total = int(p3.raw["placebo"]["totals_permutations"]) if n_placebo_total is None else int(n_placebo_total)
+    start = int(p3.raw["residual_pool"]["start_season"])
+    last_tune = p2.window("tune")[1]
+    if inputs is not None and (inputs.last_season != last_tune or int(inputs.targets["season"].max()) > last_tune or int(inputs.frame["season"].max()) > last_tune
+                               or int(inputs.dim_game["season"].max()) > last_tune or int(inputs.ctx.history["season"].max()) > last_tune):
+        raise S.Phase3ScopeError(f"the study inputs reach beyond the tune window's last season {last_tune}; the confirm window and later seasons may not enter the tune study")
+    tok = S.authorize(cfg, p2, p3, "tune", reason="phase 3 S5 tune study: baselines, T1 grid, B0 margin, joint distribution, dependence")
+    pool_tok = S.authorize_pool(cfg, p2, p3, reason="phase 3 S5: warm-up seasons as residual-pool members only")
+    inp = inputs or load_tune_inputs(cfg, p2, p3)
+    tune_seasons, pool_seasons = list(tok.seasons), list(pool_tok.seasons)
+    res: dict = {"tune_seasons": tune_seasons, "pool_seasons": pool_seasons, "frame_hash": inp.frame_hash, "last_season_loaded": inp.last_season, "n_boot": inc}
+
+    # --- B0 margin head, walked forward (warm-up and tune), checked against the Phase 2 walk-forward on the tune seasons
+    b0 = b0_margin_walk(inp.frame, pool_seasons + tune_seasons, avail_ns=inp.avail_ns)
+    chk = walk_forward_regression(inp.frame, G.b0().regression(), tok)
+    m = b0[b0["season"].isin(tune_seasons)].merge(chk[["game_id", "yhat"]], on="game_id", validate="1:1")
+    res["b0_walk_matches_phase2"] = bool(np.allclose(m["mu_m"], m["yhat"], atol=1e-9)) and len(m) == len(chk)
+    assert res["b0_walk_matches_phase2"], "the Phase 3 B0 walk differs from the Phase 2 walk-forward"
+
+    # --- the frame all heads are joined on
+    base = inp.targets[["game_id", "season", "week", "cutoff_utc"]].copy()
+    base["season"] = base["season"].astype("int64")
+    base["cutoff_ns"] = to_ns(base["cutoff_utc"])
+    lab = inp.frame[["game_id", "home_score", "away_score", "margin", "total"]]
+    d = (base.drop(columns=["cutoff_utc"]).merge(lab, on="game_id", validate="1:1")
+         .merge(b0[["game_id", "mu_m", "train_max_known_ns"]].rename(columns={"train_max_known_ns": "b0_known_ns"}), on="game_id", how="left", validate="1:1"))
+    bl = PB.baseline_table(inp.ctx, inp.targets)
+    d = d.merge(bl.reset_index().rename(columns={"index": "game_id", "fit_max_avail_ns": "base_known_ns"}), on="game_id", validate="1:1")
+    specs = t1_grid_specs(p3)
+    obs = TP.points_observations(inp.ctx, inp.tidx)
+    R.assert_fit_uses_only_available(obs, inp.ctx.targets)
+    t1 = {spec_key(sp): TP.expected_points_table(obs, sp, inp.targets, inp.tidx).reindex(d["game_id"]).reset_index(drop=True) for sp in specs}
+    d = d.reset_index(drop=True)
+    assert d["mu_m"].notna().all() and all(np.isfinite(v["total"]).all() for v in t1.values()), "a head is missing for some games"
+    tune = d["season"].isin(tune_seasons).to_numpy()
+    res["n_tune_games"] = int(tune.sum())
+    yy = lambda col: d.loc[tune, col]
+
+    # --- margin
+    res["margin"] = _score_heads(d, {"Bm0": d["Bm0"].to_numpy(), "B0": d["mu_m"].to_numpy()}, tune, "margin")
+    res["margin_B0_vs_Bm0"] = paired_rmse_gain(yy("margin"), yy("Bm0"), yy("mu_m"), yy("season"), yy("week"), n_boot=inc, level=level, seed=SEED)
+
+    # --- total: baselines, T1 grid, winner, T2 gate
+    tot_base = {k: d[k].to_numpy() for k in ("Bt0", "Bt1", "Bt2")}
+    tot_t1 = {k: v["total"].to_numpy() for k, v in t1.items()}
+    res["total_baselines"] = _score_heads(d, tot_base, tune, "total")
+    res["total_t1_grid"] = _score_heads(d, tot_t1, tune, "total")
+    best_base_t = pick_best_baseline({k: v["rmse"] for k, v in res["total_baselines"].items()})
+    grid = pd.DataFrame([{"key": spec_key(sp), "half_life_days": sp.half_life_days, "season_carry": sp.season_carry, "lam": sp.lam,
+                          "rmse": res["total_t1_grid"][spec_key(sp)]["rmse"]} for sp in specs])
+    best = pick_best(grid)
+    res["t1_grid_table"] = grid.to_dict("records")
+    res["t1_winner"] = {k: (best[k].item() if hasattr(best[k], "item") else best[k]) for k in ("key", "half_life_days", "season_carry", "lam", "rmse")}
+    res["t1_grid_edges"] = grid_edges(grid, best)
+    win_key = str(best["key"])
+    win_spec = next(sp for sp in specs if spec_key(sp) == win_key)
+    res["best_total_baseline"] = best_base_t
+    res["total_t1_vs_best_baseline"] = paired_rmse_gain(yy("total"), yy(best_base_t), t1[win_key].loc[tune, "total"], yy("season"), yy("week"), n_boot=inc, level=level, seed=SEED + 1)
+    g = res["total_t1_vs_best_baseline"]
+    need = float(p3.raw["inference"]["min_season_consistency"])
+    res["t2_gate"] = {"t1_beats_best_baseline_point_estimate": bool(g["rmse_cand"] < g["rmse_base"]), "season_share_improved": g["season_share_improved"],
+                      "season_share_required": need, "met": bool(g["rmse_cand"] < g["rmse_base"] and g["season_share_improved"] >= need)}
+    use_t1 = bool(g["rmse_cand"] < g["rmse_base"])                                      # total_mean_rule: decided here, on tune, never revisited
+    res["total_head"] = win_key if use_t1 else best_base_t
+    mu_t = t1[win_key]["total"].to_numpy() if use_t1 else d[best_base_t].to_numpy()
+    total_known = t1[win_key]["fit_max_avail_ns"].to_numpy() if use_t1 else d["base_known_ns"].to_numpy()
+    res["t1_margin_diagnostic"] = rmse_by_season(yy("margin"), t1[win_key].loc[tune, "margin"], yy("season"))
+
+    # --- home / away points: baselines, and the joint model's derived H and A
+    mu_h, mu_a = (mu_t + d["mu_m"].to_numpy()) / 2.0, (mu_t - d["mu_m"].to_numpy()) / 2.0
+    for side, col, b0name, b1name, mu in (("home", "home_score", "Bh0", "Bh1", mu_h), ("away", "away_score", "Ba0", "Ba1", mu_a)):
+        res[f"{side}_baselines"] = _score_heads(d, {b0name: d[b0name].to_numpy(), b1name: d[b1name].to_numpy()}, tune, col)
+        bb = pick_best_baseline({k: v["rmse"] for k, v in res[f"{side}_baselines"].items()})
+        res[f"best_{side}_baseline"] = bb
+        res[f"{side}_joint"] = rmse_by_season(yy(col), mu[tune], yy("season"))
+        res[f"{side}_joint_vs_best_baseline"] = paired_rmse_gain(yy(col), yy(bb), mu[tune], yy("season"), yy("week"), n_boot=inc, level=level, seed=SEED + (2 if side == "home" else 3))
+    res["n_heads_scored"] = 2 + len(tot_base) + len(tot_t1) + 4
+    res["variants_counted"] = {"baselines": 8, "t1_configs": len(specs), "distribution_families": 2}
+
+    # --- the residual table: MEASURED availability of everything each forecast used, against each game's cutoff
+    tab = d[["game_id", "season", "week", "cutoff_ns"]].copy()
+    tab["mu_m"], tab["mu_t"] = d["mu_m"].to_numpy(), mu_t
+    tab["m"], tab["t"] = d["margin"].to_numpy(dtype=float), d["total"].to_numpy(dtype=float)
+    tab["train_max_known_ns"] = np.maximum(d["b0_known_ns"].to_numpy(dtype=float), total_known).astype("int64")      # the margin head and the total head both feed M and T
+    table = S.ResidualTable.build(tab, pool_tok, tok)
+    res["residual_pool_sizes"] = {int(s): int(table.pool_for(int(s), start).n) for s in tune_seasons}
+    study = distribution_study(table, tok, p3, draws=draws, n_boot=n_boot)
+    res["distribution"] = study
+    res["adoption_tune"] = adoption_check_tune(study, p3)
+
+    # --- B0 classifier (Phase 2 logistic) on the same games, for the win-probability comparison
+    cls = walk_forward(inp.frame, G.b0().classifier(), tok)
+    cmp = cls.merge(d[["game_id"]], on="game_id")
+    res["b0_classifier"] = {"logloss": float(logloss_per_game(cmp["y"], cmp["p"]).mean()), "brier": float(brier_per_game(cmp["y"], cmp["p"]).mean()), "n": int(len(cmp)),
+                            "calibration": calibration_slope_intercept(cmp["y"].to_numpy(), cmp["p"].to_numpy())}
+
+    # --- shuffled-outcome placebos (section 7.1, 13)
+    res["placebo"] = placebo_study(inp, d, tune_seasons, win_spec, best_base_t, real_margin_gain=res["margin_B0_vs_Bm0"]["mse_gain"], real_total_gain=g["mse_gain"],
+                                   n_margin=n_placebo, n_total=n_placebo_total)
+    res["per_game"] = d.assign(**{"mu_t": mu_t, "mu_h": mu_h, "mu_a": mu_a}).loc[tune].reset_index(drop=True)
+    res["residual_table"] = table
+    res["authorisation"] = {"tune_token": tok, "pool_token": pool_tok}
+    return res
+
+
+# ------------------------------------------------------------------------------------------------ placebos
+def permuted_context(ctx, seed: int):
+    """The build context with every season's (home score, away score) PAIRS permuted among that season's games in the HISTORY: ratings, baselines and the labels of the
+    placebo are all rebuilt from the permuted results, so a head that has no information left must show no gain."""
+    import dataclasses
+
+    from . import phase3_placebo as PL
+    h = ctx.history
+    perm = PL.permute_score_pairs(h[["game_id", "season", "home_score", "away_score"]], seed=seed)
+    hist = h.copy()
+    hist["home_score"], hist["away_score"] = perm["home_score"].to_numpy(), perm["away_score"].to_numpy()
+    return dataclasses.replace(ctx, history=hist)
+
+
+def totals_placebo_gain(inp: TuneInputs, tune_seasons, spec, base_col: str, seed: int) -> float:
+    """Mean squared-error gain of the T1 winner over the best baseline on ONE permutation of the results: both heads are rebuilt from the permuted history and scored
+    against the permuted outcomes of the tune games."""
+    from ..features import points_baselines as PB
+    from ..features import team_points as TP
+    ctx = permuted_context(inp.ctx, seed)
+    tt = inp.targets[inp.targets["season"].isin(tune_seasons)].reset_index(drop=True)
+    obs = TP.points_observations(ctx, inp.tidx)
+    t1 = TP.expected_points_table(obs, spec, tt, inp.tidx)["total"].to_numpy()
+    bl = PB.baseline_table(ctx, tt)[base_col].to_numpy()
+    h = ctx.history.set_index("game_id").loc[tt["game_id"]]
+    y = (h["home_score"] + h["away_score"]).to_numpy(dtype=float)
+    return float(np.mean((y - bl) ** 2 - (y - t1) ** 2))
+
+
+def margin_placebo_gain(frame: pd.DataFrame, base: pd.DataFrame, tune_seasons, seed: int) -> float:
+    """B0 refitted on permuted labels against the constant (Bm0, which a within-season permutation leaves unchanged), on the tune games."""
+    from . import phase3_placebo as PL
+    fr = PL.permute_score_pairs(frame[["game_id", "season", "week", "home_score", "away_score"] + list(G.B0_FEATURES)].copy(), seed=seed)
+    w = b0_margin_walk(fr, tune_seasons)
+    dd = w.merge(base[["game_id", "Bm0"]], on="game_id", validate="1:1")
+    return float(np.mean((dd["m"] - dd["Bm0"]) ** 2 - (dd["m"] - dd["mu_m"]) ** 2))
+
+
+def _placebo_summary(vals, real: float) -> dict:
+    v = np.asarray(vals, dtype=float)
+    return {"real_mse_gain": float(real), "placebo_mean": float(v.mean()), "placebo_p95": float(np.quantile(v, 0.95)), "placebo_max": float(v.max()),
+            "share_placebo_ge_real": float(np.mean(v >= real)), "n": int(len(v))}
+
+
+def placebo_study(inp: TuneInputs, d: pd.DataFrame, tune_seasons, win_spec, best_base_t: str, *, real_margin_gain: float, real_total_gain: float,
+                  n_margin: int, n_total: int) -> dict:
+    """The tune-window placebos: B0 vs the constant on permuted labels, and the T1 winner vs the best total baseline with both REBUILT from permuted history."""
+    pm = [margin_placebo_gain(inp.frame, d, tune_seasons, SEED + 1000 + k) for k in range(n_margin)]
+    pt = [totals_placebo_gain(inp, tune_seasons, win_spec, best_base_t, SEED + 2000 + k) for k in range(n_total)]
+    return {"n": n_margin, "n_total": n_total, "margin_B0_vs_Bm0": _placebo_summary(pm, real_margin_gain), "total_T1_vs_best_baseline": _placebo_summary(pt, real_total_gain)}

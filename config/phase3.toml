@@ -80,3 +80,56 @@ comparisons = [
   "distribution_empirical_vs_gaussian_energy",
   "joint_dependence_vs_independent_energy",
 ]
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# S3 definitions, DECLARED 2026-12-14 BEFORE any Phase 3 model, baseline or distribution was scored on any window (docs/PHASE3_PLAN.md section 7.1).
+# These resolve readings the plan left open. Changing one after a result has been seen is a protocol violation.
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+[definitions]
+version = 1
+declared = "2026-12-14"
+training_first_season = 1999                # every baseline mean and every model fit may use seasons >= 1999 (Elo burn-in era); scoring never starts before 2003
+games = "every played game of a season, regular season and playoffs, ties included (the Phase 2 convention); neutral-site games are included, home = the schedule's home team"
+cutoff = "final"                            # features and ratings are built at each game's final cutoff (90 minutes before kickoff) and use only results available strictly before it
+
+[joint]
+margin_mean = "B0"                          # the joint model's margin mean is the frozen B0 ridge margin head (GaussianLinear alpha 10, trained on seasons < S). No margin candidate is confirmed.
+total_mean = "T1"                           # T1, or the declared best baseline when T1 does not beat it
+home_away = "H = (T + M) / 2, A = (T - M) / 2"
+gaussian_location = "pool_mean"             # Gaussian family: N(mu + mean pool residual, pool covariance with ddof = 1). Both families share the pool's first moment.
+win_probability = "P(M* >= 0.5) + 0.5 * P(-0.5 <= M* < 0.5), M* = mu_M + r_M continuous (integer-lattice continuity correction, identical formula for both families)"
+line_probability = "P(M* > line) and P(T* > line) on the continuous forecast, pushes ignored"
+empirical_quantile_method = "linear"        # numpy default interpolation; the empirical CDF is the right-continuous step function P(X <= x)
+joint_region_empirical = "Mahalanobis distance of the pool's residual pairs to the pool mean under the pool covariance; the region is {d <= p-quantile of the pool distances}"
+
+[t1]
+reading = "direct"                          # H = mu + eta*(not neutral) + o[home] + d[away]; A = mu - eta*(not neutral) + o[away] + d[home]; T = H + A. No recalibration layer on top.
+fit = "the offense-defense ridge of features.ratings on points (recipe 'points', weight 1, tier score), mu and eta unpenalised, ridge lambda on o and d"
+max_seasons_back = 4                        # the Phase 2 constant (config/phase2.toml [ratings] max_seasons_back)
+objective = "walk-forward total RMSE of the direct T1 total on the tune window (2009-2015), final cutoff; ties go to the larger lambda, then the longer half-life"
+margin_from_t1 = "diagnostic only: M_T1 = H - A is reported next to B0's margin, is never the joint model's margin, and is not in family K3"
+
+[baselines.definitions]
+margin_Bm0 = "mean margin over seasons training_first_season .. S-1"
+margin_Bm1 = "the frozen B0 margin head (the same model as [joint] margin_mean)"
+total_Bt0 = "mean total over seasons training_first_season .. S-1"
+total_Bt1 = "mean total over seasons S-3 .. S-1 (trailing three seasons)"
+total_Bt2 = "Bt1_S + d_home + d_away, where for team X with n_X games of season S whose scores were available strictly before the target game's cutoff and mean game total tbar_X, d_X = n_X / (n_X + 8) * (tbar_X - Bt1_S); a team with no such game has d_X = 0"
+home_Bh0 = "mean home points over seasons training_first_season .. S-1"
+away_Ba0 = "mean away points over seasons training_first_season .. S-1"
+home_Bh1 = "Bh0_S + s_n(home team's mean points scored this season - L_S) + s_n(away team's mean points allowed this season - L_S), s_n(x) = n / (n + 8) * x with n that team's available games of season S, L_S = (Bh0_S + Ba0_S) / 2 the league points per team-game; the same available-before-cutoff rule as Bt2"
+away_Bh1 = "Ba1 symmetric: Ba0_S + s_n(away team's mean points scored - L_S) + s_n(home team's mean points allowed - L_S)"
+selection = "per target, the baseline with the lowest tune-window walk-forward RMSE among its listed baselines (plan section 7); Bm1 is the margin reference for B0 and is compared with Bm0 in K3 as margin_B0_vs_constant"
+
+[energy_score]
+gaussian_draws = 4000                       # standard-normal draws, common random numbers across games, fixed seed
+seed = 20261214
+estimator = "Gaussian family: E||X-y|| by the mean over the draws (V-statistic), E||X-X'|| by the unbiased U-statistic (i != j), the latter computed once per distribution; empirical family: exact V-statistics over the pool"
+norm = "Euclidean norm in points, (M, T) unscaled"
+mc_error_test = "tests assert the Monte Carlo error is below 0.1% of the score (against 1.0% adoption threshold)"
+
+[placebo]
+margin_total = "shuffle each season's (home score, away score) PAIRS among that season's games with a seed derived from (seed, season, sorted game ids), so M and T move together"
+seed = 20261214
+

@@ -216,6 +216,20 @@ All comparisons are walk-forward, out of sample, on identical game sets, with fi
 - **Market, separately:** margin vs `spread_line`, total vs `total_line`, win probability vs the de-vigged moneyline, reported next to (not instead of) the B0 comparison. The market's capture time is unknown, so it is an upper-bound
   context benchmark, never a selection criterion.
 
+### 7.1 Definitions pre-declared at S3 (2026-12-14, before any Phase 3 model, baseline or distribution was scored on any window)
+
+The plan left several readings open. They are fixed here and in `config/phase3.toml` (`[definitions]`, `[joint]`, `[t1]`, `[baselines.definitions]`, `[energy_score]`, `[placebo]`) in the commit that precedes any tune-window scoring. Where there was a choice the most literal reading of sections 6-7 was taken. Changing any item after a result has been seen is a protocol violation; the G3 report lists them so the owner can overrule one before the confirm window is touched.
+
+1. **Joint means.** The margin mean is B0's (the frozen ridge margin head, trained on seasons before the scored season): no margin candidate is confirmed (section 7 table). The total mean is T1, or the declared best baseline if T1 does not beat it. H = (T + M) / 2 and A = (T - M) / 2. T1 also implies its own margin (H - A); that is reported as a diagnostic and is not in K3.
+2. **T1 readout.** Direct: H = mu + eta + o[home] + d[away], A = mu - eta + o[away] + d[home] (eta is 0 at a neutral site), T = H + A, from the existing points ridge (`fit_offdef`, recipe `points`, weight 1). No linear layer is placed on top, so the 24-configuration grid is the only tuned knob. `ratings_table` is not changed (F1 and B0 parity depend on its columns); the expected-points readout is a new function.
+3. **Baseline formulas** are in `[baselines.definitions]`: Bm0/Bt0/Bh0/Ba0 expanding means from 1999; Bt1 trailing three seasons; Bt2 and Bh1 add shrunk (n / (n + 8)) team deviations built only from games whose scores were available strictly before the target's cutoff (so the 36-hour rule applies to Thursday games), summing the two teams' deviations.
+4. **Gaussian location.** The Gaussian family is centred at mu plus the pool's mean residual, with the pool's covariance (ddof = 1), so both families share the pool's first moment and the energy-score comparison is not decided by a bias term.
+5. **Win probability.** Integer-lattice continuity correction, identical for both families: P(M* >= 0.5) + 0.5 P(-0.5 <= M* < 0.5), with M* = mu_M + r_M continuous. For the Gaussian this is exactly `margin_to_win_prob`. Single-line probabilities use P(M* > line), pushes ignored.
+6. **Energy score.** Euclidean norm in points on (M, T). The Gaussian estimator uses 4000 common-random-number draws (seed 20261214), the V-statistic for E||X - y|| and the unbiased U-statistic for E||X - X'|| (computed once per distribution); the empirical family uses exact V-statistics over the pool. Tests assert the Monte Carlo error is below 0.1% of the score, against the 1.0% adoption threshold.
+7. **Joint region for the empirical family** (J2): Mahalanobis distance of the pool's residual pairs to the pool mean under the pool covariance; the region at level p is {d <= the p-quantile of those distances}.
+8. **Totals and scores placebo.** The (home score, away score) pair is permuted within each season, so M and T move together (the Phase 2 placebo shuffled only the margin).
+9. **Data scope.** All tune-window (S5) work loads data through 2015 only, so no confirm-window data can reach any feature, rating or pool by construction. Warm-up seasons 2003-2008 enter only as residual-pool members through a dedicated authorisation purpose (section 6.3) and are never scored or reported as results.
+
 ## 8. The F1 candidate: window-use register, contamination finding and the honest alternative (A6, D4; revised after owner review 2026-12-10)
 
 The first version of this section proposed a confirmation gate for F1 on 2016-2021. The owner asked for the exact history of that window for F1. This is the answer, and it removes the gate.

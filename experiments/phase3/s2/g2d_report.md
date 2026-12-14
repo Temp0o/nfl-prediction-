@@ -1,4 +1,4 @@
-# G2d report: D15 implemented (held windows are not missed windows)
+# G2d report: D15 implemented (held windows are not missed windows), with the D16 follow-up
 
 Written 2026-12-14 for owner review. **Nothing was activated.** `official_enabled = false` (`config/serving.toml` line 12), no rollout date is set, `start-rollout`, `arm-slate` and a real `close-windows` were **never run against `experiments/ledger`**, the unattended runner is not implemented, S3 has not begun. Both ledgers are byte-identical to before this change.
 
@@ -27,7 +27,7 @@ A game's window [final cutoff, kickoff) is either **held** (intentional; never r
 New entry kinds in the same per-role chain (neither is a prediction, neither affects any count):
 
 * `rollout_started`: once per ledger; `activated_at` (real clock), `mode = supervised`, `official_enabled = true`, `serving_config_sha256`, `code_commit`, `started_by`. `start-rollout` refuses while `official_enabled` is false, with a dirty working tree, or with no registered model.
-* `slate_armed`: `arm` or `disarm`, explicit games with exact kickoffs and final cutoffs, `earliest_cutoff_utc`, `recorded_at`. Allowed only after the marker and strictly before the slate's earliest final cutoff; whole-slate only; idempotent.
+* `slate_armed`: `arm` or `disarm`, explicit games with exact kickoffs and final cutoffs, `earliest_cutoff_utc`, `recorded_at`. Allowed only after the marker and strictly before the slate's earliest final cutoff; whole-slate only; idempotent. **Arming is refused while issuance is held; disarming is allowed then (D16).**
 * `window_closed` (existing): now only for expected windows, reason always `no_official_entry_issued`, plus `expected_window {rollout_seq, armed_seq}`.
 
 ## 3. Audit output on the real ledgers (read-only, current snapshot `snap-ec4fab2fb7936adb`)
@@ -62,15 +62,15 @@ See section 6 of this report for the final totals of the full-suite run. Focused
 * `tests/test_phase3_windows.py` 23 passed (rewritten for the expected-window model; tampering, ordering, counts, `close_due` with held and expected windows).
 * `tests/test_phase3_ledger.py` 15, `tests/test_phase3_issue.py` 13, `tests/test_phase3_rules.py`, `tests/test_phase3_official_gate.py`, `tests/test_phase3_architecture.py` pass. The rules table (`g2d_rules.txt`, regenerated with `python -m nflpred predict rules`) now has write rules W1-W11 and audit rules A1-A3; the rules tests check every enforcement point and proving test named exists.
 
-## 5. Remaining risks and limits (please review)
+## 5. Remaining risks and limits (decisions of 2026-12-14 noted; items 2 and 7 carried to the production-readiness review)
 
-1. **A pause after arming does not un-expect a slate.** The expectation is a hash-chained ledger entry. If official issuance is switched off after a slate was armed and switched back on after that slate kicked off, the armed windows are still expected and a closure becomes legal (a real miss: the slate was promised and not delivered). The remedy is `arm-slate --disarm`, allowed only before the slate's earliest final cutoff. No `rollout_halted` entry was built. Pinned by `test_a_slate_armed_before_a_pause_stays_expected_after_it_and_disarming_is_the_only_remedy`. Decision for the owner: accept this, or add a halt entry.
-2. **A forger who recomputes every hash cannot be detected from the file alone.** Someone with write access who rewrites the chain end to end and keeps timestamps internally consistent can fabricate a marker or an arming. What catches it: the committed-prefix check against git, the audit's marker check against the committed `config/serving.toml` at the named commit, and (D14, not built) off-machine chain-head anchors. This is the same limit the ledger had before D15.
-3. **Stricter than the minimum asked: official entries need an armed game.** Requirement 5 was written for closures; I applied the same expectation to issuance (an official entry is refused for an unarmed game), so that an official entry can never exist where the audit would call the window held. Consequence: `issue` reports unarmed games as held. If you wanted unarmed games to remain issuable, say so.
+1. **A pause after arming does not un-expect a slate (owner decision D16, 2026-12-14: keep).** The expectation is a hash-chained ledger entry. Once a slate's cutoff has passed, its armed windows stay expected whatever happens to `official_enabled` afterwards; no `rollout_halted` entry is built. The remedy is `arm-slate --disarm`, strictly before the slate's earliest final cutoff, and **since the D16 follow-up it also works while issuance is held** (new arming does not). Pinned by `test_a_slate_armed_before_a_pause_stays_expected_after_it_and_disarming_is_the_only_remedy` and the disarm-under-the-hold tests in section 7.
+2. **A forger who recomputes every hash cannot be detected from the file alone.** Someone with write access who rewrites the chain end to end and keeps timestamps internally consistent can fabricate a marker or an arming. What catches it: the committed-prefix check against git, the audit's marker check against the committed `config/serving.toml` at the named commit, and (D14, not built) off-machine chain-head anchors. This is the same limit the ledger had before D15. **Carried to the future production-readiness review (owner instruction): there are no off-machine chain-head anchors.**
+3. **Official entries need an armed game: CONFIRMED by the owner (D16).** Requirement 5 was written for closures; the same expectation applies to issuance (an official entry is refused for an unarmed game, and `issue` reports it as held), so that an official entry can never exist where the audit would call the window held. The stricter rule stays.
 4. **Supervised mode only.** Marker mode other than `supervised` is rejected. Leaving supervised mode (every game after the rollout expected) is not implemented and needs its own decision.
 5. **Arming is keyed by (game_id, kickoff).** A game whose kickoff is flexed is not expected until it is armed again for the new kickoff (arming must still precede the new cutoff); otherwise its window is held.
 6. **Marker git verification needs a git checkout.** In a non-git directory the audit warns (cannot verify); a named commit that does not exist is an error.
-7. **Role consistency** is enforced by the audit (`audit_cross`: marker present in one role only, or different armed sets, is an error) but not at write time: `start-rollout` and `arm-slate` write each role under its own lock in sequence, so a crash between them leaves one role ahead until the command is re-run (both are idempotent, and `issue` would hold the lagging role).
+7. **Role consistency** is enforced by the audit (`audit_cross`: marker present in one role only, or different armed sets, is an error) but not at write time: `start-rollout` and `arm-slate` write each role under its own lock in sequence, so a crash between them leaves one role ahead until the command is re-run (both are idempotent, and `issue` would hold the lagging role). **Carried to the future production-readiness review (owner instruction): cross-ledger writes are not atomic.**
 8. **Never exercised for real.** Every write path was tested only on temporary ledgers with an injected clock. The first real `start-rollout` is an irreversible append to both ledgers; run `--dry-run` first.
 
 ## 6. Verification
@@ -80,3 +80,21 @@ See section 6 of this report for the final totals of the full-suite run. Focused
 * **Frozen files**: `git diff b6392f4 -- src nflpred/baseline_v0.py tests/golden config/default.toml config/phase2.toml` is empty; `nflpred/data` differs from `4388a70` only in `download.py` and `settings.py` (D9-B, unchanged); `config/serving.toml` is untouched (`official_enabled = false`); `origin/main` is still `4388a7057485d5b9b772766851e278183c613b70`.
 * **Ledgers**: both sha256 values at the top of this report were re-checked after the audit and the dry run; they are unchanged.
 * **Files changed**: `nflpred/serving/rollout.py` (new), `ledger.py`, `windows.py`, `audit.py`, `issue.py`, `rules.py`, `nflpred/cli_predict.py`; tests `test_phase3_rollout.py` (new), `test_phase3_windows.py`, `test_phase3_ledger.py`, `test_phase3_issue.py`; docs `PHASE3_PLAN.md`, `PHASE3_AUTOMATION.md`, `ARCHITECTURE.md`; this report and `g2d_rules.txt`.
+
+## 7. Follow-up after owner review (D16, 2026-12-14): disarm under the hold
+
+Owner decisions: (1) **keep the commitment semantics**: once a slate's cutoff has passed, an armed window stays expected and a pause never erases it; no `rollout_halted` system. (2) **Required improvement, done:** `arm-slate --disarm` is accepted while `official_enabled = false`, provided it is recorded strictly before the slate's earliest final cutoff; **new arming is still refused while issuance is held**; hash-chain, audit and cross-ledger protections are untouched (the audit never tied arming entries to the flag, so no audit change was needed). (3) **Confirmed:** official predictions only for explicitly armed games during the supervised rollout.
+
+**Code:** `Ledger.arm_slate` (`nflpred/serving/ledger.py`): the held-issuance refusal now applies only to `action == "arm"`; the marker, whole-slate, strictly-before-earliest-cutoff and "something must be armed to disarm" checks are unchanged. `nflpred predict arm-slate`: help text updated, and `--dry-run` for an arm under the hold now says it would be REFUSED (exit 1) instead of "would arm". Rule W11 and its proving tests updated.
+
+**New tests** (`tests/test_phase3_rollout.py`; each fails with the old code, confirmed by reverting `ledger.py`):
+* `test_a_slate_can_be_disarmed_while_issuance_is_held_but_new_arming_is_still_refused`: issuance switched off, an upcoming slate disarmed (one intact chain, classification `held:not_armed`, audit clean, window never closable afterwards even if issuance is later re-enabled); arming under the same pause refused and the file byte-identical; a pause cannot re-arm what was just disarmed; control: the same arm succeeds with issuance enabled.
+* `test_a_disarm_under_the_hold_is_refused_at_or_after_the_earliest_cutoff`: refused at the cutoff, one minute after, one minute before kickoff and after kickoff, file unchanged, window still EXPECTED; control: one second before the cutoff succeeds.
+* `test_a_disarm_under_the_hold_still_needs_a_marker_and_something_armed`.
+* `test_disarming_under_the_hold_must_be_done_in_both_roles_or_the_audit_says_so`: a disarm in one role only is an `audit_cross` error; in both roles it is clean.
+* `test_the_arm_slate_command_disarms_under_the_hold_and_refuses_to_arm_there`: the real command function against temporary ledgers, dry run and real, arm refused / disarm accepted under the hold, disarm refused after the cutoff.
+
+**Results:** full suite **709 passed** (was 704; +5), 0 failed, 0 skipped. Read-only audit of the real ledgers (`snap-ec4fab2fb7936adb`) is unchanged: 0 errors, 0 warnings, 14 held windows per role as information. `close-windows --dry-run`: 0 would be recorded, 14 held per role. Both ledger sha256 values (top of this report) are unchanged and `official_enabled = false`. `start-rollout`, `arm-slate` and a real `close-windows` were not run against `experiments/ledger`.
+
+**Carried to the production-readiness review (owner instruction; also `docs/PHASE3_AUTOMATION.md` section 14):** cross-ledger writes are not atomic, and there are no off-machine chain-head anchors.
+

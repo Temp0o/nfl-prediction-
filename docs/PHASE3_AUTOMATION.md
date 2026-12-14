@@ -207,7 +207,7 @@ Companion decision **D15** (section 0): held windows are not missed windows.
 
 **Still open (small, not blocking review):**
 * Which ntfy server and topic, which SMTP account, and which dead-man's-switch provider.
-* **Arming (decided by D15, implemented in G2d).** During the supervised rollout each slate the system is expected to issue is armed explicitly with `nflpred predict arm-slate` (a hash-chained ledger entry per role, not an editable file), strictly before the slate's earliest final cutoff; `--disarm` withdraws it before then. Unarmed slates are held windows, so an unsupervised slate can never be counted as a production miss. Leaving supervised mode (every game after the rollout becomes expected) is not implemented and would need its own decision.
+* **Arming (decided by D15, implemented in G2d).** During the supervised rollout each slate the system is expected to issue is armed explicitly with `nflpred predict arm-slate` (a hash-chained ledger entry per role, not an editable file), strictly before the slate's earliest final cutoff; `--disarm` withdraws it before then. Unarmed slates are held windows, so an unsupervised slate can never be counted as a production miss. **Arming is refused while `official_enabled = false`, but `--disarm` is allowed then, strictly before the slate's earliest final cutoff (D16)**: pausing issuance leaves the owner able to withdraw an upcoming slate. After the cutoff the expectation is committed and a pause never erases it; no `rollout_halted` entry exists. Official entries are issued only for explicitly armed games (owner-confirmed). Leaving supervised mode (every game after the rollout becomes expected) is not implemented and would need its own decision.
 * **The rollout start** is not a configured value: it is the real-clock `activated_at` of the `rollout_started` marker the owner writes with `nflpred predict start-rollout`. **No date is set.**
 * **First live slate: a Sunday slate is preferred (owner, 2026-12-14).** A Sunday has four slots, 20 minutes apart at the closest; a Thursday has one. This is a preference to be confirmed at stage 4, not a scheduled date.
 
@@ -230,3 +230,10 @@ Only on the real server: systemd behaviour across reboot and suspend, chrony/tim
 * It does not add a dashboard, a web service, FastAPI, Ollama or any new dependency.
 * It does not backfill: an *expected* window that passes without an official entry is recorded as missed and stays missed.
 * It does not record held windows as misses (section 0), and it does not assume unattended 24/7 operation (section 11, decision 8).
+
+## 14. Warnings carried to the production-readiness review (owner instruction, 2026-12-14)
+
+These are known, accepted for now, and must be revisited before any unattended or live operation. They are not resolved by D15 or D16.
+
+1. **Cross-ledger writes are not atomic.** `start-rollout`, `arm-slate`, `close-windows` and `issue` write the primary and the shadow ledger one after the other, each under its own file lock. A crash or a refusal between them leaves one role ahead of the other. Re-running is idempotent, `issue` holds the lagging role (no marker or no arming there means held), and `audit` reports the mismatch (`audit_cross`: marker in one role only, or different armed sets, is an error). Nothing makes the pair all-or-nothing; the runner's per-step state machine and verification (section 5) are what contain it.
+2. **No off-machine chain-head anchors.** The hash chain and the committed-prefix check against git catch edits, deletions and reordering, but a forger with write access who recomputes every hash of a chain and keeps timestamps consistent cannot be detected from the file alone; only git history (and the marker's check against the committed `config/serving.toml`) limits that. Periodic off-machine anchoring of each ledger's head hash (D14) is not built.

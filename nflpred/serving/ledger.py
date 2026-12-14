@@ -312,14 +312,17 @@ class Ledger:
         """Declare (action `arm`) or withdraw (`disarm`) the owner's expectation that official entries are issued for these (game_id, kickoff) pairs
         during the supervised rollout (decision D15). Returns (entry, newly_written).
 
-        Refused while `official_enabled` is false, before the rollout marker, and at or after the slate's EARLIEST final cutoff: a window that has opened
-        can be neither armed nor disarmed, so an expectation can never be created or removed after the fact. Armed and unarmed are fixed before the
-        cutoff and judged from the ledger alone."""
+        ARMING is refused while `official_enabled` is false: an expectation is never created under a hold. DISARMING is allowed while it is false (owner
+        decision 2026-12-14): withdrawing an expectation can only make fewer windows expected, and it is the one remedy the owner has after pausing issuance.
+        Both are refused before the rollout marker and at or after the slate's EARLIEST final cutoff: a window that has opened can be neither armed nor
+        disarmed, so an expectation can never be created or removed after the fact (a pause does not erase an expectation whose cutoff has passed). Armed
+        and unarmed are fixed before the cutoff and judged from the ledger alone."""
         if action not in rollout.ACTIONS:
             raise ValueError(f"action must be one of {rollout.ACTIONS}")
         now = utc(self.clock.now())
-        if not self.policy.official_enabled:
-            raise LedgerError("official issuance is held (config/serving.toml official_enabled = false): nothing can be armed")
+        if action == "arm" and not self.policy.official_enabled:
+            raise LedgerError("official issuance is held (config/serving.toml official_enabled = false): nothing can be armed (a slate can still be disarmed "
+                              "before its first final cutoff)")
         pairs = sorted({(str(g), iso(utc(k))) for g, k in games})
         if not pairs:
             raise LedgerError("no games to arm")

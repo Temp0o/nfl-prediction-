@@ -40,7 +40,7 @@ def register(sub) -> None:
     ar.add_argument("--snapshot", required=True, help="the snapshot whose schedule lists the slate's games")
     ar.add_argument("--week", type=int, required=True)
     ar.add_argument("--slate", choices=("thursday", "sunday", "monday"), required=True, help="the games whose US-Eastern kickoff day is this")
-    ar.add_argument("--disarm", action="store_true", help="withdraw the expectation (only before the slate's first window opens)")
+    ar.add_argument("--disarm", action="store_true", help="withdraw the expectation (only strictly before the slate's first final cutoff; allowed while official issuance is held, whereas arming is not)")
     ar.add_argument("--dry-run", action="store_true", help="list the games and what would be recorded; write nothing")
     ar.set_defaults(fn=cmd_arm_slate)
     w = ps.add_parser("window-snapshot", help="snapshot the validated Phase 1 tables plus a window stamp: a NEW snapshot completed now, even when no table changed")
@@ -260,7 +260,11 @@ def cmd_arm_slate(a, cfg) -> int:
     bad = False
     for role, led in ledgers.items():
         if a.dry_run:
-            print(f"[{role}] would {action}: {', '.join(g for g, _ in games)}")
+            if action == "arm" and not sc.official_enabled:
+                bad = True
+                print(f"[{role}] would be REFUSED: official issuance is held (official_enabled = false): nothing can be armed (a slate can still be disarmed before its first final cutoff)  [dry run]")
+            else:
+                print(f"[{role}] would {action}: {', '.join(g for g, _ in games)}")
             continue
         try:
             e, new = led.arm_slate(games, season=int(first["season"].iloc[0]), week=a.week, slate=a.slate, schedule_snapshot_id=run.info.snapshot_id, action=action)

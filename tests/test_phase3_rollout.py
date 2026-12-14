@@ -334,6 +334,130 @@ def test_a_slate_armed_before_a_pause_stays_expected_after_it_and_disarming_is_t
         close(lg.Ledger(other.path, policy("primary", True), c2), c2)
 
 
+def _paused(led, clock, role="primary"):
+    """The same ledger file seen by an operator who has switched official issuance off (config/serving.toml official_enabled = false)."""
+    return lg.Ledger(led.path, policy(role, False), clock)
+
+
+def test_a_slate_can_be_disarmed_while_issuance_is_held_but_new_arming_is_still_refused(tmp_path, art):
+    """Owner decision 2026-12-14: pausing issuance must not remove the owner's only remedy. Disarming (which can only make FEWER windows expected) works under
+    the hold, strictly before the slate's earliest final cutoff; arming (which creates an expectation) stays refused under the hold."""
+    led, clock = make(tmp_path, art, enabled=True)                                          # rolled out, GAME armed long ago
+    clock.t = CUT - H
+    paused = _paused(led, clock)
+    e, new = paused.arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP, action="disarm")
+    assert new and e["action"] == "disarm" and e["recorded_at"] == iso(CUT - H) and e["written_by"] == "nflpred predict arm-slate"
+    assert [x["kind"] for x in led.entries()] == ["registration", "rollout_started", "slate_armed", "slate_armed"]          # still one intact hash chain
+    assert rollout.classify(led.entries(), GAME, iso(K), CUT) == rollout.HELD_NOT_ARMED
+    assert bad(audit(led, now=K + H, enabled=False, schedule=sched((GAME, K)))) == []        # the audit has nothing to say against a disarm under a pause
+    clock.t = K + 3 * MIN
+    with pytest.raises(lg.LedgerError, match="held window.*not armed"):                        # and the window it withdrew can never be closed, paused or not
+        close(lg.Ledger(led.path, policy("primary", True), clock), clock)
+    assert led.window_closures() == []
+    # arming under the same pause is still refused, and writes nothing
+    fresh, c2 = make(tmp_path, art, enabled=True, armed=[], name="fresh.jsonl")
+    c2.t = CUT - H
+    before = fresh.path.read_bytes()
+    with pytest.raises(lg.LedgerError, match="official issuance is held.*nothing can be armed"):
+        _paused(fresh, c2).arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP)
+    assert fresh.path.read_bytes() == before
+    ok, _ = fresh.arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP)      # control: the same call with issuance enabled
+    assert ok["action"] == "arm"
+    # a pause also cannot re-arm what was just disarmed
+    with pytest.raises(lg.LedgerError, match="nothing can be armed"):
+        _paused(led, clock_at(clock, CUT - 10 * MIN)).arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP)
+
+
+def clock_at(clock, t):
+    clock.t = pd.Timestamp(t)
+    return clock
+
+
+def test_a_disarm_under_the_hold_is_refused_at_or_after_the_earliest_cutoff(tmp_path, art):
+    led, clock = make(tmp_path, art, enabled=True)
+    paused = _paused(led, clock)
+    before = led.path.read_bytes()
+    for t in (CUT, CUT + MIN, K - MIN, K + 3 * MIN):                                           # the window is open (or over): the expectation is committed
+        clock.t = t
+        with pytest.raises(lg.LedgerError, match="already opened"):
+            paused.arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP, action="disarm")
+    assert led.path.read_bytes() == before
+    assert rollout.classify(led.entries(), GAME, iso(K), CUT) == rollout.EXPECTED
+    clock.t = CUT - pd.Timedelta(seconds=1)                                                    # control: one second earlier succeeds
+    assert paused.arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP, action="disarm")[1] is True
+
+
+def test_a_disarm_under_the_hold_still_needs_a_marker_and_something_armed(tmp_path, art):
+    bare, clock = make(tmp_path, art, enabled=True, rollout=False)                              # no marker: nothing can be disarmed
+    clock.t = CUT - H
+    with pytest.raises(lg.LedgerError, match="no valid rollout_started"):
+        _paused(bare, clock).arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP, action="disarm")
+    unarmed, c2 = make(tmp_path, art, enabled=True, armed=[], name="unarmed.jsonl")             # marker but nothing armed: nothing to disarm
+    c2.t = CUT - H
+    with pytest.raises(lg.LedgerError, match="nothing"):
+        _paused(unarmed, c2).arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP, action="disarm")
+    assert [e["kind"] for e in bare.entries()] == ["registration"] and [e["kind"] for e in unarmed.entries()] == ["registration", "rollout_started"]
+
+
+def test_disarming_under_the_hold_must_be_done_in_both_roles_or_the_audit_says_so(tmp_path, art):
+    p, cp = make(tmp_path, art, enabled=True, name="p.jsonl")
+    s, cs = make(tmp_path, art, enabled=True, name="s.jsonl")
+    cp.t = cs.t = CUT - H
+    _paused(p, cp).arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP, action="disarm")
+    msgs = [f.message for f in au.audit_cross(p.entries(), s.entries())]
+    assert any("do not arm the same windows" in m for m in msgs)                                # one role disarmed, the other not: reported, never silent
+    _paused(s, cs).arm_slate([(GAME, K)], season=2026, week=15, slate="sunday", schedule_snapshot_id=SNAP, action="disarm")
+    assert [f for f in au.audit_cross(p.entries(), s.entries()) if "rollout" in f.message or "arm" in f.message] == []
+
+
+def _run_arm_slate(monkeypatch, led, clock, *, enabled, disarm=False, dry_run=False, capsys=None):
+    """Drive the real `arm-slate` command function against a temporary ledger: only the schedule, the clock and the config are stubbed."""
+    import argparse
+    import types
+
+    from nflpred import cli_predict as cli
+    from nflpred.data import settings as ds
+    from nflpred.data import snapshot as sn
+    from nflpred.serving import runner
+    dim = pd.DataFrame([{"game_id": GAME, "season": 2026, "week": 15, "kickoff_utc": K}])
+    run = types.SimpleNamespace(dim_game=dim, info=types.SimpleNamespace(snapshot_id=SNAP))
+    monkeypatch.setattr(cli, "_ctx", lambda cfg: (types.SimpleNamespace(official_enabled=enabled), types.SimpleNamespace(final_minutes_before_kickoff=90),
+                                                  {"primary": led}, None))
+    monkeypatch.setattr(runner, "load_run_inputs", lambda *a, **k: run)
+    monkeypatch.setattr(runner, "utc_now", lambda: pd.Timestamp(clock.now()).to_pydatetime())
+    monkeypatch.setattr(sn, "SnapshotStore", lambda *a, **k: None)
+    monkeypatch.setattr(ds, "load_data_cfg", lambda cfg: types.SimpleNamespace(raw_dir=None))
+    cfg = types.SimpleNamespace(paths=types.SimpleNamespace(store=None, manifests=None))
+    args = argparse.Namespace(snapshot=SNAP, week=15, slate="sunday", disarm=disarm, dry_run=dry_run)
+    rc = cli.cmd_arm_slate(args, cfg)
+    return rc, capsys.readouterr().out
+
+
+def test_the_arm_slate_command_disarms_under_the_hold_and_refuses_to_arm_there(tmp_path, art, monkeypatch, capsys):
+    unarmed, c1 = make(tmp_path, art, enabled=True, armed=[], name="u.jsonl")
+    c1.t = CUT - H
+    paused_unarmed = _paused(unarmed, c1)
+    before = unarmed.path.read_bytes()
+    for dry in (True, False):                                                                   # arming under the hold: refused, in a dry run and for real
+        rc, out = _run_arm_slate(monkeypatch, paused_unarmed, c1, enabled=False, dry_run=dry, capsys=capsys)
+        assert rc == 1 and "REFUSED" in out and "official issuance is held" in out and unarmed.path.read_bytes() == before
+    rc, out = _run_arm_slate(monkeypatch, unarmed, c1, enabled=True, dry_run=True, capsys=capsys)     # control: enabled dry run would arm and still writes nothing
+    assert rc == 0 and "would arm" in out and unarmed.path.read_bytes() == before
+    armed, c2 = make(tmp_path, art, enabled=True, name="a.jsonl")
+    c2.t = CUT - H
+    paused = _paused(armed, c2)
+    before = armed.path.read_bytes()
+    rc, out = _run_arm_slate(monkeypatch, paused, c2, enabled=False, disarm=True, dry_run=True, capsys=capsys)
+    assert rc == 0 and "would disarm" in out and armed.path.read_bytes() == before
+    rc, out = _run_arm_slate(monkeypatch, paused, c2, enabled=False, disarm=True, capsys=capsys)
+    assert rc == 0 and "disarmed" in out and [e["kind"] for e in armed.entries()][-1] == "slate_armed" and armed.entries()[-1]["action"] == "disarm"
+    c2.t = CUT                                                                                   # after the cutoff the command refuses as well
+    stuck, c3 = make(tmp_path, art, enabled=True, name="s.jsonl")
+    c3.t = CUT
+    rc, out = _run_arm_slate(monkeypatch, _paused(stuck, c3), c3, enabled=False, disarm=True, capsys=capsys)
+    assert rc == 1 and "REFUSED" in out and "already opened" in out and rollout.classify(stuck.entries(), GAME, iso(K), CUT) == rollout.EXPECTED
+
+
 def test_arming_is_idempotent_whole_slate_only_and_one_kickoff_per_game(tmp_path, art):
     led, clock = make(tmp_path, art, enabled=True, rollout=False)
     clock.t = R0 + MIN

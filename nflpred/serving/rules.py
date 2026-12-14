@@ -205,13 +205,20 @@ RULES: tuple[Rule, ...] = (
           R + "test_neither_start_rollout_nor_arm_slate_can_be_given_a_time",
           R + "test_a_game_that_kicked_off_before_the_rollout_stays_held_after_issuance_is_enabled")),
     Rule("W11", "write", "decision D15: only explicitly armed slates are expected",
-         "`slate_armed` declares (arm) or withdraws (disarm) the expectation for explicit (game, kickoff) pairs. Real clock only; refused while issuance is held, before the "
-         "marker, and at or after the slate's EARLIEST final cutoff, so an expectation can never be created or removed after the window opened. Idempotent, whole-slate "
-         "only, one kickoff per game; a game whose kickoff moves is not expected until it is armed again.",
+         "`slate_armed` declares (arm) or withdraws (disarm) the expectation for explicit (game, kickoff) pairs. Real clock only; refused before the marker and at or after "
+         "the slate's EARLIEST final cutoff, so an expectation can never be created or removed after the window opened (a later pause does not erase it). ARMING is "
+         "also refused while official issuance is held; DISARMING is allowed under the hold (owner decision 2026-12-14), strictly before that cutoff, because it can only "
+         "make fewer windows expected. Idempotent, whole-slate only, one kickoff per game; a game whose kickoff moves is not expected until it is armed again.",
          None, REFUSED,
          ("nflpred/serving/ledger.py::Ledger", "nflpred/cli_predict.py::cmd_arm_slate", "nflpred/serving/rollout.py::armed_by"),
          (R + "test_arming_and_disarming_only_before_the_first_window_opens", R + "test_disarming_before_the_cutoff_removes_the_expectation",
           R + "test_arming_is_idempotent_whole_slate_only_and_one_kickoff_per_game", R + "test_a_historical_window_cannot_be_armed_retroactively",
+          R + "test_a_slate_can_be_disarmed_while_issuance_is_held_but_new_arming_is_still_refused",
+          R + "test_a_disarm_under_the_hold_is_refused_at_or_after_the_earliest_cutoff",
+          R + "test_a_disarm_under_the_hold_still_needs_a_marker_and_something_armed",
+          R + "test_disarming_under_the_hold_must_be_done_in_both_roles_or_the_audit_says_so",
+          R + "test_the_arm_slate_command_disarms_under_the_hold_and_refuses_to_arm_there",
+          R + "test_a_slate_armed_before_a_pause_stays_expected_after_it_and_disarming_is_the_only_remedy",
           R + "test_arming_is_what_turns_a_held_window_into_an_expected_one")),
     Rule("A1", "audit-only", "decisions D13 and D15: tamper evidence for the missed-window record",
          "The audit re-derives every closure from the ledger: recorded at or after kickoff, the cutoff arithmetic, the entry counts, a reason that never says the window was "

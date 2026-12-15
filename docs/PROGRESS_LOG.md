@@ -257,6 +257,8 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
     - 980 on `afc1c7b`, including the 4 real-data injury tests;
     - 976 on `2720578`.
   - `baseline verify` 28/28 (bitwise) on `1c620c4`.
+  - After that, one data-marked test was added: `tests/test_prospective_real_ledger.py`, 2 passed. It runs the 65% selector on the real primary and shadow ledgers, read-only. Results: 79 provisional entries each; 15 eligible fallbacks found, exactly the 0/0 entries issued before kickoff; ledger hashes unchanged.
+  - The remote holds only `main` and `claude/serene-gauss-rviang`.
 - **Performance (development data only; no unseen sample has been scored).** Tune 2009-2015, 1,866 games:
 
   | model | accuracy | log loss |

@@ -4,7 +4,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 ## Current milestone
 
-**Post-G3 R&D under the owner's 2026-12-15 directive: R1 and R2 done, both null; R3 not run (no candidate with a credible prior effect of 0.003 or more against F1); the tune window is spent for selection.** G3 waits for the owner's decisions (G3 report decisions 1-6, evaluation design section 5 decisions 1-10); `g3_cleared = false`, and only the owner changes it. R2 (non-QB injury burden, run `f022801fd561`) did not meet its pre-registered rule: -0.0011 (-0.0049 to +0.0026) against the frozen B0+F1, one-sided p 0.29. Full suite 976 passed on `2720578`; `baseline verify` 28/28 (last run at G3 close-out; no frozen code changed since).
+**Post-G3 R&D under the owner's 2026-12-15 directive: R1 and R2 done, both null; R3 not run (no candidate with a credible prior effect of 0.003 or more against F1); the tune window is spent for selection.** G3 waits for the owner's decisions (G3 report decisions 1-6, evaluation design section 5 decisions 1-10); `g3_cleared = false`, and only the owner changes it. R2 (non-QB injury burden, run `f022801fd561`) did not meet its pre-registered rule: -0.0011 (-0.0049 to +0.0026) against the frozen B0+F1, one-sided p 0.29. Full suite 980 passed on `afc1c7b`; `baseline verify` 28/28 bitwise on `afc1c7b`.
 
 ## Binding restrictions (from the owner; they override any performance target)
 
@@ -221,10 +221,8 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
   - R1 (F1+F9 combined) and R2 (non-QB injury burden) were each pre-registered, reviewed and run once. Both are null.
   - All commits are on `claude/serene-gauss-rviang`. `main` (`4388a70`) is untouched, and so are the ledgers (primary `2f273e22`, shadow `1ba23c22`). The lockbox log has 5 lines.
 - **Tests:**
-  - 976 passed, 0 failed on `2720578`.
+  - 980 passed, 0 failed on `afc1c7b`, the last commit that changes code or tests (later commits are documentation only). The 4 new real-data tests for the injury feature are included. Before that: 976 on `2720578`.
   - `baseline verify` 28/28 (bitwise) on `afc1c7b`.
-  - Targeted R2 tests after `2720578`: 66 passed. These cover the feature, its real-data tests, docs and architecture.
-  - A full-suite run on the final HEAD is recorded below when it finishes.
 - **Performance (development data only; no unseen sample has been scored).** Tune 2009-2015, 1,866 games:
 
   | model | accuracy | log loss |

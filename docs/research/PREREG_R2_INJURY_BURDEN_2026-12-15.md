@@ -102,7 +102,7 @@ Run from commit `4782c05`, which holds the amendment, the review fixes and the r
 - The per-fold refits reproduce the walk exactly.
 - The standardised coefficient of the away side's burden is +0.06 to +0.10 in every fold, which is the expected sign: more away injuries, more home wins.
 - The home side's coefficient is close to 0 (+0.002 to +0.014), which is not the expected negative.
-- The missing-indicator coefficients are of the same size (home +0.06 to +0.08, away -0.03 to -0.06).
+- The missing-indicator coefficients are of the same size (home +0.06 to +0.08, away -0.03 to -0.06). The two indicators are missing on almost the same games, so they are nearly collinear and only their sum (about +0.02 to +0.04) is meaningful.
 - So even the small point gain could not be credited to injury information alone.
 
 **Reading:**

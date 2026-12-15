@@ -4,7 +4,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 ## Current milestone
 
-**Phase 3 G3 closed out; waiting for the owner's decisions** (G3 report decisions 1-6, evaluation design section 5 decisions 1-10). The tune-window study is finished. Three independent reviews are done; the third, a check of the fixes, accepted with wording fixes only, now applied. Full suite 925 passed on `7976188`; `baseline verify` 28/28. G3 is the owner's gate: `g3_cleared = false`, and only the owner changes it. Nothing further can be done without those decisions except more selection on the reused tune window, which adds optimism, not evidence.
+**Post-G3 R&D under the owner's 2026-12-15 directive: R1 and R2 done, both null; one tune family (R3) left under the cap.** G3 waits for the owner's decisions (G3 report decisions 1-6, evaluation design section 5 decisions 1-10); `g3_cleared = false`, and only the owner changes it. R2 (non-QB injury burden, run `f022801fd561`) did not meet its pre-registered rule: -0.0011 (-0.0049 to +0.0026) against the frozen B0+F1, one-sided p 0.29. Full suite 976 passed on `2720578`; `baseline verify` 28/28 (last run at G3 close-out; no frozen code changed since).
 
 ## Binding restrictions (from the owner; they override any performance target)
 
@@ -33,8 +33,9 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 - S5 tune authorisations: the first run, one interrupted re-run (container restart), and re-runs `4bda919c3dac` and `08073b1cfb46`. All are tune only.
 - Descriptive tune benchmarks (already-computed forecasts, no fitting, no selection): `71dd6637780b`, `d6783e674a95`, `75ab31e2714c` and `d36eb63ad5c3` (the before/after comparison).
 - R1 pre-registered tune experiment: `97b38c3b81dd` (2 new variants; cumulative 122).
+- R2 pre-registered tune experiment: `f022801fd561` (1 new variant; cumulative 123).
 - No confirm, validation, contaminated or live use by Phase 3.
-- Variants counter: 120 (86 Phase 2 + 34 S5). Re-runs added 0.
+- Variants counter: 123 (86 Phase 2 + 34 S5 + 2 R1 + 1 R2). Re-runs added 0.
 
 ## Commits (this stretch)
 
@@ -60,6 +61,16 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | `97760bb` | Pre-registration R1 (F1+F9 combined; K = 2; rule fixed before the run) |
 | `5a75255` | R1 result (run `97b38c3b81dd`): neither candidate met the rule. C1 joint was -0.0012 vs the frozen F1, Holm p 0.056, 6/7 seasons, -0.0040 vs B0. Line stopped. Variants 122 |
 | `aaca33e` | Before/after comparison (`docs/PERFORMANCE_COMPARISON.md`, run `d36eb63ad5c3`); free data source assessment (`docs/research/DATA_SOURCES_ASSESSMENT_2026-12-15.md`) |
+| `a134fea`, `28cb68c`, `f2d015c` | Progress log and handoff; 933 passed on `aaca33e`; R1 near-threshold note; cap of two more tune families |
+| `e247e37` | Pre-registration R2 (non-QB injury burden), committed before any code |
+| `d573528` | Test tying the study's real-data T2 decision to `t2_gate_passes` (third reviewer's B7 note; mutant killed) |
+| `f5205d5` | B10: the forked placebo pool has a timeout (12 h) and stops with an error instead of hanging |
+| `c85880d` | Agent B's `injury_burden` feature group and 40 synthetic tests (cherry-picked after lead inspection) |
+| `6f327f5` | Lead fix: real `injuries_asof` rows carry `cutoff_utc`; the feature crashed on real data (new test fails without the fix) |
+| `2720578` | R2 run script with real-data replay checks (dry-run before any window use) |
+| `30d8c7b` | R2 amendment A1 before authorisation: tie tolerance, rule (b) over 2011-2015, coverage guard, era diagnostic |
+| `4782c05` | rev7 fixes in the runner; data-marked real-data tests for the feature |
+| `afc1c7b` | R2 result (run `f022801fd561`): not promising; line stopped; variants 123 |
 
 ## Reviews
 
@@ -80,6 +91,23 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
   - Acceptance points 1-5 hold. 22 mutants were killed and 6 survived.
   - All three should-fixes and the minor items are applied in `5d56fe4`. The 6 survivors and 4 mutants of the new code are now killed (lead's own mutation run).
   - The fixes themselves were not re-reviewed.
+- **Review rev7 (fresh context; `injury_burden` against PREREG R2, point-in-time focus): ACCEPT-WITH-FIXES.**
+  - No leak. An independent re-implementation from the pre-registration text matched the feature on 4,515 of 4,515 games.
+  - Other confirmations:
+    - real basis values are `source_timestamp`, or `none` with a null time;
+    - B0 and B0+F1 frame columns are unchanged;
+    - 16 of 20 mutants were killed, and the 4 survivors have no instance in the data.
+  - MUST-FIX:
+    - a coverage guard (a frame built without injuries would give a silent null);
+    - a tie tolerance (2009 and 2010 folds equal B0+F1 up to 1e-16).
+  - Pre-run decision: rule (b) would have meant 5 of 5.
+  - SHOULD-FIX:
+    - an era diagnostic for the missing indicator;
+    - a real-data test;
+    - an early-cutoff replay;
+    - docstring wording.
+  - All handled before the run: amendment A1 in `30d8c7b`, runner and tests in `4782c05`.
+  - Its 4 full-suite failures were environmental: its worktree had no git history and no market table. The same tests pass in the main checkout (976 passed).
 
 ## Owner directives added 2026-12-15 (after G3 close-out)
 
@@ -147,32 +175,31 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 | F2: free data sources (DONE: `docs/research/DATA_SOURCES_ASSESSMENT_2026-12-15.md`) | Sonnet | Whether new free public sources could help: coverage, timestamps, leakage, value, testable now? | `scratchpad/sources/report.md` |
 
-- **B (model R&D) was not spawned before the owner's directive of 2026-12-15 (below).** There is no authorised unseen data to judge a challenger on. Phase 2 found nothing that beats B0. The statistical advisor recommended pausing accuracy-motivated R&D on the reused tune window, where more selection adds optimism, not evidence. A challenger can be judged only after it is registered before a future season (design decision 8).
+| B: model R&D, R2 feature (DONE: `c85880d`, cherry-picked after inspection) | own worktree | `injury_burden` group to PREREG R2, synthetic tests incl. replay; no real data, no window | branch `r2-injury-burden` |
+| E3: review rev7 (DONE: ACCEPT-WITH-FIXES, all handled before the run) | Opus, fresh, own worktree | `injury_burden` against PREREG R2; leaks, coverage, mutants | `scratchpad/rev7/report.md` |
+
+- **B (model R&D) was not spawned before the owner's directive of 2026-12-15; after it, B wrote the R2 feature.** There is no authorised unseen data to judge a challenger on. Phase 2 found nothing that beats B0. The statistical advisor recommended pausing accuracy-motivated R&D on the reused tune window, where more selection adds optimism, not evidence. A challenger can be judged only after it is registered before a future season (design decision 8).
 
 Agent outputs are data for the lead. Each is integrated into the repo only after the lead has read it.
 
-## Next tasks (updated after R1)
+## Next tasks (updated after R2)
 
 1. **Owner decisions are the main blocker for credible progress:**
    - G3 decisions 1-6;
    - design section 5 decisions 1-10;
-   - the shadow challenger slot (F1 or C1).
+   - the shadow challenger slot: keep F1, or switch to R1's C1.
 
-   No improvement can be validated before an unseen sample is scored: confirm is closed, validation needs registered candidates, and 2026 is informational.
-2. **Cap on remaining tune selection (written before R2):** at most TWO more pre-registered tune families after R1 (R2, R3). Each has K of 1 or 2, uses log loss, is compared with the incumbent shadow, and states its stopping rule in advance. After that, the tune window is treated as spent for selection, and new ideas wait for prospective data.
-3. **R2 (next):**
-   - the information no Phase 2 group used, non-QB injury burden from the timestamped injury reports (2010-2024 `source_timestamp`; 2009 untimed means unknown);
-   - added to the incumbent B0+F1 and compared with it;
-   - pre-registration before code;
-   - the feature code written by agent B in a worktree, with a point-in-time replay test and an independent review before the real run;
-   - the lead runs the real walk.
-4. **Fill-in work (no protected data, no owner decision):**
-   - B5: hash the results into the render metadata;
-   - B10: worker-pool thread setting and timeout;
-   - tie the real-data T2 gate to `t2_gate_passes`.
-
-   The golden test must stay byte-identical.
-5. **Timestamped QB and injury capture:** the code exists, and the cadence is the owner's decision 10.
+   No improvement can be validated until an unseen sample is scored: confirm is closed, validation needs registered candidates, and 2026 is informational.
+2. **Cap on tune selection (written before R2):** at most two more pre-registered tune families after R1. R2 is done (null), so one is left (R3).
+   - R3 runs only if a candidate has a credible prior effect of about 0.003 log loss or more against F1, AND a synthetic power check shows its pre-registered rule can detect that size.
+     - R1 and R2 both landed at about -0.001 with intervals that include 0.
+     - Rev7's simulation showed this window rarely flags even a real 0.0025-0.0055 gain.
+   - Otherwise the tune window is recorded as spent for selection, and new ideas wait for prospective data.
+3. **Done fill-in work:**
+   - B10: pool timeout (`f5205d5`);
+   - real-data T2 tied to `t2_gate_passes` (`d573528`).
+4. **Still open (minor):** B5, `render-report` has no results hash. Deliberately not done: adding one would re-render the G3 report, and git history already records any edit.
+5. **Timestamped QB and injury capture:** the code exists. The cadence is the owner's decision 10. R2 suggests the historical non-QB injury report adds little, so the case for capture rests on the quarterback.
 
 ## Handoff (kept current; read this first if the session ended)
 
@@ -180,23 +207,29 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
   - Phase 3 G3 is closed out and waits for the owner: `g3_cleared = false`.
   - The 65% evaluation code is reviewed and fixed.
   - The before/after comparison and the data-source assessment are done.
-  - All commits are on `claude/serene-gauss-rviang`. `main` (`4388a70`) is untouched, and so are the ledgers (primary `2f273e22`, shadow `1ba23c22`).
+  - R1 (F1+F9 combined) and R2 (non-QB injury burden) were each pre-registered, reviewed and run once. Both are null.
+  - All commits are on `claude/serene-gauss-rviang`. `main` (`4388a70`) is untouched, and so are the ledgers (primary `2f273e22`, shadow `1ba23c22`). The lockbox log has 5 lines.
 - **Tests:**
-  - 933 passed, 0 failed on `aaca33e`, which holds all package code (the later commits add only an experiment script and docs). Before that: 925 on `7976188`.
-  - `baseline verify`: 28/28. The lockbox access log has 5 lines, unchanged.
+  - 976 passed, 0 failed on `2720578`.
+  - `baseline verify` 28/28 (bitwise) on `afc1c7b`.
+  - Targeted R2 tests after `2720578`: 66 passed. These cover the feature, its real-data tests, docs and architecture.
+  - A full-suite run on the final HEAD is recorded below when it finishes.
 - **Performance (development data only; no unseen sample has been scored).** Tune 2009-2015, 1,866 games:
 
   | model | accuracy | log loss |
   |---|---|---|
-  | B0 | 65.9% (63.7-68.0) | 0.6213 |
+  | B0 (frozen baseline) | 65.9% (63.7-68.0) | 0.6213 |
   | legacy v0 Elo, same games | 66.4% | 0.6211 |
-  | F1 shadow candidate | 65.6% | 0.6184 |
+  | F1 shadow candidate (B0+F1) | 65.6% | 0.6184 |
+  | R1 C1, B0+F1+F9 (failed its rule) | 66.0% | 0.6172 |
+  | R2 C, B0+F1+injury burden (failed its rule) | 65.9% | 0.6173 |
   | market favourite | 66.7% | 0.6074 |
   | always home | 57.0% | 0.6835 |
 
-  - Every accuracy difference is within noise.
-  - The market's log-loss edge is real on these games.
-  - R1, pre-registered: B0+F1+F9 joint had log loss 0.6172, -0.0040 vs B0, but missed its rule against the frozen F1 (Holm p 0.056). Not proposed; the line is stopped.
+  - Every accuracy difference is within noise. The market's log-loss edge is real on these games.
+  - R1: -0.0012 vs the frozen F1 (Holm p 0.056).
+  - R2: -0.0011 (-0.0049 to +0.0026), p 0.29.
+  - Neither is proposed.
 - **65%: not demonstrated, and no existing sample can demonstrate it** (`docs/EVALUATION_65_DESIGN.md`). It can be shown only by the pre-registered prospective evaluation from 2027, once the owner adopts it.
 - **Visual makeover: deferred**, because 65% is not demonstrated. There is no UI: this is a command-line tool and a library.
 - **Owner decisions pending:**
@@ -204,11 +237,8 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
   - evaluation design section 5 decisions 1-10;
   - the one shadow challenger slot: keep F1 (B0+F1, frozen) or replace it with R1's C1 (B0+F1+F9).
     - On tune, C1 is -0.0040 vs B0 and F1 is -0.0028, but C1 is not distinguished from F1, and its pre-registered rule did not recommend it.
-    - Either way there is one challenger: a second would dilute the Holm correction.
-    - F1 stays shadow-only, as the owner decided; the lead changes nothing here.
+    - Either way there is one challenger. F1 stays shadow-only, as the owner decided; the lead changes nothing here.
 - **Open minor risks:**
-  - B5: render-report has no results hash.
-  - B10: worker-pool hygiene.
-  - The real-data T2 gate is not tied by a test to `t2_gate_passes`.
-  - Phase 2's `authorize_window` can still mint confirm, validation and live tokens (decision 5).
-  - The rev6 fixes were not re-reviewed.
+  - B5: `render-report` has no results hash.
+  - Phase 2's `authorize_window` can still mint confirm, validation and live tokens (G3 decision 5).
+  - The rev6 fixes to `straight_up.py` and `prospective.py` were not re-reviewed (rev7 covered only the injury feature).

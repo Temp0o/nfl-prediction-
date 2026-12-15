@@ -4,7 +4,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 ## Current milestone
 
-**Post-G3 R&D under the owner's 2026-12-15 directive: R1 and R2 done, both null; one tune family (R3) left under the cap.** G3 waits for the owner's decisions (G3 report decisions 1-6, evaluation design section 5 decisions 1-10); `g3_cleared = false`, and only the owner changes it. R2 (non-QB injury burden, run `f022801fd561`) did not meet its pre-registered rule: -0.0011 (-0.0049 to +0.0026) against the frozen B0+F1, one-sided p 0.29. Full suite 976 passed on `2720578`; `baseline verify` 28/28 (last run at G3 close-out; no frozen code changed since).
+**Post-G3 R&D under the owner's 2026-12-15 directive: R1 and R2 done, both null; R3 not run (no candidate with a credible prior effect of 0.003 or more against F1); the tune window is spent for selection.** G3 waits for the owner's decisions (G3 report decisions 1-6, evaluation design section 5 decisions 1-10); `g3_cleared = false`, and only the owner changes it. R2 (non-QB injury burden, run `f022801fd561`) did not meet its pre-registered rule: -0.0011 (-0.0049 to +0.0026) against the frozen B0+F1, one-sided p 0.29. Full suite 976 passed on `2720578`; `baseline verify` 28/28 (last run at G3 close-out; no frozen code changed since).
 
 ## Binding restrictions (from the owner; they override any performance target)
 
@@ -195,6 +195,17 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
      - R1 and R2 both landed at about -0.001 with intervals that include 0.
      - Rev7's simulation showed this window rarely flags even a real 0.0025-0.0055 gain.
    - Otherwise the tune window is recorded as spent for selection, and new ideas wait for prospective data.
+   - **Assessment after R2 (2026-12-15): no candidate clears the bar, so R3 is not run, and the tune window is recorded as spent for selection.** Rough prior effects against F1, from prior knowledge and not from tune data:
+
+     | Candidate | Prior effect | How estimated |
+     |---|---|---|
+     | Recency-weighted training (home-field drift) | about 0.0003 | about ½·0.05²·0.24 for a 0.05-logit intercept error |
+     | Recalibration | about 0.0003 | calibration slope about 1.07 |
+     | Late-season resting starters | about 0.001 | about 5 games a season at about 0.05 each. It needs standings and tiebreak logic, so the risk of a bug is high |
+     | The margin head's distribution as the classifier | none | +0.0003 vs B0, already measured |
+     | QB and injuries, the channels behind most of the 0.0135 market gap | about -0.001 each | already measured in R1 and R2, not distinguishable from 0 |
+
+     The blocker is now real: no authorised unseen data remains on which any further change could be judged, until the owner decides G3 and the evaluation design. This is the stopping condition the owner named, a genuine blocker, and not a target reached.
 3. **Done fill-in work:**
    - B10: pool timeout (`f5205d5`);
    - real-data T2 tied to `t2_gate_passes` (`d573528`).

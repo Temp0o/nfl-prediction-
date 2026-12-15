@@ -1,0 +1,12 @@
+{
+ "model": "How informative is the J3 gate at a small dependence? A pass-rate model (no real outcome is read; game counts only).",
+ "reps": 20000,
+ "seed": 20261215,
+ "pass_rate": {
+  "0.000": 0.22395,
+  "0.045": 0.77125,
+  "0.100": 0.98625
+ },
+ "likelihood_ratio_of_a_pass_rho_0.045_vs_0": 3.4438490734538956,
+ "likelihood_ratio_of_a_fail_rho_0_vs_0.045": 3.392568306010929
+}

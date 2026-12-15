@@ -138,23 +138,24 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     add(f"Grid flatness: the runner-up is {_f(fl['gap_to_second_rmse'], 4)} RMSE behind the winner; {fl['n_within_0p01_rmse']} of {fl['n_configs']} configurations (the winner included) are within 0.01 RMSE of it; "
         f"{fl['n_beating_best_baseline']} of {fl['n_configs']} beat {res['best_total_baseline']}. "
         + ("The winner and the runner-up are indistinguishable on tune, so the choice between them carries no information; " if near else "")
-        + ("m" if near else "M") + (f"ost of the grid beats the yardstick, so the gain over it does not hinge on one exact configuration." if fl["n_beating_best_baseline"] > fl["n_configs"] // 2
-                                     else f"ost of the grid does NOT beat the yardstick, so the gain over it depends on the exact configuration.") + "\n")
+        + ("m" if near else "M") + ("ost of the grid beats the yardstick, so the gain over it does not hinge on one exact configuration." if 2 * fl["n_beating_best_baseline"] > fl["n_configs"]
+                                     else "ost of the grid does NOT beat the yardstick (half or fewer), so the gain over it depends on the exact configuration.") + "\n")
 
     add("### 2b. How much of the gain survives choosing the configuration on other seasons\n")
     so = res["selection_optimism"]
-    add("The tune gain above is for a configuration chosen on the same seasons it is scored on. Here the configuration is chosen WITHOUT the season it is scored on: leave-one-season-out "
-        "(pick the lowest-MSE configuration on the other tune seasons) and forward-chained (pick on earlier seasons only, at least two). All forecasts are already out of sample by cutoff; "
+    add("The tune gain above is for a configuration chosen on the same seasons it is scored on. Here the configuration is chosen on OTHER seasons' errors: forward-chained (pick the lowest-MSE "
+        "configuration on earlier seasons only, at least two; the clean, time-ordered scheme) and leave-one-season-out (pick on all the other tune seasons; their forecasts were fitted on results that "
+        "include the held-out season, a second-order and inherent overlap). Ties go to the earlier-listed configuration (the pre-declared winner rule breaks ties differently; immaterial here). All forecasts are already out of sample by cutoff; "
         "this is a diagnostic added after the independent review, it changes no selection, and the 'in-sample' column is the winner's gain on the same games.\n")
     rows = []
-    for scheme, label in (("loso", "leave-one-season-out"), ("forward", "forward-chained")):
+    for scheme, label in (("forward", "forward-chained"), ("loso", "leave-one-season-out")):
         if scheme not in so:
             continue
         for b, v in so[scheme]["vs"].items():
             rows.append({"scheme": label, "baseline": b, "games": so[scheme]["n"], "in-sample gain, same games": v["in_sample_mse_gain_same_games"], "selected-out-of-season gain": v["selected_mse_gain"],
                          "CI low": v["ci_low"], "CI high": v["ci_high"], "seasons improved %": 100 * v["season_share_improved"]})
     add(table(rows, nd=3))
-    for scheme, label in (("loso", "leave-one-season-out"), ("forward", "forward-chained")):
+    for scheme, label in (("forward", "forward-chained"), ("loso", "leave-one-season-out")):
         if scheme in so:
             add(f"- {label} picks (held-out season: half-life/carry/lambda): " + ", ".join(f"{k}: {_short(v)}" for k, v in so[scheme]["picks"].items()))
     add("")
@@ -269,9 +270,9 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
         "predicts the result, so B0's placebo gain is at or below zero and a real gain must clear it. "
         f"**Totals** ({pl['n_total']} permutations): from each permuted history everything is REBUILT once (ratings, all {res['t1_grid_flatness']['n_configs']} T1 configurations, the baselines and the outcomes) and two nulls are read from it. "
         "*Fixed components*: the real winner configuration against a baseline, as in the first version of this study. *Re-selection*: the configuration among the grid and the baseline among Bt0/Bt1/Bt2 are chosen AGAIN "
-        "inside the permutation and the statistic is (best baseline MSE) minus (best configuration MSE): the null that matches how the real winner and yardstick were found. "
+        "inside the permutation and the statistic is (best baseline MSE) minus (best configuration MSE): the null that matches the SELECTION PROCEDURE by which the real winner and yardstick were found (not the data: in it no head carries team information). "
         "The totals null is NOT zero: on shuffled results a more heavily regularised head beats a less regularised one (a strongly shrunk T1 against baselines that carry team deviations), and the best of 24 configurations "
-        "beats a fixed baseline by chance. A real gain is therefore read against these distributions; a gain inside them is explained by regularisation and selection, a gain beyond them is not. "
+        "beats a fixed baseline by chance. A real gain is therefore read against these distributions; a gain inside them could be produced by regularisation and selection alone, a gain beyond them could not. Both nulls are worlds with NO team signal, so neither isolates the increment of one head that does carry team information over another that also does (T1 over Bt2): the two can point in opposite directions, and both are shown. "
         "These are reference distributions and leak checks, not significance tests: a share of 0 means 'below 1/N', permutations are not exchangeable in every respect, and the T1 grid and baselines are a small family.\n")
     names = {"margin_B0_vs_Bm0": "margin: B0 vs Bm0 (B0 refitted)", "total_T1_vs_best_baseline": f"totals: winner vs {res['best_total_baseline']}, components fixed"}
     rows = []
@@ -297,7 +298,7 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
         "total head = T1 only if its tune RMSE is below the best baseline's; placebo = within-season pair permutation.\n")
     add("Added after the independent review of the first version of this report and before any confirm scoring, as diagnostics only (none changes a selection, a gate or a number that existed): the winner against every "
         "total baseline, per-season gains and the Student-t interval over seasons (section 2a), season-held-out selection (2b), the grid-flatness counts, the re-selection placebo and the T2-gate pass shares (section 7), "
-        "the calibration-slope interval, the PIT chi-square column and the tercile variance ratio. They re-use the forecasts the study had already produced and add no model variant.\n")
+        "the calibration-slope interval, the PIT chi-square column and the tercile variance ratio. They re-use the real-data forecasts the study had already produced and add no model variant; the placebo rows are new fits on 200 PERMUTED histories (every configuration and baseline rebuilt on each), which are not variants on real data.\n")
     add("## 9. Caveats stated plainly\n")
     for c in meta.get("caveats", []):
         add(f"- {c}")
@@ -308,23 +309,42 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     if gate["met"]:
         so_b = so["loso"]["vs"][res["best_total_baseline"]]
         rsl = pl["total_reselect"]
-        add(f"**1. The T2 gate was met by the letter only.** {imp_n} of {n_seas} seasons improved against a requirement of {need_n}, with {spare} to spare. The same configuration chosen without the scored season "
-            f"(leave-one-season-out, 2b) gains {_f(so_b['selected_mse_gain'], 2)} over {res['best_total_baseline']} (95% CI {_f(so_b['ci_low'], 2)} to {_f(so_b['ci_high'], 2)}; {_f(100 * so_b['season_share_improved'], 0)}% of seasons) "
-            f"against {_f(res['total_t1_vs_best_baseline']['mse_gain'], 2)} in sample. Against shuffled results, the best of the grid beat the best baseline by at least the real gain in {int(round(rsl['share_placebo_ge_real'] * pl['n_total']))} of "
-            f"{pl['n_total']} permutations and the gate was met in {int(round(rsl['gate_pass_share'] * pl['n_total']))} of them. Under the plan the drives table (S6) follows only if T2's gate is met; whether to proceed on this evidence is the owner's call.\n")
+        so_f = so["forward"]["vs"][res["best_total_baseline"]] if "forward" in so else None
+        rfx = pl["total_T1_vs_best_baseline"]
+        n_f = len(so["forward"]["picks"]) if "forward" in so else 0
+        add(f"**1. The T2 gate was met by the letter only.** {imp_n} of {n_seas} seasons improved against a requirement of {need_n}, with {spare} to spare. "
+            f"With the configuration chosen on other seasons' errors (2b; the picks differ from season to season), the gain over {res['best_total_baseline']} is "
+            + (f"{_f(so_f['selected_mse_gain'], 2)} forward-chained (95% CI {_f(so_f['ci_low'], 2)} to {_f(so_f['ci_high'], 2)}; {int(round(so_f['season_share_improved'] * n_f))} of {n_f} seasons) and " if so_f else "")
+            + f"{_f(so_b['selected_mse_gain'], 2)} leave-one-season-out (95% CI {_f(so_b['ci_low'], 2)} to {_f(so_b['ci_high'], 2)}; {_f(100 * so_b['season_share_improved'], 0)}% of seasons), "
+            f"against {_f(res['total_t1_vs_best_baseline']['mse_gain'], 2)} in sample. The two placebos read in opposite directions: with the components FIXED, the shrunk winner beat {res['best_total_baseline']} "
+            f"by at least the real gain in {int(round(rfx['share_placebo_ge_real'] * pl['n_total']))} of {pl['n_total']} shuffled histories (placebo mean {_f(rfx['placebo_mean'], 2)}, about the size of the real gain) and met the gate in "
+            f"{int(round(rfx['gate_pass_share'] * pl['n_total']))}; with the configuration and baseline RE-SELECTED, the best of the grid beat the best baseline by the real gain in {int(round(rsl['share_placebo_ge_real'] * pl['n_total']))} "
+            f"and met the gate in {int(round(rsl['gate_pass_share'] * pl['n_total']))}. Neither null isolates T1's increment over a yardstick that itself carries team information (section 7). "
+            "Under the plan the drives table (S6) follows only if T2's gate is met; whether to proceed on this evidence is the owner's call.\n")
     else:
         add("**1. The T2 gate was not met**: T2 is dropped as pre-declared.\n")
     gj1 = all(v["pooled_ok"] and v["seasons_ok"] for w in ("home", "away") for v in d["j1"]["gaussian"][w].values())
     ej1 = all(v["pooled_ok"] and v["seasons_ok"] for w in ("home", "away") for v in d["j1"]["empirical"][w].values())
+    def _failed_cells(f):
+        out = []
+        for w in ("home", "away"):
+            for lvl in d["levels"]:
+                c = sm[f]["coverage"][f"{w}_{lvl}"]
+                if not (c["pooled_ok"] and c["seasons_ok"]):
+                    out.append(f"{w} {int(lvl * 100)}% (coverage {c['coverage']:.3f}, pooled z {c['z_pooled']:+.1f}{'' if c['seasons_ok'] else ', a season beyond |z| 3'})")
+        return out
     if not gj1:
+        cells = _failed_cells("gaussian")
+        add(f"The Gaussian J1 failure is {len(cells)} of {2 * len(d['levels'])} home/away cells: {'; '.join(cells)}. About thirty pooled z-tests are reported, so one |z| a little above 2 is expected by chance; the rule "
+            "is a hard gate nonetheless, and it decides whether home/away intervals and joint probabilities are released.\n")
         add(f"**2. The default family fails J1 on tune{', and the adoption rule does not replace it' if not ad['meets_gain'] else ''}.** Under the pre-declared rules home/away intervals and joint probabilities are released only if J1-J4 pass; the Gaussian family "
             f"{'fails' if not gj1 else 'passes'} J1 here and the empirical family {'passes' if ej1 else 'also fails'}. The empirical family is adopted only for a >= {_f(100 * ad_rel(res), 1)}% energy-score reduction on tune AND confirm "
             f"(tune: {_f(100 * ev['relative_energy_reduction'], 2)}%), so unless confirm changes the picture H/A/joint outputs stay withheld for the default family{'' if not ad['meets_gain'] else ' (the tune reading alone would meet the gain leg)'}. Whether the adoption rule should also weigh coverage "
             "and PIT calibration, not the energy score alone, is a design question; it must be answered before confirm is scored, not after.\n")
-    add("**3. The J3 gate carries almost no information at this size of dependence.** "
+    add("**3. The J3 gate is weak evidence at this size of dependence.** "
         f"J3 asks that the dependence-preserving joint score be no worse, as a POINT ESTIMATE, than the independent-marginals comparator. The measured corr(r_M, r_T) is {_f(dep['corr_pearson']['value'], 3)}, "
-        f"so keeping the dependence is worth about {_f(100 * j3['gaussian']['relative_gain'], 3)}% of the score while estimating a covariance adds noise: the sign of the point estimate is close to a coin flip and a tune 'pass' means little. "
-        "The independent reviewer's own simulation (NOT part of this repository and not reproduced here) put the pass rate at about 39% when the true correlation is 0, 82% at 0.045 and 98% at 0.10 for a sample of this size. "
+        f"so keeping the dependence is worth about {_f(100 * j3['gaussian']['relative_gain'], 3)}% of the score while estimating a covariance adds noise: at this size of dependence and these game counts a pass is only a few times "
+        "more likely when the dependence is real than when it is absent, so a pass or a fail on tune is weak evidence either way (pass-rate model, no outcome read: experiments/phase3/s5/j3_pass_rate.py). "
         "Options: keep the rule as written, adopt a stated non-inferiority margin, or make J3 report-only. The owner decides before confirm; this report only flags it.\n")
     return "\n".join(L)
 

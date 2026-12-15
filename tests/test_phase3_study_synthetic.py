@@ -343,7 +343,9 @@ def test_the_report_renders_from_the_study_and_the_outputs_are_written(study, mo
         assert h in md
     assert "g3_cleared` is `False`" in md and "Sign convention" in md
     assert "**Home**:\n\n|" in md and "**Away**:\n\n|" in md                                      # the heading must not be glued onto the table header
-    assert "reference distributions and leak checks, not significance tests" in md and "J3 gate carries almost no information" in md
+    assert "reference distributions and leak checks, not significance tests" in md and "J3 gate is weak evidence" in md and "j3_pass_rate.py" in md
+    assert "matches the SELECTION PROCEDURE" in md and "NO team signal" in md and "chosen on OTHER seasons' errors" in md
+    assert "coin flip" not in md and "J3 gate carries almost no information" not in md
     assert "met by the letter of the rule" in md or "T2 gate was not met" in md or "NOT MET" in md
     assert "few hundredths" not in md and "explained by regularisation alone, never by team information" not in md      # the first version's overstatements are gone
     assert "non-flat at 5%" in md and "Grid flatness" in md and "leave-one-season-out" in md and "forward-chained" in md
@@ -385,3 +387,13 @@ def test_run_and_write_runs_the_whole_pipeline_on_the_supplied_inputs(study, tmp
     assert [e["event"] for e in log if e["event"] in ("authorised", "completed")] == ["authorised", "authorised", "completed"]
     lines = [ln for ln in (env.root / "experiments" / "phase3" / "variants_log.jsonl").read_text().splitlines() if ln.strip()]
     assert len(lines) == 1 and json.loads(lines[0])["n_variants"] == 34
+    total_after_first = P.total_variants(env.cfg)
+    # a RE-RUN of the same study scores the same variants: it is logged (so the re-run is on record) but adds none, and the report says so
+    res2 = R.run_and_write(env.cfg, env.p2, env.p3, n_placebo=1, n_placebo_total=1, draws=2000, n_boot=100, out_name="s5_check", inputs=inp)
+    lines = [ln for ln in (env.root / "experiments" / "phase3" / "variants_log.jsonl").read_text().splitlines() if ln.strip()]
+    assert len(lines) == 2 and json.loads(lines[1])["n_variants"] == 0 and json.loads(lines[1])["cumulative_before"] == total_after_first
+    assert "RE-RUN" in json.loads(lines[1])["note"] and P.total_variants(env.cfg) == total_after_first
+    saved = json.loads((res2["report_dir"] / "tune_results.json").read_text())["meta"]
+    assert saved["variants_rerun"] is True and saved["variants_total"] == total_after_first and saved["results_run_id"] == res2["run_id"] != res["run_id"]
+    log = S.read_log(env.log_path)
+    assert [e["event"] for e in log if e["event"] in ("authorised", "completed")] == ["authorised", "authorised", "completed"] * 2

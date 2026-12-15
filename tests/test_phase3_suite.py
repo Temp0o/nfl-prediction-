@@ -397,3 +397,43 @@ def test_selection_optimism_equals_a_brute_force_loop_and_a_truly_better_config_
     assert set(r2["loso"]["picks"].values()) == {"good"} and r2["in_sample_pick"] == "good"
     assert r2["loso"]["vs"]["b"]["selected_mse_gain"] == pytest.approx(r2["loso"]["vs"]["b"]["in_sample_mse_gain_same_games"])
     assert r2["loso"]["vs"]["b"]["selected_mse_gain"] > 0
+
+
+def test_held_out_selection_never_scores_a_season_with_the_configuration_that_was_best_only_in_that_season():
+    """Configuration c_k is exact in season k and off by 3.5 (plus a small per-configuration step) everywhere else. Chosen on ALL seasons, c_2009 wins; chosen on the
+    OTHER seasons (leave-one-season-out), season 2009 must be scored with c_2010, so the held-out gain is below the in-sample gain on the same games."""
+    seasons = list(range(2009, 2016))
+    season = np.repeat(seasons, 10)
+    week = np.tile(np.arange(10), 7)
+    y = np.zeros(70)
+    base = np.full(70, 4.0)
+    cands = {f"c{k}": np.where(season == k, 0.0, 3.5 + 0.01 * i) for i, k in enumerate(seasons)}
+    r = P.selection_optimism(y, season, week, cands, {"b": base}, n_boot=20, level=0.95, seed=1)
+    assert r["in_sample_pick"] == "c2009"
+    assert r["loso"]["picks"] == {2009: "c2010", **{s: "c2009" for s in seasons[1:]}}            # the scored season is NOT in the choosing set
+    held = {s: 16.0 - (3.51 ** 2 if s == 2009 else 3.5 ** 2) for s in seasons}
+    v = r["loso"]["vs"]["b"]
+    assert v["per_season_mse_gain"] == pytest.approx(held)
+    assert v["selected_mse_gain"] == pytest.approx(np.mean(list(held.values())))
+    assert v["in_sample_mse_gain_same_games"] == pytest.approx((16.0 + 6 * (16.0 - 3.5 ** 2)) / 7)          # the in-sample pick scored on the same games, not the held-out picks
+    assert v["in_sample_mse_gain_same_games"] - v["selected_mse_gain"] > 1.5
+    assert r["forward"]["picks"] == {s: "c2009" for s in seasons[2:]}                             # 2009 is always in the earlier seasons
+    assert r["forward"]["vs"]["b"]["selected_mse_gain"] == pytest.approx(16.0 - 3.5 ** 2)
+
+
+def test_the_t2_gate_needs_a_strictly_better_mean_and_enough_strictly_improved_seasons():
+    season = np.repeat([1, 2, 3], 2)
+    y = np.zeros(6)
+    base = np.ones(6)
+    assert P.t2_gate_passes(y, np.full(6, 0.5), base, season, 1.0)                                 # better everywhere
+    cand = np.array([0.5, 0.5, 0.5, 0.5, 1.0, 1.0])                                                 # season 3 tied: not improved
+    assert P.t2_gate_passes(y, cand, base, season, 2 / 3) and not P.t2_gate_passes(y, cand, base, season, 0.67)
+    assert not P.t2_gate_passes(y, base, base, season, 0.0)                                         # equal mean: the point estimate must be strictly better
+    worse = np.array([0.0, 0.0, 0.0, 0.0, 3.0, 3.0])                                                # two seasons better, but the mean is worse
+    assert not P.t2_gate_passes(y, worse, base, season, 0.5)
+
+
+def test_the_placebo_summary_counts_a_tie_with_the_real_gain_as_reaching_it():
+    s = P._placebo_summary([1.0, 2.0, 3.0, 3.0], 3.0)
+    assert s["share_placebo_ge_real"] == 0.5 and s["placebo_max"] == 3.0 and s["n"] == 4 and s["placebo_mean"] == 2.25
+    assert P._placebo_summary([1.0, 2.0], 2.0000001)["share_placebo_ge_real"] == 0.0

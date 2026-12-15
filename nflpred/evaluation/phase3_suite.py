@@ -625,6 +625,14 @@ def permuted_context(ctx, seed: int):
     return dataclasses.replace(ctx, history=hist)
 
 
+def t2_gate_passes(y, cand, base, season, need: float) -> bool:
+    """The T2 gate on one set of forecasts, as the placebos apply it: the candidate's mean squared error is below the baseline's (point estimate, strict) AND the
+    candidate's season-mean squared error is below the baseline's in at least `need` of the seasons (a tied season does not count as improved)."""
+    y, cand, base = (np.asarray(a, dtype=float) for a in (y, cand, base))
+    gain = (y - base) ** 2 - (y - cand) ** 2
+    return bool(np.mean(gain) > 0 and season_improvement_share(-gain, season) >= need)
+
+
 def totals_placebo_draw(inp: TuneInputs, tune_seasons, specs: list, win_key: str, best_base: str, need: float, seed: int) -> dict:
     """ONE permutation of the results, with everything rebuilt from the permuted history: all of `specs` (the T1 grid), the three total baselines and the tune labels.
     Returns what the section 7 placebos need from that single rebuild:
@@ -648,10 +656,7 @@ def totals_placebo_draw(inp: TuneInputs, tune_seasons, specs: list, win_key: str
     cfg_mse = {k: mse(v) for k, v in cfg.items()}
     base_mse = {k: mse(v) for k, v in base.items()}
 
-    def gate(cand, bs) -> bool:
-        diff = (y - bs) ** 2 - (y - cand) ** 2
-        return bool(np.mean(diff) > 0 and season_improvement_share(-diff, sea) >= need)
-
+    gate = lambda cand, bs: t2_gate_passes(y, cand, bs, sea, need)
     rk = min(cfg_mse, key=lambda k: (round(cfg_mse[k], 9), list(cfg_mse).index(k)))
     rb = pick_best_baseline({k: np.sqrt(v) for k, v in base_mse.items()})
     return {"fixed": {b: base_mse[b] - cfg_mse[win_key] for b in base}, "fixed_gate": gate(cfg[win_key], base[best_base]),

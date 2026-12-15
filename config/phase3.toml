@@ -161,10 +161,12 @@ t2_gate_met = true                          # the point estimate favours T1 and 
 distribution_family = "gaussian"            # the default; the empirical family needs [distribution] adoption on tune AND confirm (tune reading: 0.08% energy reduction, below the 1.0% rule)
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# Window gates (nflpred/evaluation/phase3_splits.py). CLOSED until the owner reviews and commits the change; nothing in the code can open them.
+# Window gates (nflpred/evaluation/phase3_splits.py). While g3_cleared is false the PHASE 3 authoriser refuses the confirm window, when used as designed (committed config and log,
+# a named branch, an unmodified window definition). It does NOT close confirm for Phase 2's own commands: `nflpred phase2 confirm-ratings`, `screen` and `qb-calibration`
+# still score 2016-2021 through phase2_splits with no gate (G3 report, decision 5). Nor does it stop someone who edits the code or the log (plan 7.1 item 16, section 8.7).
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 [gates]
-g3_cleared = false                          # the confirm window (2016-2021) stays closed until the owner has reviewed the tune report (plan section 14, G3)
+g3_cleared = false                          # the Phase 3 authoriser keeps confirm (2016-2021) closed until the owner has reviewed the tune report (plan section 14, G3); see the note above
 validation_candidates = []                  # at most three "model_id:params_hash" strings, registered before validation is touched
 contaminated_descriptive = false            # D6: one descriptive report on 2024-2025 after the freeze, labelled contaminated
 

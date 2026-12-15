@@ -244,7 +244,7 @@ def main() -> dict:
 
 if __name__ == "__main__":
     o = main()
-    print("run", o["run_id"], "repro", o["reproduction_max_abs_diff"], "coverage", o["share_of_games_with_both_sides_known"])
+    print("run", o["run_id"], "repro", o["reproduction_max_abs_diff"], "coverage", o["coverage_walked_frame"])
     for k, m in o["models"].items():
         a, b = m["minus_F1_logloss"], m["minus_B0_logloss"]
         print(f"{k:24s} ll {m['logloss']:.4f} acc {m['accuracy']:.4f} | vs F1 {a['value']:+.4f} ({a['ci_low']:+.4f},{a['ci_high']:+.4f}) "

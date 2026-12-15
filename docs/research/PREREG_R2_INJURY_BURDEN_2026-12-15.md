@@ -64,3 +64,48 @@ Why: the independent code review of the feature (fresh context, verdict ACCEPT-W
    - D2: the 0.3 weight covers the whole special-teams group, including KR, PR and H. That is 17 raw KR/PR rows in 2010-2015.
    - D3: when two rows of one player have the same `known_at`, the smaller weight is kept. There are 0 such ties in 2010-2015.
 6. **Replay check as implemented.** The run script adds back, scrambled, every raw report row of a 2009-2015 game known at or after that game's cutoff, or with no verifiable time: 4,885 rows in the dry run. It also adds an at-cutoff copy of every usable row (30,250). The feature must not move; a negative control must move it. In addition, the Phase 2 harness runs invariance, replay and sensitivity at three Saturdays, and a check with every cutoff moved 54 hours earlier is run on the real rows.
+
+## Result (run `f022801fd561`, 2026-12-15; final as run, not to be re-run)
+
+Run from commit `4782c05`, which holds the amendment, the review fixes and the run script. The tune window was authorised once and recorded completed. There were 1,866 non-tie games. One variant was logged; the cumulative count is now 123.
+
+**Validity checks**
+- B0 and B0+F1 re-walked from the same frames reproduced the saved Phase 2 files to 1.1e-16.
+- Coverage passed on the feature and on the walked frame:
+  - 2009: 0
+  - 2010: 0.959
+  - 2011-2015: 0.992 to 1.0
+- Point-in-time checks, all passed:
+  - per-game replay: 4,885 late or untimed rows and 30,250 at-cutoff copies added back, and the feature did not move; the negative control moved it;
+  - the harness at three Saturdays: invariance, replay and sensitivity;
+  - the 54-hour early cutoff: 17,837 rows between the moved and the real cutoff.
+- The ledgers and the lockbox log are unchanged.
+
+| model | log loss | accuracy | Brier | minus B0+F1 (95% cluster CI) | minus B0 (95% cluster CI) |
+|---|---|---|---|---|---|
+| B0 | 0.6213 | 65.86% | 0.2164 | +0.0028 (+0.0006, +0.0049) | 0 |
+| B0+F1 (incumbent shadow) | 0.6184 | 65.59% | 0.2151 | 0 | -0.0028 (-0.0050, -0.0007) |
+| **C: B0+F1+injury_burden** | **0.6173** | **65.92%** | **0.2147** | **-0.0011 (-0.0049, +0.0026)** | -0.0039 (-0.0082, +0.0005) |
+
+- **Rule (a): not met.** The one-sided p of (C minus B0+F1) is 0.286; it needed to be below 0.05.
+- **Rule (b): met.** C was better in 4 of the 5 seasons 2011-2015.
+  - Per season, C minus B0+F1:
+    - 2011: -0.0031
+    - 2012: -0.0047
+    - 2013: +0.0058
+    - 2014: -0.0015
+    - 2015: -0.0043
+  - 2009 and 2010 were exact ties, as expected.
+- **Decision: not promising.** The line stops. Nothing is proposed, and no variant of this feature will be tried on tune.
+
+**Era diagnostic (reported only):**
+- The per-fold refits reproduce the walk exactly.
+- The standardised coefficient of the away side's burden is +0.06 to +0.10 in every fold, which is the expected sign: more away injuries, more home wins.
+- The home side's coefficient is close to 0 (+0.002 to +0.014), which is not the expected negative.
+- The missing-indicator coefficients are of the same size (home +0.06 to +0.08, away -0.03 to -0.06).
+- So even the small point gain could not be credited to injury information alone.
+
+**Reading:**
+- C's point estimate is close to R1's C1 (-0.0012 vs F1). Its interval is three times wider, and it is not distinguishable from the incumbent.
+- The non-quarterback injury report, as fixed here, adds nothing detectable on 2009-2015.
+- The run script's final console print referred to a key that the review fixes had renamed. It raised after `main()` had finished and written every output. That one line was corrected afterwards; nothing else in the script changed, and the run was not repeated.

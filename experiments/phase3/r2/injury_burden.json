@@ -1,0 +1,294 @@
+{
+ "run_id": "f022801fd561",
+ "frame_hash": "b86d473d4d470800",
+ "n_games": 1866,
+ "reproduction_max_abs_diff": {
+  "B0": 1.1102230246251565e-16,
+  "B0+F1": 1.1102230246251565e-16
+ },
+ "replay_checks": {
+  "n_games": 4515,
+  "n_sides_with_value": 3177,
+  "coverage_all_games": {
+   "2009": {
+    "inj_burden_home": 0.0,
+    "inj_burden_away": 0.0
+   },
+   "2010": {
+    "inj_burden_home": 0.9588014981273408,
+    "inj_burden_away": 0.9588014981273408
+   },
+   "2011": {
+    "inj_burden_home": 1.0,
+    "inj_burden_away": 1.0
+   },
+   "2012": {
+    "inj_burden_home": 1.0,
+    "inj_burden_away": 1.0
+   },
+   "2013": {
+    "inj_burden_home": 0.9925093632958801,
+    "inj_burden_away": 0.9962546816479401
+   },
+   "2014": {
+    "inj_burden_home": 1.0,
+    "inj_burden_away": 0.9962546816479401
+   },
+   "2015": {
+    "inj_burden_home": 1.0,
+    "inj_burden_away": 0.9962546816479401
+   }
+  },
+  "per_game_rows_added": {
+   "late_or_untimed": 4885,
+   "at_cutoff_copies": 30250
+  },
+  "per_game_replay_unchanged": true,
+  "per_game_negative_control_moved": true,
+  "harness": {
+   "2011-11-05": {
+    "invariance_rows": 3296,
+    "replay_rows": 3296,
+    "sensitivity_moved": [
+     "inj_burden_home",
+     "inj_burden_away"
+    ]
+   },
+   "2013-10-19": {
+    "invariance_rows": 3807,
+    "replay_rows": 3807,
+    "sensitivity_moved": [
+     "inj_burden_home",
+     "inj_burden_away"
+    ]
+   },
+   "2015-12-05": {
+    "invariance_rows": 4425,
+    "replay_rows": 4425,
+    "sensitivity_moved": [
+     "inj_burden_home",
+     "inj_burden_away"
+    ]
+   }
+  },
+  "early_cutoff_54h": {
+   "rows_between": 17837,
+   "rows_before": 12413,
+   "scrambled_unchanged": true,
+   "deleted_unchanged": true,
+   "negative_control_moved": true
+  }
+ },
+ "coverage_walked_frame": {
+  "2009": {
+   "inj_burden_home": 0.0,
+   "inj_burden_away": 0.0
+  },
+  "2010": {
+   "inj_burden_home": 0.9588014981273408,
+   "inj_burden_away": 0.9588014981273408
+  },
+  "2011": {
+   "inj_burden_home": 1.0,
+   "inj_burden_away": 1.0
+  },
+  "2012": {
+   "inj_burden_home": 1.0,
+   "inj_burden_away": 1.0
+  },
+  "2013": {
+   "inj_burden_home": 0.9924812030075187,
+   "inj_burden_away": 0.9962406015037594
+  },
+  "2014": {
+   "inj_burden_home": 1.0,
+   "inj_burden_away": 0.9962406015037594
+  },
+  "2015": {
+   "inj_burden_home": 1.0,
+   "inj_burden_away": 0.9962546816479401
+  }
+ },
+ "models": {
+  "B0": {
+   "logloss": 0.6212549626402553,
+   "accuracy": 0.6586280814576635,
+   "brier": 0.21635305669581964,
+   "calibration": {
+    "slope": 1.0595335692160297,
+    "intercept": -0.034004522754183364
+   },
+   "minus_F1_logloss": {
+    "value": 0.002816114906077446,
+    "ci_low": 0.0006191656185624879,
+    "ci_high": 0.004946712538091203,
+    "level": 0.95
+   },
+   "minus_B0_logloss": {
+    "value": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "level": 0.95
+   },
+   "minus_F1_per_season": {
+    "2009": 0.0013769617085222705,
+    "2010": 0.003756665234995834,
+    "2011": 0.005003849359922054,
+    "2012": 0.002913613270558174,
+    "2013": 0.0034470357111355647,
+    "2014": 0.0033515412681123795,
+    "2015": -0.00013212870684058126
+   }
+  },
+  "B0+F1": {
+   "logloss": 0.6184388477341777,
+   "accuracy": 0.6559485530546624,
+   "brier": 0.2151012130799178,
+   "calibration": {
+    "slope": 1.075966848153013,
+    "intercept": -0.04236831243385397
+   },
+   "minus_F1_logloss": {
+    "value": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "level": 0.95
+   },
+   "minus_B0_logloss": {
+    "value": -0.002816114906077446,
+    "ci_low": -0.005020068912558536,
+    "ci_high": -0.0006588766464472378,
+    "level": 0.95
+   },
+   "minus_F1_per_season": {
+    "2009": 0.0,
+    "2010": 0.0,
+    "2011": 0.0,
+    "2012": 0.0,
+    "2013": 0.0,
+    "2014": 0.0,
+    "2015": 0.0
+   }
+  },
+  "C B0+F1+injury_burden": {
+   "logloss": 0.6173277166442099,
+   "accuracy": 0.6591639871382636,
+   "brier": 0.21468511540191548,
+   "calibration": {
+    "slope": 1.0707120164902406,
+    "intercept": -0.009047561404294887
+   },
+   "minus_F1_logloss": {
+    "value": -0.0011111310899677067,
+    "ci_low": -0.0049446857338043835,
+    "ci_high": 0.002638037552406907,
+    "level": 0.95
+   },
+   "minus_B0_logloss": {
+    "value": -0.003927245996045154,
+    "ci_low": -0.00819679341359378,
+    "ci_high": 0.00047141239508371693,
+    "level": 0.95
+   },
+   "minus_F1_per_season": {
+    "2009": -1.455348534152827e-18,
+    "2010": 0.0,
+    "2011": -0.003127552502759201,
+    "2012": -0.0046966239524075136,
+    "2013": 0.005786052906007378,
+    "2014": -0.0014651281048213185,
+    "2015": -0.0042635884697308155
+   },
+   "season_wins": [
+    2011,
+    2012,
+    2014,
+    2015
+   ],
+   "season_ties": [
+    2009,
+    2010
+   ],
+   "season_losses": [
+    2013
+   ],
+   "rule_b_wins_2011_2015": 4,
+   "season_share_better_than_F1_strict_reported_only": 0.7142857142857143,
+   "one_sided_p_vs_F1": 0.28625,
+   "promising": false
+  }
+ },
+ "decision": {
+  "promising": [],
+  "rule": "(a) one-sided p of (C - B0+F1) < 0.05 over all tune games AND (b) C better than B0+F1 (season mean < -1e-9) in >= 4 of the 5 seasons 2011-2015 (pre-registered K = 1; rule (b) and ties per amendment A1)"
+ },
+ "era_diagnostic_not_decisional": {
+  "2009": {
+   "reproduces_walk_max_abs_diff": 0.0,
+   "coef": {
+    "missingindicator_inj_burden_home": 0.0,
+    "missingindicator_inj_burden_away": 0.0
+   },
+   "n_train_with_injury_values": 0
+  },
+  "2010": {
+   "reproduces_walk_max_abs_diff": 0.0,
+   "coef": {
+    "missingindicator_inj_burden_home": 0.0,
+    "missingindicator_inj_burden_away": 0.0
+   },
+   "n_train_with_injury_values": 0
+  },
+  "2011": {
+   "reproduces_walk_max_abs_diff": 0.0,
+   "coef": {
+    "inj_burden_home": 0.00993100767737072,
+    "inj_burden_away": 0.06281289739429569,
+    "missingindicator_inj_burden_home": 0.06504080204164932,
+    "missingindicator_inj_burden_away": -0.0276600432178723
+   },
+   "n_train_with_injury_values": 250
+  },
+  "2012": {
+   "reproduces_walk_max_abs_diff": 0.0,
+   "coef": {
+    "inj_burden_home": 0.008101769070883506,
+    "inj_burden_away": 0.07890477817987573,
+    "missingindicator_inj_burden_home": 0.06178072856689335,
+    "missingindicator_inj_burden_away": -0.028253838564094552
+   },
+   "n_train_with_injury_values": 517
+  },
+  "2013": {
+   "reproduces_walk_max_abs_diff": 0.0,
+   "coef": {
+    "inj_burden_home": 0.0017133949668226786,
+    "inj_burden_away": 0.09713661991032467,
+    "missingindicator_inj_burden_home": 0.05940642717424734,
+    "missingindicator_inj_burden_away": -0.02558597074266368
+   },
+   "n_train_with_injury_values": 783
+  },
+  "2014": {
+   "reproduces_walk_max_abs_diff": 0.0,
+   "coef": {
+    "inj_burden_home": 0.012427661612155881,
+    "inj_burden_away": 0.08097274075980547,
+    "missingindicator_inj_burden_home": 0.0659506808725043,
+    "missingindicator_inj_burden_away": -0.046439716787565595
+   },
+   "n_train_with_injury_values": 1047
+  },
+  "2015": {
+   "reproduces_walk_max_abs_diff": 0.0,
+   "coef": {
+    "inj_burden_home": 0.014049376617127032,
+    "inj_burden_away": 0.08235838107067668,
+    "missingindicator_inj_burden_home": 0.07856649984498601,
+    "missingindicator_inj_burden_away": -0.05687971418468646
+   },
+   "n_train_with_injury_values": 1312
+  }
+ },
+ "variants_cumulative_after": 123
+}

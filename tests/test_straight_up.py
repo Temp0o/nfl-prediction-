@@ -1,6 +1,7 @@
 import math
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from nflpred.evaluation import straight_up as SU
@@ -63,7 +64,7 @@ def test_labels_follow_the_rule_and_development_data_gets_none():
     assert L(0.70, 0.66, 0.64, 0.74) == "prospective: MET (point estimate only)"          # both lower bounds are needed
     assert L(0.64, 0.61, 0.61, 0.67) == "prospective: NOT MET, consistent with target"
     assert L(0.60, 0.57, 0.57, 0.64) == "prospective: REFUTED"
-    assert L(0.70, 0.66, 0.66, 0.74, "retrospective", False) == "retrospective: DEMONSTRATED (does not satisfy the requirement)"
+    assert L(0.70, 0.66, 0.66, 0.74, "retrospective", False) == "retrospective: lower bound \u2265 65% (does not satisfy the requirement)"
     assert L(0.70, 0.66, 0.66, 0.74, "development", False) is None
     with pytest.raises(ValueError):
         L(0.7, 0.6, 0.6, 0.8, "confirm", False)
@@ -142,7 +143,7 @@ def test_the_market_comparison_uses_only_games_with_a_pick_and_counts_the_disagr
 
 
 def test_a_retrospective_result_never_satisfies_the_requirement_even_when_marked_primary():
-    assert SU.label(0.70, 0.66, 0.66, 0.74, 0.65, "retrospective", True) == "retrospective: DEMONSTRATED (does not satisfy the requirement)"
+    assert SU.label(0.70, 0.66, 0.66, 0.74, 0.65, "retrospective", True) == "retrospective: lower bound \u2265 65% (does not satisfy the requirement)"
     assert SU.label(0.70, 0.66, 0.66, 0.74, 0.65, "prospective", True) == "prospective: DEMONSTRATED"
 
 
@@ -183,3 +184,65 @@ def test_share_same_pick_ignores_games_where_the_market_has_no_side():
                                market_spread=np.array([3.0, -3.0, 0.0, 0.0]), n_boot=50)        # positive = home favoured
     c = r["comparisons"]["market_favourite"]
     assert c["n"] == 4 and c["share_same_pick"] == 1.0                    # the two pick'em games are not counted as 'market picked away'
+
+
+# ------------------------------------------------------------------ review rev8 (fresh re-review of the rev6 fixes)
+def _counted(n, right, seasons=1):
+    """n non-tie games (home won every one), the first `right` picked correctly; weeks spread so the bootstrap has clusters."""
+    margin = np.full(n, 7.0)
+    p = np.where(np.arange(n) < right, 0.7, 0.3)
+    season = np.repeat(np.arange(2027, 2027 + seasons), -(-n // seasons))[:n]
+    return margin, p, season, (np.arange(n) % 17) + 1
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf])
+def test_a_game_without_a_finite_result_is_refused_not_scored_as_an_away_win(bad):
+    margin, p, season, week = _counted(20, 14)
+    margin[3] = bad
+    with pytest.raises(ValueError, match="finite"):
+        SU.straight_up_summary(margin, p, season, week, tier="prospective", n_boot=20)
+    nullable = pd.Series(margin, dtype="Float64")
+    nullable[3] = pd.NA
+    with pytest.raises(ValueError, match="finite"):
+        SU.straight_up_summary(nullable, p, season, week, tier="prospective", n_boot=20)
+
+
+def test_ties_only_and_impossible_probabilities_are_refused():
+    margin, p, season, week = _counted(10, 7)
+    with pytest.raises(ValueError, match="non-tie"):
+        SU.straight_up_summary(np.zeros(10), p, season, week, tier="development", n_boot=20)
+    with pytest.raises(ValueError, match="probability"):
+        SU.straight_up_summary(margin, np.where(p > 0.5, 1.7, p), season, week, tier="development", n_boot=20)
+
+
+def test_the_refuted_boundary_does_not_move_with_the_reporting_level():
+    margin, p, season, week = _counted(570, 347)                       # exact two-sided 95% upper bound 0.6491 < 0.65; at 99% it would be 0.661
+    for level in (0.95, 0.99):
+        r = SU.straight_up_summary(margin, p, season, week, tier="prospective", primary_tier=True, n_boot=50, level=level)
+        assert r["label"] == "prospective: REFUTED" and r["exact_95_upper_for_label"] < 0.65
+    assert r["exact"]["ci_high"] > 0.65                                 # the 99% interval itself still reaches 0.65
+
+
+def test_the_headline_names_the_target_actually_used_and_the_exact_one_sided_level():
+    margin, p, season, week = _counted(200, 150)
+    r = SU.straight_up_summary(margin, p, season, week, tier="prospective", primary_tier=True, n_boot=50, target=0.60, alpha_one_sided=0.025)
+    text = SU.render_markdown("x", r)
+    assert "60% target" in text and "65% target" not in text and "One-sided 97.5% lower bounds" in text
+
+
+def test_label_boundaries_are_inclusive_at_exactly_the_target():
+    L = lambda acc, lo1, blo, hi2: SU.label(acc, lo1, blo, hi2, 0.65, "prospective", True)
+    assert L(0.70, 0.65, 0.65, 0.74) == "prospective: DEMONSTRATED"
+    assert L(0.70, 0.65, 0.6499999, 0.74) == "prospective: MET (point estimate only)"
+    assert L(0.65, 0.60, 0.60, 0.70) == "prospective: MET (point estimate only)"
+    assert L(0.62, 0.58, 0.58, 0.65) == "prospective: NOT MET, consistent with target"
+    assert L(0.62, 0.58, 0.58, 0.6499999999) == "prospective: REFUTED"
+
+
+def test_the_season_t_interval_uses_the_t_quantile_for_the_number_of_seasons_beyond_fifteen():
+    margin, p, season, week, po = _league(n_seasons=20, per=60, seed=5)
+    r = SU.straight_up_summary(margin, p, season, week, tier="development", n_boot=20)
+    t = r["season_t_interval"]
+    v = np.array([r["by_season"][q]["accuracy"] for q in r["by_season"]])
+    half = (t["ci_high"] - t["ci_low"]) / 2
+    assert t["n_seasons"] == 20 and half == pytest.approx(2.093 * v.std(ddof=1) / np.sqrt(20), rel=1e-3)     # t(0.975, 19) = 2.093

@@ -20,11 +20,16 @@ import pandas as pd
 from . import straight_up as SU
 
 OFFICIAL, FALLBACK, MISSING = "official", "provisional_fallback", "missing"
+LOOK_ALPHA = {1: 0.02, 2: 0.03}                     # design 2.9: Look 1 (2027-28, about 570 games) and Look 2 (about 1,770 games)
+ACCUMULATING = "prospective: accumulating, no claim"
 
 
 def _ts(x) -> pd.Timestamp:
+    """UTC timestamp. A naive time is refused: read as UTC, a local time would move an entry across kickoff (as `types.utc` also refuses)."""
     t = pd.Timestamp(x)
-    return t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+    if t.tzinfo is None:
+        raise ValueError(f"timestamp {x!r} has no time zone: refused, because a naive time hides which side of kickoff it is on")
+    return t.tz_convert("UTC")
 
 
 def select_entries(entries: list[dict], games: pd.DataFrame, *, allow_provisional_fallback: bool, role: str = "primary") -> pd.DataFrame:
@@ -32,10 +37,13 @@ def select_entries(entries: list[dict], games: pd.DataFrame, *, allow_provisiona
     a different kickoff than the one played (a rescheduled game; it stays in the sample and is counted). Every entry must belong to `role` (the design
     scores the primary role only); an entry of another role is refused, never silently mixed in. A chosen entry without a usable probability raises
     later in the summary: a malformed official entry is an error to fix, not a game to drop."""
+    if games["game_id"].duplicated().any():
+        raise ValueError("games lists a game more than once: each game is counted once")
     by_game: dict[str, list[dict]] = {}
     for e in entries:
-        if e.get("role", role) != role:
-            raise ValueError(f"entry of role {e.get('role')!r} passed for role {role!r}: pass one role's ledger entries")
+        inner = e.get("prediction", {}).get("role", role) if isinstance(e.get("prediction"), dict) else role
+        if e.get("role") != role or inner != role:
+            raise ValueError(f"entry of role {e.get('role')!r} (prediction role {inner!r}) passed for role {role!r}: pass one role's ledger entries")
         if e.get("kind") == "prediction":
             by_game.setdefault(e["game_id"], []).append(e["prediction"])
     rows = []
@@ -56,15 +64,27 @@ def select_entries(entries: list[dict], games: pd.DataFrame, *, allow_provisiona
     return pd.DataFrame(rows)
 
 
-def prospective_report(entries: list[dict], games: pd.DataFrame, *, allow_provisional_fallback: bool, primary_tier: bool, market_p_home=None,
-                       market_spread=None, target: float = 0.65, n_boot: int = 4000, level: float = 0.95, seed: int = 20261215,
-                       alpha_one_sided: float = 0.05, role: str = "primary") -> dict:
+def prospective_report(entries: list[dict], games: pd.DataFrame, *, allow_provisional_fallback: bool, primary_tier: bool, look: int | None,
+                       market_p_home=None, market_spread=None, target: float = 0.65, n_boot: int = 4000, level: float = 0.95, seed: int = 20261215,
+                       role: str = "primary") -> dict:
     """`games`: game_id, kickoff_utc, season, week, margin (home minus away), is_playoff, for EVERY game of the sample. Returns coverage, the primary
-    accuracy and label over all games (a missing entry counts as wrong), the probability metrics on the covered games, and an official-only figure."""
+    accuracy and label over all games (a missing entry counts as wrong), the probability metrics on the covered games, and an official-only figure.
+
+    `look` is required: 1 or 2 (design 2.9; one-sided alpha 0.02 or 0.03), or None for the annual descriptive table, which is labelled
+    'accumulating, no claim'. Only a primary-role, primary-tier figure at a look can satisfy the requirement; a shadow model never does. If official
+    coverage is below 90% the label says 'operationally incomplete' (design 2.2)."""
+    if look is not None and look not in LOOK_ALPHA:
+        raise ValueError(f"look must be 1, 2 or None, not {look!r}")
+    alpha_one_sided = LOOK_ALPHA.get(look, 0.05)
+    primary_tier = bool(primary_tier and role == "primary")
     g = games.reset_index(drop=True)
     sel = select_entries(entries, g, allow_provisional_fallback=allow_provisional_fallback, role=role)
     d = g.join(sel.drop(columns=["game_id"]))
-    nt = d["margin"].to_numpy(float) != 0
+    margin = d["margin"].to_numpy(dtype="float64", na_value=np.nan)
+    if not np.isfinite(margin).all():
+        raise ValueError("margin must be a finite number for every game: an unplayed game or a missing result cannot be scored")
+    d["margin"] = margin
+    nt = margin != 0
     cov = {src: int(((d["source"] == src) & nt).sum()) for src in (OFFICIAL, FALLBACK, MISSING)}
     n = int(nt.sum())
     out: dict = {"n_games": int(len(d)), "n_non_tie": n, "coverage": cov, "official_share": cov[OFFICIAL] / n if n else float("nan"),
@@ -78,6 +98,11 @@ def prospective_report(entries: list[dict], games: pd.DataFrame, *, allow_provis
                                       target=target, n_boot=n_boot, level=level, seed=seed, alpha_one_sided=alpha_one_sided)
     keep = ("n", "correct", "accuracy", "exact", "exact_one_sided_95_lower", "alpha_one_sided", "cluster_bootstrap", "label", "target_met_point_estimate", "by_season", "n_ties_excluded")
     out["primary_all_games"] = {k: prim[k] for k in keep}
+    out["look"] = look
+    if look is None:
+        out["primary_all_games"]["label"], out["primary_all_games"]["target_met_point_estimate"] = ACCUMULATING, None
+    elif out["operationally_incomplete"] and out["primary_all_games"]["label"]:
+        out["primary_all_games"]["label"] += " (operationally incomplete: official coverage below 90%)"
     for k in ("by_season",):
         for v in out["primary_all_games"][k].values():
             v.pop("logloss", None), v.pop("brier", None)
@@ -90,7 +115,7 @@ def prospective_report(entries: list[dict], games: pd.DataFrame, *, allow_provis
                                        primary_tier=False, is_playoff=d.loc[mask, "is_playoff"], market_p_home=None if mp is None else mp[mask],
                                        market_spread=None if ms is None else ms[mask], target=target, n_boot=n_boot, level=level, seed=seed,
                                        alpha_one_sided=alpha_one_sided)
-            r["label"] = None                                                        # only the all-games figure carries the label
+            r["label"], r["target_met_point_estimate"] = None, None                  # only the all-games figure carries the label or a claim
             out[name] = r
         else:
             out[name] = None

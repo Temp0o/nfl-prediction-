@@ -129,7 +129,7 @@ def label(acc: float, cp_lower_one_sided: float, boot_lower_one_sided: float, cp
     if tier == "development":
         return None                                                                   # training-window results never carry a label (design 2.7)
     if cp_lower_one_sided >= target and boot_lower_one_sided >= target:
-        lab = "DEMONSTRATED"
+        lab = "DEMONSTRATED" if tier == "prospective" else f"lower bound \u2265 {100 * target:g}%"     # design 2.7 wording for retrospective
     elif acc >= target:
         lab = "MET (point estimate only)"
     elif cp_upper_two_sided >= target:
@@ -149,14 +149,23 @@ def _season_t(acc_by_season: dict) -> dict | None:
     return {"mean_of_seasons": float(v.mean()), "ci_low": float(v.mean() - t * se), "ci_high": float(v.mean() + t * se), "n_seasons": int(len(v))}
 
 
+def _floats(x) -> np.ndarray:
+    """float64 array; pandas nullable NA becomes NaN (so it can be refused, never silently compared)."""
+    return x.to_numpy(dtype="float64", na_value=np.nan) if hasattr(x, "to_numpy") else np.asarray(x, dtype=float)
+
+
 def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier: bool = False, is_playoff=None, market_p_home=None, market_spread=None,
                         target: float = 0.65, n_boot: int = 4000, level: float = 0.95, seed: int = 20261215, alpha_one_sided: float = 0.05) -> dict:
     """Everything the 65% report needs for ONE model on ONE set of games. `margin` is home minus away points. `market_p_home` and `market_spread` (optional)
     are the market's de-vigged home win probability and home spread on the same games (NaN where absent). `alpha_one_sided` is the one-sided level of the
     lower bounds that decide DEMONSTRATED (0.05 by default; design 2.9 uses 0.02 and 0.03 at its two looks, and Holm-adjusted levels apply across
-    candidates, design 2.8). The output keys keep the names `*_one_sided_95_lower`; `alpha_one_sided` in the output says which level they hold."""
-    m = np.asarray(margin, dtype=float)
-    p = np.asarray(p_home, dtype=float)
+    candidates, design 2.8). The output keys keep the names `*_one_sided_95_lower`; `alpha_one_sided` in the output says which level they hold.
+    The label's REFUTED boundary always uses the exact two-sided 95% upper bound (design 2.7), whatever the reporting `level`.
+    A margin that is not a finite number (an unplayed game, a missing result) is an error, never a decided game."""
+    m = _floats(margin)
+    p = _floats(p_home)
+    if not np.isfinite(m).all():
+        raise ValueError("margin must be a finite number for every game: an unplayed game or a missing result cannot be scored")
     s, w = np.asarray(season), np.asarray(week)
     po = np.zeros(len(m), bool) if is_playoff is None else np.asarray(is_playoff, dtype=bool)
     if not (len(m) == len(p) == len(s) == len(w) == len(po)):
@@ -166,6 +175,10 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
     mk_p = None if market_p_home is None else np.asarray(market_p_home, dtype=float)[keep]
     mk_s = None if market_spread is None else np.asarray(market_spread, dtype=float)[keep]
     m, p, s, w, po = m[keep], p[keep], s[keep], w[keep], po[keep]
+    if len(m) == 0:
+        raise ValueError("no non-tie game to score")
+    if not (np.isfinite(p) & (p >= 0) & (p <= 1)).all():
+        raise ValueError("p_home must be a probability in [0, 1] for every non-tie game")
     y = (m > 0).astype(float)
     cr = model_pick_credit(y.astype(bool), p)
     n, k = len(cr), int(cr.sum())
@@ -175,6 +188,7 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
     if not 0 < alpha_one_sided < 0.5:
         raise ValueError("alpha_one_sided must be in (0, 0.5)")
     cp1_lo = clopper_pearson(k, n, alpha_one_sided, alpha_one_sided)[0]
+    cp95_hi = clopper_pearson(k, n, 0.025, 0.025)[1]                                 # the label's REFUTED boundary is fixed (design 2.7)
     boot2 = mean_ci(cr, groups, n_boot=n_boot, level=level, seed=seed)
     boot1_lo = mean_ci(cr, groups, n_boot=n_boot, level=1 - 2 * alpha_one_sided, seed=seed)["ci_low"]
     by = {int(q): float(cr[s == q].mean()) for q in sorted(set(s.tolist()))}
@@ -201,7 +215,7 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
         "season_t_interval": _season_t(by),
         "by_season": {q: season_row(q) for q in by},
         "target": target, "target_met_point_estimate": bool(acc >= target),
-        "label": label(acc, cp1_lo, boot1_lo, cp2[1], target, tier, primary_tier),
+        "label": label(acc, cp1_lo, boot1_lo, cp95_hi, target, tier, primary_tier), "exact_95_upper_for_label": cp95_hi,
         "home_won_share": float(y.mean()), "mean_p_home": float(p.mean()),
         "by_pick_side": {side: {"n": int(msk.sum()), "accuracy": float(cr[msk].mean()) if msk.any() else None}
                          for side, msk in (("picked_home", p >= 0.5), ("picked_away", p < 0.5))},
@@ -243,12 +257,12 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
 def render_markdown(title: str, r: dict) -> str:
     """A short report from `straight_up_summary`'s output, in the headline form of design 2.7."""
     f = lambda x, d=1: "n/a" if x is None else f"{100 * x:.{d}f}%"
-    lab = r["label"] or "no label (development data; design 2.7)"
+    lab = r["label"] or ("no label (development data; design 2.7)" if r["tier"] == "development" else "no label (not the registered primary figure)")
     L = [f"# {title}\n",
          f"**Headline:** picked {r['correct']} of {r['n']} non-tie games correctly ({f(r['accuracy'])}, exact {int(r['exact']['level'] * 100)}% CI {f(r['exact']['ci_low'])} to {f(r['exact']['ci_high'])}); "
-         f"evidence tier: {r['tier']}. 65% target: **{lab}**.\n",
+         f"evidence tier: {r['tier']}. {100 * r['target']:g}% target: **{lab}**.\n",
          f"Games {r['n_games']}; ties excluded {r['n_ties_excluded']} (ties as half right: {f(r['accuracy_ties_as_half'])}); exact-0.5 probabilities (picked home) {r['n_exact_half_probability']}. "
-         f"One-sided {100 * (1 - r['alpha_one_sided']):.0f}% lower bounds: exact {f(r['exact_one_sided_95_lower'])}, cluster bootstrap {f(r['cluster_bootstrap']['one_sided_95_lower'])}. "
+         f"One-sided {100 * (1 - r['alpha_one_sided']):g}% lower bounds: exact {f(r['exact_one_sided_95_lower'])}, cluster bootstrap {f(r['cluster_bootstrap']['one_sided_95_lower'])}. "
          f"Cluster bootstrap {int(r['cluster_bootstrap']['level'] * 100)}% {f(r['cluster_bootstrap']['ci_low'])} to {f(r['cluster_bootstrap']['ci_high'])}"
          + (f"; Student-t over {r['season_t_interval']['n_seasons']} seasons (descriptive) {f(r['season_t_interval']['ci_low'])} to {f(r['season_t_interval']['ci_high'])}" if r["season_t_interval"] else "")
          + ". The intervals describe these seasons; projecting to future seasons adds between-season variance.\n",

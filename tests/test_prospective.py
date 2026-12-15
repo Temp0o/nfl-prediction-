@@ -6,7 +6,7 @@ from nflpred.evaluation import prospective as PR
 
 
 def _pred(game, status, issued, kickoff, p, gah=0, gaa=0, pid=None):
-    return {"kind": "prediction", "game_id": game, "prediction": {"status": status, "issued_at": issued, "kickoff_utc": kickoff, "p_home_win": p,
+    return {"kind": "prediction", "role": "primary", "game_id": game, "prediction": {"status": status, "issued_at": issued, "kickoff_utc": kickoff, "p_home_win": p,
                                                                   "games_ahead_home": gah, "games_ahead_away": gaa, "prediction_id": pid or f"{game}-{status}-{issued}"}}
 
 
@@ -20,7 +20,7 @@ def test_selection_prefers_official_then_the_last_eligible_provisional_then_miss
         _pred("b", "provisional", "2027-09-10T10:00:00Z", KO, 0.30), _pred("b", "provisional", "2027-09-12T15:30:00Z", KO, 0.60),
         _pred("b", "provisional", "2027-09-12T16:00:00Z", KO, 0.90, gah=1),                     # not eligible: a game ahead
         _pred("c", "provisional", "2027-09-12T17:00:00Z", KO, 0.80),                            # written at kickoff: never eligible
-        {"kind": "window_closed", "game_id": "d"},
+        {"kind": "window_closed", "role": "primary", "game_id": "d"},
     ]
     sel = PR.select_entries(entries, games, allow_provisional_fallback=True).set_index("game_id")
     assert sel.loc["a", "source"] == PR.OFFICIAL and sel.loc["a", "p_home_win"] == 0.70
@@ -51,7 +51,7 @@ def _season(n=300, seed=2, cover=0.95):
 
 def test_missing_entries_count_as_wrong_in_the_primary_figure_but_never_enter_log_loss():
     games, entries, p, covered = _season()
-    r = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, n_boot=200)
+    r = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, look=1, n_boot=200)
     nt = games["margin"].to_numpy() != 0
     right = ((p >= 0.5) == (games["margin"].to_numpy() > 0)) & covered
     assert r["n_non_tie"] == nt.sum() and r["coverage"]["missing"] == int((~covered & nt).sum())
@@ -68,10 +68,10 @@ def test_missing_entries_count_as_wrong_in_the_primary_figure_but_never_enter_lo
 
 def test_low_official_coverage_is_flagged_and_with_no_entries_everything_is_wrong():
     games, entries, p, covered = _season(cover=0.5, seed=4)
-    r = PR.prospective_report(entries, games, allow_provisional_fallback=True, primary_tier=True, n_boot=100)
+    r = PR.prospective_report(entries, games, allow_provisional_fallback=True, primary_tier=True, look=1, n_boot=100)
     assert r["operationally_incomplete"]
-    r0 = PR.prospective_report([], games, allow_provisional_fallback=True, primary_tier=True, n_boot=100)
-    assert r0["primary_all_games"]["correct"] == 0 and r0["covered_games"] is None and r0["primary_all_games"]["label"] == "prospective: REFUTED"
+    r0 = PR.prospective_report([], games, allow_provisional_fallback=True, primary_tier=True, look=1, n_boot=100)
+    assert r0["primary_all_games"]["correct"] == 0 and r0["covered_games"] is None and r0["primary_all_games"]["label"] == "prospective: REFUTED (operationally incomplete: official coverage below 90%)"
 
 
 def test_official_entries_at_or_after_kickoff_and_entries_with_a_game_ahead_on_either_side_are_not_eligible():
@@ -86,16 +86,18 @@ def test_official_entries_at_or_after_kickoff_and_entries_with_a_game_ahead_on_e
     assert sel["source"].eq(PR.MISSING).all()
 
 
-def test_timestamps_with_offsets_and_naive_timestamps_are_compared_in_utc():
-    games = pd.DataFrame({"game_id": ["a", "b", "c"], "kickoff_utc": [KO, KO, "2027-09-12 17:00:00"]})       # naive kickoff = UTC
+def test_timestamps_with_offsets_are_compared_in_utc_and_naive_timestamps_are_refused():
+    games = pd.DataFrame({"game_id": ["a", "b"], "kickoff_utc": [KO, KO]})
     entries = [
         _pred("a", "official", "2027-09-12T12:30:00-04:00", KO, 0.7),                          # 16:30 UTC: before kickoff
         _pred("b", "official", "2027-09-12T13:30:00-04:00", KO, 0.7),                          # 17:30 UTC: after kickoff
-        _pred("c", "official", "2027-09-12 16:59:00", "2027-09-12 17:00:00", 0.7),             # naive issued time = UTC: before
     ]
     sel = PR.select_entries(entries, games, allow_provisional_fallback=False).set_index("game_id")
-    assert sel.loc["a", "source"] == PR.OFFICIAL and sel.loc["b", "source"] == PR.MISSING and sel.loc["c", "source"] == PR.OFFICIAL
-    assert not sel["kickoff_changed"].any()
+    assert sel.loc["a", "source"] == PR.OFFICIAL and sel.loc["b", "source"] == PR.MISSING and not sel["kickoff_changed"].any()
+    with pytest.raises(ValueError, match="time zone"):                                          # a naive issued time
+        PR.select_entries([_pred("a", "official", "2027-09-12 16:59:00", KO, 0.7)], games, allow_provisional_fallback=False)
+    with pytest.raises(ValueError, match="time zone"):                                          # a naive kickoff
+        PR.select_entries([], pd.DataFrame({"game_id": ["c"], "kickoff_utc": ["2027-09-12 17:00:00"]}), allow_provisional_fallback=False)
 
 
 def test_entries_of_another_role_are_refused_not_mixed_in():
@@ -107,10 +109,82 @@ def test_entries_of_another_role_are_refused_not_mixed_in():
     assert PR.select_entries([ok], games, allow_provisional_fallback=False).loc[0, "source"] == PR.OFFICIAL
 
 
-def test_the_one_sided_level_reaches_the_primary_figure():
+@pytest.mark.parametrize("look,alpha", [(1, 0.02), (2, 0.03)])
+def test_the_look_sets_the_one_sided_level_of_the_primary_figure(look, alpha):
     games, entries, p, covered = _season()
-    r = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, n_boot=200, alpha_one_sided=0.02)
-    prim = r["primary_all_games"]
-    assert prim["alpha_one_sided"] == 0.02
+    prim = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, look=look, n_boot=200)["primary_all_games"]
+    assert prim["alpha_one_sided"] == alpha
     from nflpred.evaluation import straight_up as SU
-    assert prim["exact_one_sided_95_lower"] == pytest.approx(SU.clopper_pearson(prim["correct"], prim["n"], 0.02, 0.02)[0])
+    assert prim["exact_one_sided_95_lower"] == pytest.approx(SU.clopper_pearson(prim["correct"], prim["n"], alpha, alpha)[0])
+
+
+# ------------------------------------------------------------------ review rev8 (fresh re-review of the rev6 fixes)
+def _exact(n=570, right=392, cover=1.0):
+    gid = [f"g{i}" for i in range(n)]
+    games = pd.DataFrame({"game_id": gid, "kickoff_utc": [KO] * n, "season": np.repeat([2027, 2028], n // 2 + 1)[:n],
+                          "week": np.arange(n) % 18 + 1, "margin": 7.0, "is_playoff": False})
+    entries = [_pred(g, "official", "2027-09-12T15:00:00Z", KO, 0.7 if i < right else 0.3) for i, g in enumerate(gid) if i < cover * n]
+    return games, entries
+
+
+def test_the_look_is_required_and_a_bad_look_is_refused():
+    games, entries = _exact(40, 30)
+    with pytest.raises(TypeError):
+        PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, n_boot=20)
+    with pytest.raises(ValueError, match="look"):
+        PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, look=3, n_boot=20)
+
+
+def test_look_1_does_not_call_392_of_570_demonstrated():
+    games, entries = _exact()                                       # 68.8%: lower bound 0.654 at alpha 0.05, but 0.646 at the design's 0.02
+    prim = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, look=1, n_boot=400)["primary_all_games"]
+    assert prim["label"] == "prospective: MET (point estimate only)"
+
+
+def test_between_looks_the_figure_is_accumulating_with_no_claim():
+    games, entries = _exact()
+    prim = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, look=None, n_boot=50)["primary_all_games"]
+    assert prim["label"] == PR.ACCUMULATING and prim["target_met_point_estimate"] is None
+
+
+def test_a_shadow_report_never_satisfies_and_low_official_coverage_reaches_the_label():
+    games, entries = _exact(570, 420)
+    shadow = [{**e, "role": "shadow"} for e in entries]
+    lab = PR.prospective_report(shadow, games, allow_provisional_fallback=False, primary_tier=True, look=1, role="shadow", n_boot=50)["primary_all_games"]["label"]
+    assert lab.endswith("(does not satisfy the requirement)")
+    games, entries = _exact(570, 420, cover=0.8)
+    r = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, look=1, n_boot=50)
+    assert r["operationally_incomplete"] and "operationally incomplete" in r["primary_all_games"]["label"]
+
+
+def test_subset_figures_carry_no_claim():
+    games, entries, p, covered = _season()
+    r = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, look=1, n_boot=50)
+    for name in ("covered_games", "official_only"):
+        assert r[name]["label"] is None and r[name]["target_met_point_estimate"] is None
+
+
+def test_a_missing_result_is_refused_and_a_game_listed_twice_is_refused():
+    games, entries = _exact(40, 30)
+    g2 = games.copy()
+    g2["margin"] = pd.array([7] * 39 + [pd.NA], dtype="Int64")
+    with pytest.raises(ValueError, match="finite"):
+        PR.prospective_report(entries, g2, allow_provisional_fallback=False, primary_tier=True, look=1, n_boot=20)
+    with pytest.raises(ValueError, match="more than once"):
+        PR.prospective_report(entries, pd.concat([games, games.iloc[:1]]), allow_provisional_fallback=False, primary_tier=True, look=1, n_boot=20)
+
+
+def test_entries_without_a_role_or_with_a_different_prediction_role_are_refused():
+    games = pd.DataFrame({"game_id": ["a"], "kickoff_utc": [KO]})
+    e = _pred("a", "official", "2027-09-12T15:00:00Z", KO, 0.7)
+    for bad in ({k: v for k, v in e.items() if k != "role"}, {**e, "prediction": {**e["prediction"], "role": "shadow"}}):
+        with pytest.raises(ValueError, match="role"):
+            PR.select_entries([bad], games, allow_provisional_fallback=False)
+
+
+def test_a_rescheduled_tie_is_not_counted_among_kickoff_changes():
+    games = pd.DataFrame({"game_id": ["a", "b"], "kickoff_utc": ["2027-09-13T00:15:00Z"] * 2, "season": 2027, "week": 1,
+                          "margin": [0.0, 3.0], "is_playoff": False})
+    entries = [_pred(g, "official", "2027-09-12T15:00:00Z", KO, 0.6) for g in ("a", "b")]
+    r = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, look=None, n_boot=20)
+    assert r["n_kickoff_changed"] == 1

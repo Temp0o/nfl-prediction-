@@ -139,3 +139,47 @@ def test_the_market_comparison_uses_only_games_with_a_pick_and_counts_the_disagr
     assert c["share_same_pick"] == pytest.approx(np.mean((p[has] >= 0.5) == fav_home[has]))
     text = SU.render_markdown("check", r)
     assert "market_favourite" in text and "no label (development data" in text and "| season |" in text and "Home/away" in text
+
+
+def test_a_retrospective_result_never_satisfies_the_requirement_even_when_marked_primary():
+    assert SU.label(0.70, 0.66, 0.66, 0.74, 0.65, "retrospective", True) == "retrospective: DEMONSTRATED (does not satisfy the requirement)"
+    assert SU.label(0.70, 0.66, 0.66, 0.74, 0.65, "prospective", True) == "prospective: DEMONSTRATED"
+
+
+def test_the_one_sided_level_is_a_parameter_and_the_bootstrap_bound_is_one_sided():
+    margin, p, season, week, po = _league(seed=11)
+    r5 = SU.straight_up_summary(margin, p, season, week, tier="prospective", primary_tier=True, n_boot=400)
+    r2 = SU.straight_up_summary(margin, p, season, week, tier="prospective", primary_tier=True, n_boot=400, alpha_one_sided=0.02)
+    k, n = r5["correct"], r5["n"]
+    assert r5["alpha_one_sided"] == 0.05 and r2["alpha_one_sided"] == 0.02
+    assert r5["exact_one_sided_95_lower"] == pytest.approx(SU.clopper_pearson(k, n, 0.05, 0.05)[0])
+    assert r2["exact_one_sided_95_lower"] == pytest.approx(SU.clopper_pearson(k, n, 0.02, 0.02)[0])
+    assert r2["exact_one_sided_95_lower"] < r5["exact_one_sided_95_lower"]
+    b5, b2 = r5["cluster_bootstrap"], r2["cluster_bootstrap"]
+    assert b2["one_sided_95_lower"] < b5["one_sided_95_lower"]
+    assert b5["one_sided_95_lower"] > b5["ci_low"]                       # the 5th percentile, not the two-sided 2.5th
+    assert "One-sided 98% lower bounds" in SU.render_markdown("x", r2)
+    with pytest.raises(ValueError):
+        SU.straight_up_summary(margin, p, season, week, tier="prospective", n_boot=50, alpha_one_sided=0.5)
+
+
+def test_the_bootstrap_clusters_by_season_and_week():
+    # in each (season, week) every pick is right or every pick is wrong; season 1 is right in even weeks, season 2 in odd weeks
+    season = np.repeat([2027, 2028], 160)
+    week = np.tile(np.repeat(np.arange(1, 11), 16), 2)
+    right = np.where(season == 2027, week % 2 == 0, week % 2 == 1)
+    margin = np.full(len(season), 7.0)
+    p = np.where(right, 0.7, 0.3)
+    r = SU.straight_up_summary(margin, p, season, week, tier="development", n_boot=2000)
+    cb, ex = r["cluster_bootstrap"], r["exact"]
+    assert r["accuracy"] == 0.5
+    assert (cb["ci_high"] - cb["ci_low"]) > 2 * (ex["ci_high"] - ex["ci_low"])   # 20 clusters of 16, not 320 independent games, and not 10 week-only clusters
+
+
+def test_share_same_pick_ignores_games_where_the_market_has_no_side():
+    margin = np.array([3.0, -3.0, 5.0, -5.0])
+    p = np.array([0.6, 0.4, 0.6, 0.4])
+    r = SU.straight_up_summary(margin, p, np.full(4, 2027), np.arange(1, 5), tier="development", market_p_home=np.array([0.6, 0.4, 0.5, 0.5]),
+                               market_spread=np.array([3.0, -3.0, 0.0, 0.0]), n_boot=50)        # positive = home favoured
+    c = r["comparisons"]["market_favourite"]
+    assert c["n"] == 4 and c["share_same_pick"] == 1.0                    # the two pick'em games are not counted as 'market picked away'

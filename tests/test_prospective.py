@@ -72,3 +72,45 @@ def test_low_official_coverage_is_flagged_and_with_no_entries_everything_is_wron
     assert r["operationally_incomplete"]
     r0 = PR.prospective_report([], games, allow_provisional_fallback=True, primary_tier=True, n_boot=100)
     assert r0["primary_all_games"]["correct"] == 0 and r0["covered_games"] is None and r0["primary_all_games"]["label"] == "prospective: REFUTED"
+
+
+def test_official_entries_at_or_after_kickoff_and_entries_with_a_game_ahead_on_either_side_are_not_eligible():
+    games = pd.DataFrame({"game_id": ["a", "b", "c", "d"], "kickoff_utc": [KO] * 4})
+    entries = [
+        _pred("a", "official", "2027-09-12T17:00:00Z", KO, 0.7),                                # official, written at kickoff
+        _pred("b", "official", "2027-09-12T18:00:00Z", KO, 0.7),                                # official, written after kickoff
+        _pred("c", "provisional", "2027-09-12T16:00:00Z", KO, 0.7, gah=0, gaa=1),               # away team a game ahead
+        _pred("d", "provisional", "2027-09-12T16:00:00Z", KO, 0.7, gah=1, gaa=0),               # home team a game ahead
+    ]
+    sel = PR.select_entries(entries, games, allow_provisional_fallback=True).set_index("game_id")
+    assert sel["source"].eq(PR.MISSING).all()
+
+
+def test_timestamps_with_offsets_and_naive_timestamps_are_compared_in_utc():
+    games = pd.DataFrame({"game_id": ["a", "b", "c"], "kickoff_utc": [KO, KO, "2027-09-12 17:00:00"]})       # naive kickoff = UTC
+    entries = [
+        _pred("a", "official", "2027-09-12T12:30:00-04:00", KO, 0.7),                          # 16:30 UTC: before kickoff
+        _pred("b", "official", "2027-09-12T13:30:00-04:00", KO, 0.7),                          # 17:30 UTC: after kickoff
+        _pred("c", "official", "2027-09-12 16:59:00", "2027-09-12 17:00:00", 0.7),             # naive issued time = UTC: before
+    ]
+    sel = PR.select_entries(entries, games, allow_provisional_fallback=False).set_index("game_id")
+    assert sel.loc["a", "source"] == PR.OFFICIAL and sel.loc["b", "source"] == PR.MISSING and sel.loc["c", "source"] == PR.OFFICIAL
+    assert not sel["kickoff_changed"].any()
+
+
+def test_entries_of_another_role_are_refused_not_mixed_in():
+    games = pd.DataFrame({"game_id": ["a"], "kickoff_utc": [KO]})
+    e = {**_pred("a", "official", "2027-09-12T15:00:00Z", KO, 0.7), "role": "shadow"}
+    with pytest.raises(ValueError, match="role"):
+        PR.select_entries([e], games, allow_provisional_fallback=False)
+    ok = {**e, "role": "primary"}
+    assert PR.select_entries([ok], games, allow_provisional_fallback=False).loc[0, "source"] == PR.OFFICIAL
+
+
+def test_the_one_sided_level_reaches_the_primary_figure():
+    games, entries, p, covered = _season()
+    r = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, n_boot=200, alpha_one_sided=0.02)
+    prim = r["primary_all_games"]
+    assert prim["alpha_one_sided"] == 0.02
+    from nflpred.evaluation import straight_up as SU
+    assert prim["exact_one_sided_95_lower"] == pytest.approx(SU.clopper_pearson(prim["correct"], prim["n"], 0.02, 0.02)[0])

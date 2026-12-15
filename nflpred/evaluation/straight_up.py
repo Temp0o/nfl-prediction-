@@ -32,7 +32,9 @@ from .metrics import brier_per_game, expected_calibration_error, logloss_per_gam
 
 Z_ONE_SIDED_95 = 1.6448536269514722
 TIERS = ("development", "retrospective", "prospective")
-_T975 = {4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201, 12: 2.179, 13: 2.160, 14: 2.145, 15: 2.131}
+_T975 = {4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201, 12: 2.179, 13: 2.160, 14: 2.145, 15: 2.131,
+         16: 2.120, 17: 2.110, 18: 2.101, 19: 2.093, 20: 2.086, 21: 2.080, 22: 2.074, 23: 2.069, 24: 2.064, 25: 2.060, 26: 2.056, 27: 2.052,
+         28: 2.048, 29: 2.045, 30: 2.042}                                              # beyond 30 degrees of freedom the df-30 value is used (slightly wide)
 
 
 def _log_binom_pmf(n: int, p: float) -> np.ndarray:
@@ -134,22 +136,25 @@ def label(acc: float, cp_lower_one_sided: float, boot_lower_one_sided: float, cp
         lab = "NOT MET, consistent with target"
     else:
         lab = "REFUTED"
-    return f"{tier}: {lab}" + ("" if primary else " (does not satisfy the requirement)")
+    satisfies = primary and tier == "prospective"                                    # a retrospective result never satisfies the requirement (design 2.7)
+    return f"{tier}: {lab}" + ("" if satisfies else " (does not satisfy the requirement)")
 
 
 def _season_t(acc_by_season: dict) -> dict | None:
     v = np.array(list(acc_by_season.values()), dtype=float)
     if len(v) < 5:
         return None
-    t = _T975.get(len(v) - 1, 1.96)
+    t = _T975[min(len(v) - 1, 30)]
     se = float(v.std(ddof=1) / math.sqrt(len(v)))
     return {"mean_of_seasons": float(v.mean()), "ci_low": float(v.mean() - t * se), "ci_high": float(v.mean() + t * se), "n_seasons": int(len(v))}
 
 
 def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier: bool = False, is_playoff=None, market_p_home=None, market_spread=None,
-                        target: float = 0.65, n_boot: int = 4000, level: float = 0.95, seed: int = 20261215) -> dict:
+                        target: float = 0.65, n_boot: int = 4000, level: float = 0.95, seed: int = 20261215, alpha_one_sided: float = 0.05) -> dict:
     """Everything the 65% report needs for ONE model on ONE set of games. `margin` is home minus away points. `market_p_home` and `market_spread` (optional)
-    are the market's de-vigged home win probability and home spread on the same games (NaN where absent)."""
+    are the market's de-vigged home win probability and home spread on the same games (NaN where absent). `alpha_one_sided` is the one-sided level of the
+    lower bounds that decide DEMONSTRATED (0.05 by default; design 2.9 uses 0.02 and 0.03 at its two looks, and Holm-adjusted levels apply across
+    candidates, design 2.8). The output keys keep the names `*_one_sided_95_lower`; `alpha_one_sided` in the output says which level they hold."""
     m = np.asarray(margin, dtype=float)
     p = np.asarray(p_home, dtype=float)
     s, w = np.asarray(season), np.asarray(week)
@@ -167,9 +172,11 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
     groups = np.array([f"{a}-{b}" for a, b in zip(s, w)])
     acc = k / n
     cp2 = clopper_pearson(k, n, (1 - level) / 2, (1 - level) / 2)
-    cp1_lo = clopper_pearson(k, n, 0.05, 0.05)[0]
+    if not 0 < alpha_one_sided < 0.5:
+        raise ValueError("alpha_one_sided must be in (0, 0.5)")
+    cp1_lo = clopper_pearson(k, n, alpha_one_sided, alpha_one_sided)[0]
     boot2 = mean_ci(cr, groups, n_boot=n_boot, level=level, seed=seed)
-    boot1_lo = mean_ci(cr, groups, n_boot=n_boot, level=0.90, seed=seed)["ci_low"]
+    boot1_lo = mean_ci(cr, groups, n_boot=n_boot, level=1 - 2 * alpha_one_sided, seed=seed)["ci_low"]
     by = {int(q): float(cr[s == q].mean()) for q in sorted(set(s.tolist()))}
 
     def season_row(q):
@@ -188,7 +195,7 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
         "tier": tier, "primary_tier": primary_tier, "n_games": int(len(keep)), "n_ties_excluded": n_ties, "n": n, "correct": k,
         "n_exact_half_probability": int(np.sum(p == 0.5)), "accuracy": acc,
         "accuracy_ties_as_half": (k + 0.5 * n_ties) / (n + n_ties),
-        "exact": {"level": level, "ci_low": cp2[0], "ci_high": cp2[1]}, "exact_one_sided_95_lower": cp1_lo,
+        "exact": {"level": level, "ci_low": cp2[0], "ci_high": cp2[1]}, "exact_one_sided_95_lower": cp1_lo, "alpha_one_sided": alpha_one_sided,
         "cluster_bootstrap": {"level": level, "ci_low": boot2["ci_low"], "ci_high": boot2["ci_high"], "one_sided_95_lower": boot1_lo, "clusters": "season-week", "n_boot": n_boot},
         "wilson": dict(zip(("ci_low", "ci_high"), wilson_interval(k, n, 1.959963984540054))),
         "season_t_interval": _season_t(by),
@@ -209,11 +216,11 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
         "brier_ci": {k_: v for k_, v in mean_ci(brier_per_game(y, p), groups, n_boot=n_boot, level=level, seed=seed + 3).items() if k_ != "value"},
         "calibration": calibration_slope_intercept(y, p), "ece": expected_calibration_error(y, p, 10), "reliability": reliability_table(y, p, 10),
     }
-    comps = {"always_home": ((y == 1).astype(float), np.ones(n, bool))}
+    comps = {"always_home": ((y == 1).astype(float), np.ones(n))}                     # second item: 1 = picks home, 0 = away, 0.5 = no side
     if mk_p is not None or mk_s is not None:
         mc = market_pick_credit(y.astype(bool), mk_p if mk_p is not None else np.full(n, np.nan), mk_s)
         fav_home = market_pick_credit(np.ones(n, bool), mk_p if mk_p is not None else np.full(n, np.nan), mk_s)   # 1 where the market favours home
-        comps["market_favourite"] = (mc, fav_home == 1.0)
+        comps["market_favourite"] = (mc, fav_home)
         has_p = np.isfinite(mk_p) if mk_p is not None else np.zeros(n, bool)
         out["market"] = {"n_with_pick": int(np.isfinite(mc).sum()), "n_half_credit": int(np.sum(mc == 0.5)), "accuracy": float(np.nanmean(mc)) if np.isfinite(mc).any() else None,
                          "n_with_probability": int(has_p.sum()),
@@ -225,9 +232,10 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
     for name, (other, other_home) in comps.items():
         ok = np.isfinite(other)
         diff = cr[ok] - other[ok]
+        dec = other_home[ok] != 0.5                                                  # a pick'em market has no side to agree with
         ci = mean_ci(diff, groups[ok], n_boot=n_boot, level=level, seed=seed + 1)
         out["comparisons"][name] = {"n": int(ok.sum()), "other_accuracy": float(other[ok].mean()), "model_minus_other": ci["value"],
-                                    "ci_low": ci["ci_low"], "ci_high": ci["ci_high"], "share_same_pick": float(np.mean((p[ok] >= 0.5) == other_home[ok])),
+                                    "ci_low": ci["ci_low"], "ci_high": ci["ci_high"], "share_same_pick": float(np.mean((p[ok][dec] >= 0.5) == (other_home[ok][dec] == 1.0))) if dec.any() else None,
                                     "mcnemar": mcnemar_exact(cr[ok], other[ok])}
     return out
 
@@ -240,7 +248,7 @@ def render_markdown(title: str, r: dict) -> str:
          f"**Headline:** picked {r['correct']} of {r['n']} non-tie games correctly ({f(r['accuracy'])}, exact {int(r['exact']['level'] * 100)}% CI {f(r['exact']['ci_low'])} to {f(r['exact']['ci_high'])}); "
          f"evidence tier: {r['tier']}. 65% target: **{lab}**.\n",
          f"Games {r['n_games']}; ties excluded {r['n_ties_excluded']} (ties as half right: {f(r['accuracy_ties_as_half'])}); exact-0.5 probabilities (picked home) {r['n_exact_half_probability']}. "
-         f"One-sided 95% lower bounds: exact {f(r['exact_one_sided_95_lower'])}, cluster bootstrap {f(r['cluster_bootstrap']['one_sided_95_lower'])}. "
+         f"One-sided {100 * (1 - r['alpha_one_sided']):.0f}% lower bounds: exact {f(r['exact_one_sided_95_lower'])}, cluster bootstrap {f(r['cluster_bootstrap']['one_sided_95_lower'])}. "
          f"Cluster bootstrap {int(r['cluster_bootstrap']['level'] * 100)}% {f(r['cluster_bootstrap']['ci_low'])} to {f(r['cluster_bootstrap']['ci_high'])}"
          + (f"; Student-t over {r['season_t_interval']['n_seasons']} seasons (descriptive) {f(r['season_t_interval']['ci_low'])} to {f(r['season_t_interval']['ci_high'])}" if r["season_t_interval"] else "")
          + ". The intervals describe these seasons; projecting to future seasons adds between-season variance.\n",

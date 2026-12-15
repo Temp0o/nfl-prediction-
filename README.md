@@ -19,6 +19,10 @@
   - A pre-registered prospective evaluation is proposed in [docs/EVALUATION_65_DESIGN.md](docs/EVALUATION_65_DESIGN.md). The owner has not adopted it yet.
 - **Before/after comparison** (legacy model, B0, latest candidates, market, same games): [docs/PERFORMANCE_COMPARISON.md](docs/PERFORMANCE_COMPARISON.md).
   In short, B0 matches the legacy Elo model without its leaks, and no model differs from B0 in accuracy beyond noise.
+- **After Phase 3 (2026-12-15):** two pre-registered tune experiments, each run once.
+  - R1 (F1 and F9 combined) and R2 (the non-QB injury report) both landed about 0.001 log loss better than the frozen F1, which is not distinguishable from zero. Neither is proposed.
+  - No remaining idea had a credible prior effect large enough to test, so the tune window is now spent for selection.
+- **Decisions waiting for the owner** (they block every further credible step): [docs/OWNER_DECISIONS.md](docs/OWNER_DECISIONS.md).
 - **Progress log:** [docs/PROGRESS_LOG.md](docs/PROGRESS_LOG.md).
 
 ## Repository map

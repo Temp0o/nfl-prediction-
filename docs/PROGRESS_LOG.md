@@ -243,7 +243,7 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
   - Neither is proposed.
 - **65%: not demonstrated, and no existing sample can demonstrate it** (`docs/EVALUATION_65_DESIGN.md`). It can be shown only by the pre-registered prospective evaluation from 2027, once the owner adopts it.
 - **Visual makeover: deferred**, because 65% is not demonstrated. There is no UI: this is a command-line tool and a library.
-- **Owner decisions pending:**
+- **Owner decisions pending** (all collected on one page, with recommendations, in `docs/OWNER_DECISIONS.md`):
   - G3 report decisions 1-6;
   - evaluation design section 5 decisions 1-10;
   - the one shadow challenger slot: keep F1 (B0+F1, frozen) or replace it with R1's C1 (B0+F1+F9).

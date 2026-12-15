@@ -4,7 +4,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 ## Current milestone
 
-**Phase 3 G3: tune-window study finished; three independent reviews done (the third, a check of the fixes, accepted with wording fixes only, now applied).** G3 is the owner's gate: `g3_cleared = false`, and only the owner changes it.
+**Phase 3 G3 closed out; waiting for the owner's decisions** (G3 report decisions 1-6, evaluation design section 5 decisions 1-10). The tune-window study is finished. Three independent reviews are done; the third, a check of the fixes, accepted with wording fixes only, now applied. Full suite 925 passed on `7976188`; `baseline verify` 28/28. G3 is the owner's gate: `g3_cleared = false`, and only the owner changes it. Nothing further can be done without those decisions except more selection on the reused tune window, which adds optimism, not evidence.
 
 ## Binding restrictions (from the owner; they override any performance target)
 
@@ -48,6 +48,11 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | `1f76da3` | 65% evaluation design (proposal); straight_up.py aligned (Clopper-Pearson, labels, tiers); import-closure test; provenance audit; G3 decision 6 |
 | `558b94f` | README status and repository map brought up to date |
 | `58259a3` | Prospective sample selector (official, then eligible provisional fallback, then missing = wrong) |
+| `65c6669` | This progress log: commits, team findings, next tasks |
+| `45c0359` | Third review recorded in the G3 report; its wording fixes applied (J3 model assumptions, plan reserve sentence, decision 5, placebo max 0.804) |
+| `7976188` | Test and baseline-verify results in the G3 report; review record made exact; design decision 10 (capture cadence) |
+| `3f8b62e` | Full suite on the final code (925 passed); stale dress-rehearsal McNemar figures corrected |
+| `8e10ba5` | Prospective test pins that the all-games primary carries no probability-based metric (2 mutants killed) |
 
 ## Reviews
 
@@ -119,6 +124,10 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | C: statistical advisor (DONE: `docs/EVALUATION_65_DESIGN.md`, proposal) | Opus, fresh | Pre-declared procedure for the 65% test; window exposure; power table; R&D priorities; owner decisions | `scratchpad/advisor/evaluation_design.md` |
 | F: research (DONE: `docs/research/RESEARCH_2026-12-15.md`) | Sonnet, web | Accuracy ceilings (market, 538, FPI), methods with out-of-sample evidence, free data plus licensing, open repos | `scratchpad/research/report.md` |
 | D: provenance audit (DONE: `docs/research/PROVENANCE_AUDIT_2026-12-15.md`; no leak found) | Sonnet | Point-in-time trace of B0 features, Elo, T1; starters, injuries, market isolation; walk-forward refits | `scratchpad/audit/report.md` |
+
+| E2: review of the 65% evaluation code (running) | Sonnet, own worktree | `straight_up.py` v2 and `prospective.py` against `docs/EVALUATION_65_DESIGN.md`; mutants on labels, CP bound, selection | `scratchpad/rev6/report.md` |
+
+- **B (model R&D) was not spawned.** There is no authorised unseen data to judge a challenger on. Phase 2 found nothing that beats B0. The statistical advisor recommended pausing accuracy-motivated R&D on the reused tune window, where more selection adds optimism, not evidence. A challenger can be judged only after it is registered before a future season (design decision 8).
 
 Agent outputs are data for the lead. Each is integrated into the repo only after the lead has read it.
 

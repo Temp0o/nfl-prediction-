@@ -116,7 +116,7 @@ def test_the_win_probabilities_carry_their_own_game_ids_and_the_market_pairing_i
     truth = pg.set_index("game_id").loc[base["game_id"]]
     assert (wp["y"] == (truth["margin"].to_numpy() > 0).astype(float)).all()                    # y belongs to the game it is labelled with
     assert (wp["non_tie"] == (truth["margin"].to_numpy() != 0)).all()
-    monkeypatch.setattr(MK, "load_market", lambda cfg, scored: oracle_market(pg))
+    monkeypatch.setattr(MK, "load_market", lambda cfg, scored, **kw: oracle_market(pg))
     mk = R.market_benchmark(env.cfg, None, pg, wp, n_boot=50, level=0.95)
     assert mk["win_probability"]["n"] == int((pg["margin"] != 0).sum())
     assert mk["win_probability"]["logloss_market_devigged"] == pytest.approx(-math.log(0.9), abs=1e-6)       # the oracle's own log loss, whatever the row order
@@ -131,7 +131,7 @@ def test_a_wrongly_ordered_probability_vector_would_have_been_caught(study, monk
     wp = dict(res["distribution"]["win_probability"]["gaussian"])
     pg = res["per_game"]
     wp["game_id"] = pg["game_id"].to_numpy()                                                    # the bug: ids in per_game's order, p and y in the study's order
-    monkeypatch.setattr(MK, "load_market", lambda cfg, scored: oracle_market(pg))
+    monkeypatch.setattr(MK, "load_market", lambda cfg, scored, **kw: oracle_market(pg))
     mk = R.market_benchmark(env.cfg, None, pg, wp, n_boot=50, level=0.95)
     assert abs(mk["win_probability"]["logloss_market_devigged"] + math.log(0.9)) > 0.05
 
@@ -287,7 +287,7 @@ def test_equal_terms_comparison_agrees_with_the_joint_study_and_the_baseline_joi
 def test_the_report_renders_from_the_study_and_the_outputs_are_written(study, monkeypatch):
     env, inp, res = study
     pg = res["per_game"]
-    monkeypatch.setattr(MK, "load_market", lambda cfg, scored: oracle_market(pg))
+    monkeypatch.setattr(MK, "load_market", lambda cfg, scored, **kw: oracle_market(pg))
     mk = R.market_benchmark(env.cfg, None, pg, res["distribution"]["win_probability"]["gaussian"], n_boot=50, level=0.95)
     meta = {"git_commit": None, "git_dirty": None, "config_hash": env.p3.hash(), "variants_total": 120, "caveats": R.CAVEATS, "temperature_band": (0.9, 1.1), "g3_cleared": False}
     md = R.render_tune_report(res, mk, meta)
@@ -317,7 +317,7 @@ def test_run_and_write_runs_the_whole_pipeline_on_the_supplied_inputs(study, tmp
         held["pg"] = r["per_game"]
         return r
 
-    def fake_market(cfg, scored):
+    def fake_market(cfg, scored, **kw):
         held["market_read"] = True
         return oracle_market(held["pg"])
     monkeypatch.setattr(P, "run_tune_study", capture)

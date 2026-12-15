@@ -181,7 +181,7 @@ def _season_distribution_arrays(sub: pd.DataFrame, pool: J.ResidualPool, family:
 
 
 def distribution_study(table: S.ResidualTable, scored: S.Phase3Scored, p3: Phase3Cfg, *, draws: int | None = None, n_boot: int | None = None,
-                       families=("gaussian", "empirical"), comparison: str | None = None) -> dict:
+                       families=("gaussian", "empirical"), comparison: str | None = None, candidate: str | None = None) -> dict:
     """Section 6 on the scored seasons of `scored`: for each season S the pool is the expanding out-of-sample pool of seasons start..S-1; both families are
     scored on identical games. Returns per-game arrays (`per_game[family]`), summaries, the empirical-vs-Gaussian comparison, the J1-J4 gate readings and the
     dependence report of the scored seasons' own out-of-sample residuals."""
@@ -191,7 +191,7 @@ def distribution_study(table: S.ResidualTable, scored: S.Phase3Scored, p3: Phase
     levels = [float(x) for x in p3.raw["coverage"]["levels"]]
     pooled_tol, season_tol = float(p3.raw["coverage"]["pooled_tolerance_se"]), float(p3.raw["coverage"]["season_tolerance_se"])
     start = int(p3.raw["residual_pool"]["start_season"])
-    rows = table.scored_rows(scored, comparison).sort_values(["season", "game_id"], kind="stable").reset_index(drop=True)
+    rows = table.scored_rows(scored, comparison, candidate).sort_values(["season", "game_id"], kind="stable").reset_index(drop=True)
     seasons = sorted(rows["season"].unique().tolist())
     per_game = {f: [] for f in families}
     for s in seasons:

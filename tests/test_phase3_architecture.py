@@ -146,7 +146,7 @@ def test_the_joint_model_and_t1_are_pure_and_do_not_know_the_shadow_ledger_scori
 
 
 def test_new_dependencies_are_not_introduced_by_the_phase3_evaluation_modules():
-    allowed = {"__future__", "math", "dataclasses", "statistics", "typing", "json", "os", "pathlib", "datetime", "hashlib", "itertools", "collections", "fcntl", "subprocess", "numpy", "pandas", "nflpred"}    # stdlib or already-declared only
+    allowed = {"__future__", "math", "dataclasses", "statistics", "typing", "json", "os", "pathlib", "datetime", "hashlib", "hmac", "itertools", "collections", "fcntl", "subprocess", "numpy", "pandas", "nflpred"}    # stdlib or already-declared only
     for n in S4_EVALUATION:
         p = ROOT / "evaluation" / n
         top = {i.lstrip(".").split(".")[0] if not i.startswith(".") else "nflpred" for i in imports(p)}
@@ -226,3 +226,48 @@ def test_the_released_joint_flag_is_true_only_inside_evaluation_and_serving_neve
         imp = imports(p)
         assert not [i for i in imp if i.endswith("models.joint") or ".joint." in i or i.endswith("models.team_points") or "points_baselines" in i], (p.name, imp)
         assert not names(p) & {"GaussianFamily", "EmpiricalFamily", "ResidualPool", "GamePredictiveDistribution"}, p.name
+
+
+SPLITS_MODULES = {"evaluation/splits.py", "evaluation/phase2_splits.py", "evaluation/phase3_splits.py"}
+PHASE3_PRIVATE = {"_KEY", "_seal", "_mint", "_POOL_TOKEN", "_entry", "_REPO_ROOT", "_require_package_root", "_gate_config", "_require_committed", "_check_against_head"}
+TOKEN_ALTERING = {"__setattr__", "__reduce__", "__reduce_ex__", "__dict__", "deepcopy"}
+
+
+def _referenced(tree):
+    """Every Name id and every Attribute attr in a module, whether called or not."""
+    return ({n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)})
+
+
+def test_no_module_outside_the_splits_modules_can_build_alter_or_seal_a_phase3_token():
+    """The S4 re-review forged a confirm token with `dataclasses.replace`, `copy` + `object.__setattr__` and direct construction (all as attribute calls the old scan
+    did not see). The seal now refuses every altered token at run time; this pins the other half: nothing outside the splits modules even names the seal, the key, the
+    mint, or a way to copy or mutate a token, and `replace` is used only on the (non-token) build context."""
+    for p in _every_nflpred_py():
+        rel = p.relative_to(ROOT).as_posix()
+        if rel in SPLITS_MODULES:
+            continue
+        tree = ast.parse(p.read_text())
+        ref = _referenced(tree)
+        assert not ref & PHASE3_PRIVATE, (rel, sorted(ref & PHASE3_PRIVATE))
+        imports_p3 = any(i.endswith("phase3_splits") for i in imports(p)) or "Phase3Scored" in ref
+        if imports_p3:
+            assert not ref & TOKEN_ALTERING, (rel, sorted(ref & TOKEN_ALTERING))
+            assert not {i.split(".")[0] for i in imports(p)} & {"copy", "pickle", "marshal"}, rel                    # no way to clone a token
+            assert not any(isinstance(n, ast.Attribute) and n.attr == "copy" and isinstance(n.value, ast.Name) and n.value.id == "copy" for n in ast.walk(tree)), rel
+            for c in ast.walk(tree):
+                if isinstance(c, ast.Call) and (getattr(c.func, "attr", None) == "replace" or getattr(c.func, "id", None) == "replace"):
+                    first = c.args[0] if c.args else None
+                    # str.replace has a string receiver; dataclasses.replace takes the object first. Only the build context may be replaced.
+                    if isinstance(c.func, ast.Attribute) and not (isinstance(c.func.value, ast.Name) and c.func.value.id == "dataclasses"):
+                        continue
+                    assert isinstance(first, ast.Name) and first.id == "ctx", (rel, c.lineno)
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call) and (getattr(n.func, "id", "") or getattr(n.func, "attr", "")) in ("Phase3Scored", "PoolSeasons"):
+                raise AssertionError(f"{rel}:{n.lineno} constructs a Phase 3 token")
+
+
+def test_the_consumers_of_a_scoring_token_name_the_comparison_themselves():
+    """Every call to a consumer that takes a token must pass `comparison=` or run on the tune/pool tokens (None): none may read it back from the token."""
+    for rel in ("evaluation/market.py", "evaluation/phase3_suite.py", "evaluation/phase3_report.py"):
+        text = (ROOT / rel).read_text()
+        assert "getattr(scored, \"comparison\"" not in text and "scored.comparison" not in text and "tok.comparison" not in text.replace("tok.comparison !=", ""), rel

@@ -4,16 +4,22 @@ What this adds on top of Phase 2:
   * a CONTEMPORANEOUS WINDOW-USE LOG (`experiments/phase3/window_use.jsonl`, append-only, HASH-CHAINED: every line carries the sha256 of the previous line). An
     `authorised` line is written, flushed and fsynced BEFORE a scoring token is returned; if it cannot be written the authorisation is refused. The log is read under
     an exclusive file lock, its chain is verified, and when the file is tracked by git it must be a byte-for-byte extension of the committed version, so truncating or
-    editing a line (which would re-open a used window) is refused. The first write creates the file with the three `backfilled` register entries (W1-W3, section 8.1).
-    The path is fixed by the configuration; there is no way to authorise against a different log.
+    editing a line (which would re-open a used window) is refused. For the CONFIRM and VALIDATION windows and the descriptive report the check fails CLOSED: the log
+    must exist, be tracked, be readable from HEAD, equal HEAD exactly (every earlier use of a protected window is a commit before the next one), and must never have been
+    removed from the index; any git failure inside the repository is a refusal. The first write creates the file with the three `backfilled` register entries (W1-W3).
+    The path is fixed by the configuration, and the protected windows are authorised only against THIS package's own repository (`_REPO_ROOT`): a throwaway root with its
+    own `git init` is not the project's record. Python cannot stop a person with a shell from editing files; what this does is make every accident refuse and every
+    deliberate tampering leave git evidence.
   * GATES read from the committed `config/phase3.toml` ON DISK (never from a caller-supplied object):
         confirm      needs `g3_cleared = true` (the owner reviewed the tune report), a committed and unmodified gate file, a declared K3 comparison, and is used ONCE per comparison;
         validation   needs a registered candidate list of at most three, each candidate scored once, at most three distinct candidates in the whole life of the log;
         contaminated is the descriptive purpose only (D6): needs `contaminated_descriptive = true`, once, logged in the lockbox log as `pristine: false`, never selects anything.
   * a TOKEN BOUND TO ITS USE: `authorize` returns a `Phase3Scored` (a `ScoredSeasons` that also carries its window and, for confirm and validation, its comparison and
-    candidates, minted only through a module-private capability). The Phase 3 consumers (`ResidualTable.scored_rows`, the market reader) accept nothing else, and a
-    confirm or validation token works for the one comparison it was issued for. (A caller that forges Phase 0's token by hand is outside what Python can prevent; the
-    AST tests in tests/test_phase3_architecture.py list every module allowed to mint one.)
+    candidates) SEALED with an HMAC, keyed by a per-process secret, over every field that matters and the hash of the log line that authorised it. `require_phase3`
+    recomputes the seal, so `dataclasses.replace`, `object.__setattr__` or a hand-built token that changes the window, seasons, comparison or candidates is refused. The
+    Phase 3 consumers (`ResidualTable.scored_rows`, the market reader) accept nothing else, a confirm or validation token works for the one comparison it was issued
+    for, and every consumer is told the comparison by its CALLER (never read back from the token). The AST tests in tests/test_phase3_architecture.py ban the ways of
+    building or altering a token outside the splits modules, calls through attributes included.
   * the RESIDUAL-POOL purpose (section 6.3): warm-up seasons 2003..tune_start-1 may produce out-of-sample residuals that enter pools, and nothing else (`PoolSeasons`,
     a different type from `ScoredSeasons`, logged).
 """
@@ -21,6 +27,7 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import hmac
 import json
 import os
 import subprocess
@@ -62,9 +69,15 @@ def _now() -> str:
 
 
 # ------------------------------------------------------------------ the chained, locked, git-checked log
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES")
+
+
 def _git_bytes(root: Path, *args: str) -> bytes | None:
+    """stdout of a git command run in `root`, or None if it failed. Environment variables that redirect git to another repository are dropped."""
+    env = {k: v for k, v in os.environ.items() if k not in _GIT_REDIRECTS}
     try:
-        out = subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=30)
+        out = subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=30, env=env)
     except (OSError, subprocess.SubprocessError):
         return None
     return out.stdout if out.returncode == 0 else None
@@ -109,8 +122,9 @@ def read_log(path: Path) -> list[dict]:
 class WindowLog:
     """The window-use log opened under an exclusive lock. `entries` are verified on open; `append` writes, flushes and fsyncs one chained line."""
 
-    def __init__(self, cfg: Config):
+    def __init__(self, cfg: Config, *, protected: bool = False):
         self.root = Path(cfg.paths.root)
+        self.protected = protected                      # confirm, validation and the descriptive report: the git checks fail closed
         self.path = self.root / WINDOW_USE_LOG
         self._f = None
         self.entries: list[dict] = []
@@ -135,22 +149,40 @@ class WindowLog:
         return self
 
     def _check_against_head(self, text: str) -> None:
-        """A tracked log must extend the committed version byte for byte; an empty or missing log is refused if a non-empty one is committed."""
-        if not _is_git_repo(self.root):
+        """A tracked log must extend the committed version byte for byte. For a protected window the log must also be tracked, committed and unchanged (no uncommitted
+        uses), never removed from the index, and any git failure inside the repository is a refusal."""
+        root, rel = self.root, WINDOW_USE_LOG.as_posix()
+        if not _is_git_repo(root):
+            if self.protected:
+                raise Phase3ScopeError("cannot verify the window-use log against git (not a git repository): the confirm and validation windows stay closed")
             return
-        rel = WINDOW_USE_LOG.as_posix()
-        if _git_bytes(self.root, "ls-files", "--error-unmatch", rel) is None:
+        tracked = _git_bytes(root, "ls-files", "--error-unmatch", rel) is not None
+        has_commits = _git_bytes(root, "rev-parse", "--verify", "-q", "HEAD") is not None
+        ever = _git_bytes(root, "log", "--all", "--format=%H", "--", rel) if has_commits else b""
+        if ever is None:
+            raise Phase3ScopeError("git could not list the history of the window-use log; refusing to authorise")
+        if not tracked:
+            if ever.strip():
+                raise Phase3ScopeError("the window-use log was committed once and is no longer tracked (removed from the index): refusing to authorise")
+            if self.protected:
+                raise Phase3ScopeError("the window-use log is not tracked by git: commit it before a confirm or validation window is opened")
             return                                                           # not tracked yet (the very first run): nothing to compare with
-        head = _git_bytes(self.root, "show", f"HEAD:{rel}")
-        if head and not text.encode().startswith(head):
+        head = _git_bytes(root, "show", f"HEAD:{rel}")
+        if head is None:
+            raise Phase3ScopeError("the tracked window-use log cannot be read from HEAD (not committed yet, or git failed): refusing to authorise")
+        data = text.encode()
+        if not data.startswith(head):
             raise Phase3ScopeError(f"{self.path} is not an extension of its committed version: the window-use log was truncated or edited; refusing to authorise")
+        if self.protected and data != head:
+            raise Phase3ScopeError("the window-use log has uncommitted lines: commit them (every use of a protected window is a commit) before the next confirm or validation window is opened")
 
     def ensure_backfilled(self) -> None:
         if not self.entries:
             for b in _BACKFILLED:
                 self.append({"event": "backfilled", "ts": _now(), **b})
 
-    def append(self, entry: dict) -> None:
+    def append(self, entry: dict) -> str:
+        """Write, flush and fsync one chained line; returns the sha256 of the line."""
         raw = json.dumps({**entry, "prev": self._prev}, sort_keys=True, separators=(",", ":"))
         try:
             self._f.write(raw + "\n")
@@ -160,6 +192,7 @@ class WindowLog:
             raise Phase3ScopeError(f"cannot write the window-use log {self.path}: {e}; scoring is refused without its authorisation line") from e
         self.entries.append(json.loads(raw))
         self._prev = _line_hash(raw)
+        return self._prev
 
     def __exit__(self, *exc) -> None:
         if self._f is not None:
@@ -180,15 +213,25 @@ def _gate_config(cfg: Config, p3: Phase3Cfg) -> Phase3Cfg:
 
 
 def _require_committed(cfg: Config, rel: str = GATE_FILE) -> None:
-    """For the confirm and validation windows: the gate file must be tracked and identical to its committed version, so opening a window is an auditable commit."""
+    """For the confirm and validation windows: the gate file must be tracked and byte-identical to its committed (HEAD) version, so opening a window is an auditable
+    commit. Compared against `git show HEAD:`, not `git status`, which `update-index --assume-unchanged / --skip-worktree` can silence."""
     root = Path(cfg.paths.root)
     if not _is_git_repo(root):
         raise Phase3ScopeError("cannot verify that the gate configuration is committed (not a git repository): the confirm and validation windows stay closed")
     if _git_bytes(root, "ls-files", "--error-unmatch", rel) is None:
         raise Phase3ScopeError(f"{rel} is not tracked by git: the gate configuration must be committed before a protected window is opened")
-    status = _git_bytes(root, "status", "--porcelain", "--", rel)
-    if status is None or status.strip():
+    head = _git_bytes(root, "show", f"HEAD:{rel}")
+    if head is None:
+        raise Phase3ScopeError(f"{rel} cannot be read from HEAD (never committed, or git failed): the gate configuration must be committed before a protected window is opened")
+    if (root / rel).read_bytes() != head:
         raise Phase3ScopeError(f"{rel} has uncommitted changes: commit the gate change (the owner's G3 record) before a protected window is opened")
+
+
+def _require_package_root(cfg: Config) -> None:
+    """The protected windows are authorised only against this package's own repository: a configuration pointing at another root (with its own log, gate file and git
+    repository) is not the project's record."""
+    if Path(cfg.paths.root).resolve() != _REPO_ROOT:
+        raise Phase3ScopeError(f"the confirm, validation and descriptive windows are authorised only against this package's own repository ({_REPO_ROOT}), not {cfg.paths.root}")
 
 
 def _require_declared(p3: Phase3Cfg, comparison: str | None) -> None:
@@ -197,32 +240,48 @@ def _require_declared(p3: Phase3Cfg, comparison: str | None) -> None:
 
 
 # ------------------------------------------------------------------ the token
-_CAP = object()
+_KEY = os.urandom(32)                                                       # per process: a token minted in one process is not valid in another
+
+
+def _seal(window: str, seasons, purpose: str, touches_lockbox: bool, comparison, candidates, entry: str) -> str:
+    msg = json.dumps([window, [int(x) for x in seasons], purpose, bool(touches_lockbox), comparison, list(candidates), entry], sort_keys=True)
+    return hmac.new(_KEY, msg.encode(), hashlib.sha256).hexdigest()
 
 
 @dataclass(frozen=True)
 class Phase3Scored(ScoredSeasons):
-    """A `ScoredSeasons` that is bound to its window and use. Minted only by `authorize` / `authorize_descriptive`."""
+    """A `ScoredSeasons` bound to its window and use and SEALED over them (an HMAC under a per-process secret, including the hash of the log line that authorised it).
+    Minted only by `authorize` / `authorize_descriptive`; altering any sealed field, or building one by hand, fails `require_phase3`."""
     window: str = ""
     comparison: str | None = None
     candidates: tuple[str, ...] = ()
-    _cap: object = None
+    _entry: str = ""
+    _seal: str = ""
 
 
-def require_phase3(tok, *, windows: tuple[str, ...] | None = None, comparison: str | None = None) -> Phase3Scored:
-    """Consumers call this first. Refuses a Phase 0 / Phase 2 token, a forged one, the wrong window, and, for confirm and validation, any comparison but the issued one."""
-    if not isinstance(tok, Phase3Scored) or tok._cap is not _CAP or tok._token is not _TOKEN:
+def require_phase3(tok, *, windows: tuple[str, ...] | None = None, comparison: str | None = None, candidate: str | None = None) -> Phase3Scored:
+    """Consumers call this first, naming the comparison (and, on the validation window, the candidate) THEMSELVES: the token is checked against what the caller asserts,
+    never against itself. Refuses a Phase 0 / Phase 2 token, a forged or altered one, the wrong window, the wrong comparison or the wrong candidate."""
+    if not isinstance(tok, Phase3Scored) or tok._token is not _TOKEN:
         raise TypeError("this needs a Phase 3 scoring token from phase3_splits.authorize; a Phase 0 or Phase 2 token is not accepted")
+    good = _seal(tok.window, tok.seasons, tok.purpose, tok.touches_lockbox, tok.comparison, tok.candidates, tok._entry)
+    if not isinstance(tok._seal, str) or not hmac.compare_digest(tok._seal, good):
+        raise TypeError("this Phase 3 scoring token was not issued by phase3_splits.authorize in this process, or one of its fields was altered; it is not accepted")
     if windows is not None and tok.window not in windows:
         raise Phase3ScopeError(f"this analysis is not allowed on the {tok.window!r} window (allowed: {list(windows)})")
-    if tok.window in ("confirm", "validation") and comparison != tok.comparison:
+    if comparison != tok.comparison:
         raise Phase3ScopeError(f"the {tok.window} token was issued for the comparison {tok.comparison!r}, not {comparison!r}")
+    if tok.window == "validation":
+        if candidate is None or candidate not in tok.candidates:
+            raise Phase3ScopeError(f"the validation token was issued for the candidates {list(tok.candidates)}, not {candidate!r}")
+    elif candidate is not None:
+        raise Phase3ScopeError("a candidate is named only on the validation window")
     return tok
 
 
-def _mint(t: ScoredSeasons, window: str, comparison: str | None, candidates: tuple[str, ...]) -> Phase3Scored:
-    return Phase3Scored(seasons=t.seasons, purpose=t.purpose, reason=t.reason, touches_lockbox=t.touches_lockbox, _token=t._token,
-                        window=window, comparison=comparison, candidates=candidates, _cap=_CAP)
+def _mint(t: ScoredSeasons, window: str, comparison: str | None, candidates: tuple[str, ...], entry: str) -> Phase3Scored:
+    return Phase3Scored(seasons=t.seasons, purpose=t.purpose, reason=t.reason, touches_lockbox=t.touches_lockbox, _token=t._token, window=window, comparison=comparison,
+                        candidates=candidates, _entry=entry, _seal=_seal(window, t.seasons, t.purpose, t.touches_lockbox, comparison, candidates, entry))
 
 
 def authorize(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, window: str, *, reason: str, comparison: str | None = None,
@@ -236,45 +295,46 @@ def authorize(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, window: str, *, reason:
     disk = _gate_config(cfg, p3)
     gates = disk.raw.get("gates", {})
     cand_ids = tuple(f"{m}:{h}" for m, h in candidates)
-    with WindowLog(cfg) as log:
+    protected = window in ("confirm", "validation")
+    # the checks that need no log come first, so a closed gate is reported as closed whatever state the log is in
+    if window == "confirm":
+        if gates.get("g3_cleared") is not True:
+            raise Phase3ScopeError("the confirm window is closed: the owner has not recorded G3 (the tune report review) in config/phase3.toml [gates] g3_cleared")
+        _require_declared(disk, comparison)
+    elif window == "validation":
+        registered = list(gates.get("validation_candidates", []))
+        if not registered or len(registered) > p2.max_validation_candidates:
+            raise Phase3ScopeError(f"validation needs a registered frozen candidate list of 1 to {p2.max_validation_candidates} entries in config/phase3.toml [gates]")
+        _require_declared(disk, comparison)
+        if not cand_ids or any(i not in registered for i in cand_ids):
+            raise Phase3ScopeError("every validation candidate must be on the registered list (model_id:params_hash)")
+    elif window not in ("tune", "live"):
+        raise Phase3ScopeError(f"unknown window {window!r}")
+    if protected:
+        _require_package_root(cfg)
+        _require_committed(cfg)
+    with WindowLog(cfg, protected=protected) as log:
         prior = log.entries
-        if window == "tune":
-            pass
-        elif window == "confirm":
-            if gates.get("g3_cleared") is not True:
-                raise Phase3ScopeError("the confirm window is closed: the owner has not recorded G3 (the tune report review) in config/phase3.toml [gates] g3_cleared")
-            _require_declared(disk, comparison)
-            _require_committed(cfg)
+        if window == "confirm":
             if any(e.get("event") == "authorised" and e.get("window") == "confirm" and e.get("comparison") == comparison for e in prior):
                 raise Phase3ScopeError(f"the confirm window has already been authorised for the comparison {comparison!r}: it is used once per declared comparison")
         elif window == "validation":
-            registered = list(gates.get("validation_candidates", []))
-            if not registered or len(registered) > p2.max_validation_candidates:
-                raise Phase3ScopeError(f"validation needs a registered frozen candidate list of 1 to {p2.max_validation_candidates} entries in config/phase3.toml [gates]")
-            _require_declared(disk, comparison)
-            _require_committed(cfg)
-            if not cand_ids or any(i not in registered for i in cand_ids):
-                raise Phase3ScopeError("every validation candidate must be on the registered list (model_id:params_hash)")
             used = {c for e in prior if e.get("event") == "authorised" and e.get("window") == "validation" for c in e.get("candidates", [])}
             for i in cand_ids:
                 if i in used:
                     raise Phase3ScopeError(f"candidate {i} has already been scored on the validation window: once each")
             if len(used | set(cand_ids)) > p2.max_validation_candidates:
                 raise Phase3ScopeError(f"at most {p2.max_validation_candidates} distinct candidates may ever be scored on the validation window (lifetime cap, whatever the registered list says)")
-        elif window == "live":
-            pass
-        else:
-            raise Phase3ScopeError(f"unknown window {window!r}")
         try:
             raw_token = authorize_phase2(cfg, p2, window, reason, live_through=live_through)
         except Phase2ScopeError as e:
             raise Phase3ScopeError(str(e)) from e
         g = git_info(cfg.paths.root)
         log.ensure_backfilled()
-        log.append({"event": "authorised", "ts": _now(), "window": window, "purpose": raw_token.purpose, "seasons": list(raw_token.seasons), "reason": reason,
-                    "comparison": comparison, "candidates": list(cand_ids), "family_version": disk.raw["family"]["version"],
-                    "git_commit": g["commit"], "git_dirty": g["dirty"], "config_hash": disk.hash()})
-        return _mint(raw_token, window, comparison, cand_ids)
+        entry = log.append({"event": "authorised", "ts": _now(), "window": window, "purpose": raw_token.purpose, "seasons": list(raw_token.seasons), "reason": reason,
+                            "comparison": comparison, "candidates": list(cand_ids), "family_version": disk.raw["family"]["version"],
+                            "git_commit": g["commit"], "git_dirty": g["dirty"], "config_hash": disk.hash()})
+        return _mint(raw_token, window, comparison, cand_ids, entry)
 
 
 def record_completed(cfg: Config, p3: Phase3Cfg, *, window: str, comparison: str | None, run_id: str) -> None:
@@ -289,18 +349,19 @@ def authorize_descriptive(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, reason: 
     disk = _gate_config(cfg, p3)
     if disk.raw.get("gates", {}).get("contaminated_descriptive") is not True:
         raise Phase3ScopeError("the contaminated descriptive report is closed: config/phase3.toml [gates] contaminated_descriptive is not true")
+    _require_package_root(cfg)
     _require_committed(cfg)
     from .splits import Splits
     seasons = p2.seasons("contaminated")
-    with WindowLog(cfg) as log:
+    with WindowLog(cfg, protected=True) as log:
         if any(e.get("event") == "authorised" and e.get("window") == "contaminated" for e in log.entries):
             raise Phase3ScopeError("the contaminated descriptive report has already been produced (D6: one report)")
         token = Splits(cfg.splits).authorize(seasons, "lockbox", reason)
         log_lockbox_access(cfg.paths.lockbox_log, {"lockbox_seasons": seasons, "pristine": False, "purpose": "contaminated_descriptive", "reason": reason, "ts": _now()})
         log.ensure_backfilled()
-        log.append({"event": "authorised", "ts": _now(), "window": "contaminated", "purpose": "contaminated_descriptive", "seasons": list(seasons),
-                    "reason": reason, "pristine": False, "config_hash": disk.hash()})
-        return _mint(token, "contaminated", None, ())
+        entry = log.append({"event": "authorised", "ts": _now(), "window": "contaminated", "purpose": "contaminated_descriptive", "seasons": list(seasons),
+                            "reason": reason, "pristine": False, "config_hash": disk.hash()})
+        return _mint(token, "contaminated", None, (), entry)
 
 
 # ------------------------------------------------------------------ residual-pool authorisation
@@ -368,9 +429,9 @@ class ResidualTable:
                                    f"(first: {bad['game_id'].iloc[0]})")
 
     @classmethod
-    def build(cls, df: pd.DataFrame, pool: PoolSeasons, scored: Phase3Scored) -> "ResidualTable":
+    def build(cls, df: pd.DataFrame, pool: PoolSeasons, scored: Phase3Scored, *, comparison: str | None = None, candidate: str | None = None) -> "ResidualTable":
         """Assign `origin` from the two authorisation tokens: every season must be in exactly one of them (warm-up seasons are pool members, authorised seasons are scored)."""
-        require_phase3(scored, windows=("tune", "confirm", "validation"), comparison=getattr(scored, "comparison", None))
+        require_phase3(scored, windows=("tune", "confirm", "validation"), comparison=comparison, candidate=candidate)
         if not isinstance(pool, PoolSeasons) or pool._token is not _POOL_TOKEN:
             raise TypeError("the warm-up pool needs a PoolSeasons token from authorize_pool")
         seasons = set(int(s) for s in df["season"].unique())
@@ -406,9 +467,9 @@ class ResidualTable:
             raise Phase3ScopeError(f"the pool for season {target_season} is missing seasons {sorted(want - have)}")
         return ResidualPool((sub["m"] - sub["mu_m"]).to_numpy(), (sub["t"] - sub["mu_t"]).to_numpy())
 
-    def scored_rows(self, scored: Phase3Scored, comparison: str | None = None) -> pd.DataFrame:
+    def scored_rows(self, scored: Phase3Scored, comparison: str | None = None, candidate: str | None = None) -> pd.DataFrame:
         """The rows of an authorised scoring window. Warm-up pool rows are never returned, whatever seasons the token names, and a token season marked as pool is an error."""
-        tok = require_phase3(scored, comparison=comparison if getattr(scored, "window", "") in ("confirm", "validation") else None)
+        tok = require_phase3(scored, comparison=comparison, candidate=candidate)
         d = self.df
         inside = d[d["season"].isin(list(tok.seasons))]
         if (inside["origin"] != SCORED).any():

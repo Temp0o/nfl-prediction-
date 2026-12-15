@@ -63,10 +63,18 @@ class Env:
             self.commit("gate edit")
         self.reload()
 
+    def seed_log(self):
+        """A protected window needs a window-use log that exists and is committed (in the real project the tune study wrote and committed it long before G3)."""
+        if self.git and not self.log_path.exists():
+            self.auth("tune", reason="seed the log")
+            self.commit("window-use log")
+
     def open_confirm(self, commit=True):
+        self.seed_log()
         self.edit_gate("g3_cleared = false", "g3_cleared = true", commit)
 
     def register(self, ids: list[str], commit=True):
+        self.seed_log()
         self.edit_gate("validation_candidates = []", "validation_candidates = " + json.dumps(ids), commit)
 
     def auth(self, window="tune", **kw):
@@ -74,13 +82,17 @@ class Env:
 
 
 @pytest.fixture()
-def env(tmp_path):
-    return Env(tmp_path, git=False)
+def env(tmp_path, monkeypatch):
+    e = Env(tmp_path, git=False)
+    monkeypatch.setattr(S, "_REPO_ROOT", e.root.resolve())                         # the throwaway root stands in for the package's own repository
+    return e
 
 
 @pytest.fixture()
-def genv(tmp_path):
-    return Env(tmp_path, git=True)
+def genv(tmp_path, monkeypatch):
+    e = Env(tmp_path, git=True)
+    monkeypatch.setattr(S, "_REPO_ROOT", e.root.resolve())
+    return e
 
 
 # ------------------------------------------------------------------ the tune window and the log
@@ -228,13 +240,14 @@ def test_an_uncommitted_gate_edit_does_not_open_the_confirm_window_and_a_committ
     assert tok.seasons == tuple(range(2016, 2022)) and tok.comparison == comp and tok.window == "confirm"
 
 
-def test_the_confirm_window_needs_a_git_repository_and_a_tracked_gate_file(env, tmp_path):
+def test_the_confirm_window_needs_a_git_repository_and_a_tracked_gate_file(env, tmp_path, monkeypatch):
     env.open_confirm(commit=False)                                                     # not a git repository at all
     with pytest.raises(S.Phase3ScopeError, match="not a git repository"):
         env.auth("confirm", comparison=env.p3.family[0])
     second = tmp_path / "second"
     second.mkdir()
     other = Env(second, git=False)
+    monkeypatch.setattr(S, "_REPO_ROOT", second.resolve())
     _git(second, "init", "-q")                                                         # a repository whose gate file was never added
     other.open_confirm(commit=False)
     with pytest.raises(S.Phase3ScopeError, match="not tracked by git"):
@@ -249,6 +262,7 @@ def test_the_confirm_window_is_used_once_per_declared_comparison_and_an_undeclar
     with pytest.raises(S.Phase3ScopeError, match="not a declared K3 comparison"):
         genv.auth("confirm", comparison=None)
     genv.auth("confirm", comparison=comp)
+    genv.commit("use of the first comparison")                                          # every use of a protected window is a commit before the next
     with pytest.raises(S.Phase3ScopeError, match="once per declared comparison"):
         genv.auth("confirm", comparison=comp, reason="again")
     genv.auth("confirm", comparison=genv.p3.family[1])                                   # a different declared comparison is a different use
@@ -260,6 +274,7 @@ def test_a_run_that_crashed_after_authorisation_has_still_used_its_window(genv):
     comp = genv.p3.family[0]
     genv.auth("confirm", comparison=comp)
     assert [e["event"] for e in S.read_log(genv.log_path)][-1] == "authorised"          # no `completed` line was ever written
+    genv.commit("use")
     with pytest.raises(S.Phase3ScopeError, match="once per declared comparison"):
         genv.auth("confirm", comparison=comp)
 
@@ -278,6 +293,7 @@ def test_validation_needs_a_registered_committed_candidate_list_each_scored_once
         genv.auth("validation", comparison=comp, candidates=())
     tok = genv.auth("validation", comparison=comp, candidates=(("a", "1"),))
     assert tok.purpose == "validation" and tok.seasons == (2022, 2023) and tok.candidates == ("a:1",)
+    genv.commit("use")
     with pytest.raises(S.Phase3ScopeError, match="once each"):
         genv.auth("validation", comparison=comp, candidates=(("a", "1"),))
     genv.auth("validation", comparison=comp, candidates=(("b", "2"), ("c", "3")))
@@ -287,6 +303,7 @@ def test_the_lifetime_validation_cap_holds_even_if_the_registered_list_is_swappe
     comp = genv.p3.family[0]
     genv.register(["a:1", "b:2", "c:3"])
     genv.auth("validation", comparison=comp, candidates=(("a", "1"), ("b", "2"), ("c", "3")))
+    genv.commit("use")
     genv.edit_gate('["a:1", "b:2", "c:3"]', '["d:4", "e:5", "f:6"]')                     # a fresh list of three: allowed by the list rule, refused by the lifetime cap
     with pytest.raises(S.Phase3ScopeError, match="lifetime cap"):
         genv.auth("validation", comparison=comp, candidates=(("d", "4"),))
@@ -301,6 +318,7 @@ def test_the_contaminated_seasons_have_no_scoring_path_and_the_descriptive_purpo
 
 
 def test_the_descriptive_report_is_one_report_logged_as_not_pristine_in_both_logs(genv):
+    genv.seed_log()
     genv.edit_gate("contaminated_descriptive = false", "contaminated_descriptive = true")
     tok = S.authorize_descriptive(genv.cfg, genv.p2, genv.p3, reason="one descriptive report")
     assert tok.window == "contaminated" and tok.seasons == (2024, 2025)
@@ -308,6 +326,7 @@ def test_the_descriptive_report_is_one_report_logged_as_not_pristine_in_both_log
     assert last["window"] == "contaminated" and last["pristine"] is False
     lock = [json.loads(x) for x in genv.cfg.paths.lockbox_log.read_text().splitlines()]
     assert lock[-1]["pristine"] is False and lock[-1]["purpose"] == "contaminated_descriptive"
+    genv.commit("use")
     with pytest.raises(S.Phase3ScopeError, match="already been produced"):
         S.authorize_descriptive(genv.cfg, genv.p2, genv.p3, reason="a second one")
 
@@ -336,9 +355,10 @@ def test_a_confirm_token_works_for_its_comparison_only_and_phase0_and_phase2_tok
         S.require_phase3(raw)                                                           # ... which no Phase 3 consumer accepts
     with pytest.raises(TypeError, match="Phase 3 scoring token"):
         market.load_market(genv.cfg, raw)
-    forged = S.Phase3Scored(seasons=raw.seasons, purpose=raw.purpose, reason="forged", touches_lockbox=False, _token=raw._token, window="confirm", comparison=comp, candidates=(), _cap=object())
-    with pytest.raises(TypeError, match="Phase 3 scoring token"):
-        S.require_phase3(forged)                                                        # without the module-private capability a hand-built token is refused
+    forged = S.Phase3Scored(seasons=raw.seasons, purpose=raw.purpose, reason="forged", touches_lockbox=False, _token=raw._token, window="confirm", comparison=comp, candidates=(),
+                            _entry="x", _seal="y")
+    with pytest.raises(TypeError, match="not issued by"):
+        S.require_phase3(forged, comparison=comp)                                       # without the process secret a hand-built token has no valid seal
 
 
 def test_the_market_reader_returns_only_authorised_seasons_and_needs_a_phase3_token(env):
@@ -458,3 +478,140 @@ def test_concat_tables_revalidates(env):
     assert len(S.concat_tables(S.ResidualTable(a), S.ResidualTable(b)).df) == 4 * 30
     with pytest.raises(S.Phase3ScopeError, match="duplicate"):
         S.concat_tables(S.ResidualTable(a), S.ResidualTable(a))
+
+
+# ------------------------------------------------------------------ authoriser v2: the S4 re-review's attacks, each of which must now refuse
+def test_a_sealed_token_cannot_be_altered_into_another_window_or_comparison(genv):
+    """`dataclasses.replace`, `copy` plus `object.__setattr__` and direct construction all used to turn a tune token into a confirm one."""
+    import copy
+    import dataclasses
+    genv.open_confirm()
+    tune = genv.auth("tune")
+    genv.commit("tune use")
+    comp = genv.p3.family[0]
+    real = genv.auth("confirm", comparison=comp)
+    assert S.require_phase3(real, windows=("confirm",), comparison=comp) is real
+    forged_replace = dataclasses.replace(tune, window="confirm", comparison=comp, seasons=tuple(range(2016, 2022)))
+    with pytest.raises(TypeError, match="not issued by|altered"):
+        S.require_phase3(forged_replace, comparison=comp)
+    forged_copy = copy.copy(tune)
+    object.__setattr__(forged_copy, "window", "confirm")
+    object.__setattr__(forged_copy, "seasons", tuple(range(2016, 2022)))
+    with pytest.raises(TypeError, match="not issued by|altered"):
+        S.require_phase3(forged_copy, comparison=None)
+    other_comp = dataclasses.replace(real, comparison=genv.p3.family[1])                 # a token for one comparison relabelled as another
+    with pytest.raises(TypeError, match="not issued by|altered"):
+        S.require_phase3(other_comp, comparison=genv.p3.family[1])
+    wider = dataclasses.replace(real, seasons=tuple(range(2016, 2026)))                  # widened seasons
+    with pytest.raises(TypeError, match="not issued by|altered"):
+        S.require_phase3(wider, comparison=comp)
+    assert S.require_phase3(copy.copy(real), comparison=comp).seasons == real.seasons     # an untouched copy of a real token is still just that token
+
+
+def test_a_token_from_another_process_secret_is_refused(genv, monkeypatch):
+    tok = genv.auth("tune")
+    monkeypatch.setattr(S, "_KEY", b"a different process")
+    with pytest.raises(TypeError, match="not issued by"):
+        S.require_phase3(tok)
+
+
+def test_the_consumer_names_the_comparison_and_the_token_is_checked_against_it_never_against_itself(genv):
+    genv.open_confirm()
+    comp = genv.p3.family[0]
+    tok = genv.auth("confirm", comparison=comp)
+    with pytest.raises(S.Phase3ScopeError, match="issued for the comparison"):
+        S.require_phase3(tok)                                                            # silence is not consent: a consumer that forgets to name it is refused
+    tune = genv.auth("tune")
+    with pytest.raises(S.Phase3ScopeError, match="issued for the comparison"):
+        S.require_phase3(tune, comparison="total_T1_vs_best_baseline")                   # nor can a tune token be used 'for' a comparison
+    assert S.require_phase3(tune) is tune
+    df = _table(range(2003, 2009)).drop(columns=["origin"])
+    pool = S.authorize_pool(genv.cfg, genv.p2, genv.p3, reason="unit test")
+    with pytest.raises(S.Phase3ScopeError, match="issued for the comparison"):
+        S.ResidualTable.build(pd.concat([df, _table(range(2016, 2017)).drop(columns=["origin"])]), pool, tok)               # build must be told the comparison too
+    S.ResidualTable.build(pd.concat([df, _table(range(2016, 2017)).drop(columns=["origin"])]), pool, tok, comparison=comp)
+    with pytest.raises(S.Phase3ScopeError, match="issued for the comparison"):
+        market.load_market(genv.cfg, tok)
+
+
+def test_a_validation_token_must_be_used_for_one_of_its_candidates(genv):
+    genv.register(["a:1", "b:2"])
+    comp = genv.p3.family[0]
+    tok = genv.auth("validation", comparison=comp, candidates=(("a", "1"),))
+    assert S.require_phase3(tok, comparison=comp, candidate="a:1") is tok
+    with pytest.raises(S.Phase3ScopeError, match="candidates"):
+        S.require_phase3(tok, comparison=comp, candidate="b:2")
+    with pytest.raises(S.Phase3ScopeError, match="candidates"):
+        S.require_phase3(tok, comparison=comp)
+    tune = genv.auth("tune")
+    with pytest.raises(S.Phase3ScopeError, match="only on the validation window"):
+        S.require_phase3(tune, candidate="a:1")
+
+
+def test_a_throwaway_root_with_its_own_git_repository_is_not_the_projects_record(tmp_path):
+    other = Env(tmp_path, git=True)                                                      # no _REPO_ROOT patch: this root is not the package's repository
+    other.seed_log()
+    other.edit_gate("g3_cleared = false", "g3_cleared = true")
+    with pytest.raises(S.Phase3ScopeError, match="package's own repository"):
+        other.auth("confirm", comparison=other.p3.family[0])
+    other.edit_gate("contaminated_descriptive = false", "contaminated_descriptive = true")
+    with pytest.raises(S.Phase3ScopeError, match="package's own repository"):
+        S.authorize_descriptive(other.cfg, other.p2, other.p3, reason="x")
+    assert S.read_log(other.log_path)[-1]["window"] == "tune"                           # and the refusals left no authorisation line
+
+
+def test_deleting_resetting_or_unindexing_the_log_cannot_re_open_a_used_protected_window(genv):
+    genv.open_confirm()
+    comp = genv.p3.family[0]
+    genv.auth("confirm", comparison=comp)
+    assert genv.log_path.exists()
+    # (a) a use that was never committed blocks the next protected use outright
+    with pytest.raises(S.Phase3ScopeError, match="uncommitted lines"):
+        genv.auth("confirm", comparison=genv.p3.family[1])
+    genv.commit("use of the first comparison")
+    # (b) removing the log from the index and committing, then deleting the file, is refused: it was committed once
+    _git(genv.root, "rm", "--cached", "-q", "experiments/phase3/window_use.jsonl")
+    _git(genv.root, "commit", "-q", "-m", "untrack the log")
+    genv.log_path.unlink()
+    with pytest.raises(S.Phase3ScopeError, match="no longer tracked"):
+        genv.auth("confirm", comparison=comp)
+    with pytest.raises(S.Phase3ScopeError, match="no longer tracked"):
+        genv.auth("tune")                                                                # even an unprotected window refuses once the log has left the repository
+
+
+def test_a_tracked_log_that_cannot_be_read_from_head_refuses_instead_of_passing(genv):
+    """The log is staged but HEAD does not hold it, so `git show HEAD:<log>` fails: the old check treated that as 'nothing to compare with' and passed."""
+    genv.auth("tune")
+    _git(genv.root, "add", "-f", "experiments/phase3/window_use.jsonl")                    # tracked in the index, never committed
+    with pytest.raises(S.Phase3ScopeError, match="cannot be read from HEAD"):
+        genv.auth("tune")
+
+
+def test_an_assume_unchanged_edit_of_the_gate_file_is_still_seen(genv):
+    genv.open_confirm(commit=False)                                                       # edited on disk
+    _git(genv.root, "update-index", "--assume-unchanged", "config/phase3.toml")           # git status now says clean
+    assert _git(genv.root, "status", "--porcelain", "--", "config/phase3.toml").strip() == ""
+    with pytest.raises(S.Phase3ScopeError, match="uncommitted changes"):
+        genv.auth("confirm", comparison=genv.p3.family[0])
+    _git(genv.root, "update-index", "--skip-worktree", "config/phase3.toml")
+    with pytest.raises(S.Phase3ScopeError, match="uncommitted changes"):
+        genv.auth("confirm", comparison=genv.p3.family[0])
+
+
+def test_git_environment_variables_cannot_redirect_the_checks(genv, monkeypatch, tmp_path):
+    genv.open_confirm(commit=False)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    _git(elsewhere, "init", "-q")
+    monkeypatch.setenv("GIT_DIR", str(elsewhere / ".git"))                                # would make `git status`, `ls-files` and `show` look at another repository
+    monkeypatch.setenv("GIT_WORK_TREE", str(elsewhere))
+    with pytest.raises(S.Phase3ScopeError, match="uncommitted changes"):
+        genv.auth("confirm", comparison=genv.p3.family[0])
+
+
+def test_a_tune_authorisation_in_a_repository_whose_log_is_committed_may_extend_it_without_a_commit(genv):
+    genv.auth("tune")
+    genv.commit("log")
+    genv.auth("tune")                                                                     # unprotected windows do not need the commit
+    genv.auth("tune")
+    assert len(S.read_log(genv.log_path)) == 3 + 3

@@ -17,10 +17,10 @@ from .bootstrap import mean_ci
 from .metrics import logloss_per_game
 
 
-def market_benchmark(cfg: Config, scored, per_game: pd.DataFrame, win_p: dict | None, *, n_boot: int, level: float) -> dict:
+def market_benchmark(cfg: Config, scored, per_game: pd.DataFrame, win_p: dict | None, *, n_boot: int, level: float, comparison: str | None = None, candidate: str | None = None) -> dict:
     """Margin vs spread_line, total vs total_line, home/away vs the implied points, win probability vs the de-vigged moneyline, on the games that have the line.
     `per_game` needs game_id, season, week, margin, total, home_score, away_score, mu_m, mu_t, mu_h, mu_a. Positive `gain` = the model's squared error is lower."""
-    lines = MK.market_forecasts(MK.load_market(cfg, scored))
+    lines = MK.market_forecasts(MK.load_market(cfg, scored, comparison=comparison, candidate=candidate))
     d = per_game.merge(lines, on=["game_id"], how="inner", suffixes=("", "_mkt"), validate="1:1")
     out = {"n_games_with_lines": int(len(d)), "n_tune_games": int(len(per_game))}
     groups = (d["season"].astype(str) + "-" + d["week"].astype(str)).to_numpy()

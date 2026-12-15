@@ -17,9 +17,10 @@ from ..data.tables.dims import MARKET_LINES
 from .phase3_splits import require_phase3
 
 
-def load_market(cfg: Config, scored) -> pd.DataFrame:
-    """Market lines for the authorised seasons only: game_id, season, week, spread_line (home spread, positive = home favoured), total_line, moneylines."""
-    tok = require_phase3(scored, comparison=getattr(scored, "comparison", None))
+def load_market(cfg: Config, scored, *, comparison: str | None = None, candidate: str | None = None) -> pd.DataFrame:
+    """Market lines for the authorised seasons only: game_id, season, week, spread_line (home spread, positive = home favoured), total_line, moneylines.
+    The caller names the comparison (and, on the validation window, the candidate) it is reading for; the token must have been issued for exactly that."""
+    tok = require_phase3(scored, comparison=comparison, candidate=candidate)
     dcfg = load_data_cfg(cfg)
     df = read_table(table_path(dcfg.market_dir, MARKET_LINES), MARKET_LINES)
     return df[df["season"].isin(list(tok.seasons))].reset_index(drop=True)

@@ -1,24 +1,34 @@
 {
- "run_id": "d6783e674a95",
+ "run_id": "75ab31e2714c",
  "window": "tune 2009-2015 (development data, NOT evidence for the target)",
  "margin_head_residual_sd": 13.952863069213395,
  "p": {
+  "tier": "development",
+  "primary_tier": false,
   "n_games": 1869,
   "n_ties_excluded": 3,
   "n": 1866,
-  "n_half_credit": 0,
+  "correct": 1229,
+  "n_exact_half_probability": 0,
   "accuracy": 0.6586280814576635,
-  "wilson": {
+  "accuracy_ties_as_half": 0.6583734617442483,
+  "exact": {
    "level": 0.95,
-   "ci_low": 0.6368075777335162,
-   "ci_high": 0.6797968045296591
+   "ci_low": 0.6366095129556926,
+   "ci_high": 0.6801468701880775
   },
-  "wilson_one_sided_95_lower": 0.6403546994831976,
+  "exact_one_sided_95_lower": 0.6401285453002457,
   "cluster_bootstrap": {
    "level": 0.95,
-   "ci_low": 0.6368002780500711,
-   "ci_high": 0.6793264038424128,
-   "clusters": "season-week"
+   "ci_low": 0.637405077083318,
+   "ci_high": 0.6791288693062564,
+   "one_sided_95_lower": 0.640869694988649,
+   "clusters": "season-week",
+   "n_boot": 4000
+  },
+  "wilson": {
+   "ci_low": 0.6368075777335162,
+   "ci_high": 0.6797968045296591
   },
   "season_t_interval": {
    "mean_of_seasons": 0.6586329386870065,
@@ -30,64 +40,93 @@
    "2009": {
     "n": 267,
     "accuracy": 0.700374531835206,
-    "wilson": [
-     0.6429022431772073,
-     0.7521628272366894
-    ]
+    "exact": [
+     0.6415417375103849,
+     0.7546953691268419
+    ],
+    "logloss": 0.5969810492831614,
+    "brier": 0.20508050140422637,
+    "always_home": 0.5730337078651685,
+    "market_favourite": 0.6891385767790262
    },
    "2010": {
     "n": 267,
     "accuracy": 0.6142322097378277,
-    "wilson": [
-     0.5546171681868293,
-     0.6706068439182893
-    ]
+    "exact": [
+     0.5529651610872031,
+     0.672933286145909
+    ],
+    "logloss": 0.6550249095617289,
+    "brier": 0.23177731815478836,
+    "always_home": 0.5543071161048689,
+    "market_favourite": 0.6591760299625468
    },
    "2011": {
     "n": 267,
     "accuracy": 0.6441947565543071,
-    "wilson": [
-     0.5850957926170851,
-     0.6992033702041301
-    ]
+    "exact": [
+     0.5835429049580556,
+     0.701605475743234
+    ],
+    "logloss": 0.6109020854417754,
+    "brier": 0.21212737592355158,
+    "always_home": 0.5730337078651685,
+    "market_favourite": 0.6629213483146067
    },
    "2012": {
     "n": 266,
     "accuracy": 0.631578947368421,
-    "wilson": [
-     0.5721207504174675,
-     0.6872908326132705
-    ]
+    "exact": [
+     0.570519506426673,
+     0.6896704329998491
+    ],
+    "logloss": 0.627893670910331,
+    "brier": 0.2197991422287071,
+    "always_home": 0.5714285714285714,
+    "market_favourite": 0.6466165413533834
    },
    "2013": {
     "n": 266,
     "accuracy": 0.6654135338345865,
-    "wilson": [
-     0.6067113804087866,
-     0.719406038258427
-    ]
+    "exact": [
+     0.6052242028427088,
+     0.721868437923969
+    ],
+    "logloss": 0.6178144269381283,
+    "brier": 0.2153596231346647,
+    "always_home": 0.5977443609022557,
+    "market_favourite": 0.706766917293233
    },
    "2014": {
     "n": 266,
     "accuracy": 0.6879699248120301,
-    "wilson": [
-     0.6299481561012408,
-     0.7406398196569566
-    ]
+    "exact": [
+     0.6285387652669061,
+     0.7431542769543831
+    ],
+    "logloss": 0.5989689792395725,
+    "brier": 0.2064761282429059,
+    "always_home": 0.575187969924812,
+    "market_favourite": 0.6729323308270677
    },
    "2015": {
     "n": 267,
     "accuracy": 0.6666666666666666,
-    "wilson": [
-     0.6081114852171128,
-     0.7204940406411751
-    ]
+    "exact": [
+     0.6066345043945631,
+     0.7229502691785072
+    ],
+    "logloss": 0.6411281271788761,
+    "brier": 0.22382350150293806,
+    "always_home": 0.5430711610486891,
+    "market_favourite": 0.6292134831460674
    }
   },
   "target": 0.65,
-  "target_met": true,
-  "target_demonstrated": false,
+  "target_met_point_estimate": true,
+  "label": null,
   "home_won_share": 0.5696677384780279,
+  "mean_p_home": 0.5735639197136075,
   "by_pick_side": {
    "picked_home": {
     "n": 1258,
@@ -108,12 +147,55 @@
     "accuracy": 0.48194271481942713
    }
   },
+  "by_game_type": {
+   "regular_season": {
+    "n": 1789,
+    "accuracy": 0.6562325321408609
+   },
+   "playoffs": {
+    "n": 77,
+    "accuracy": 0.7142857142857143
+   }
+  },
+  "by_confidence_band": [
+   {
+    "band": "0.5-0.6",
+    "n": 689,
+    "accuracy": 0.5660377358490566
+   },
+   {
+    "band": "0.6-0.7",
+    "n": 610,
+    "accuracy": 0.6508196721311476
+   },
+   {
+    "band": "0.7-0.8",
+    "n": 407,
+    "accuracy": 0.7469287469287469
+   },
+   {
+    "band": "0.8-1.0",
+    "n": 160,
+    "accuracy": 0.8625
+   }
+  ],
   "logloss": 0.6212549626402553,
   "brier": 0.2163530566958197,
+  "logloss_ci": {
+   "ci_low": 0.6067944620573292,
+   "ci_high": 0.636711978338722,
+   "level": 0.95
+  },
+  "brier_ci": {
+   "ci_low": 0.2096135573633031,
+   "ci_high": 0.22291524051153902,
+   "level": 0.95
+  },
   "calibration": {
    "slope": 1.0595335692160297,
    "intercept": -0.03400452275418332
   },
+  "ece": 0.01841622758140479,
   "reliability": [
    {
     "bin": 0,
@@ -197,19 +279,22 @@
    }
   ],
   "market": {
-   "n_with_line": 1852,
-   "accuracy": 0.6668466522678186,
+   "n_with_pick": 1866,
+   "n_half_credit": 0,
+   "accuracy": 0.6666666666666666,
+   "n_with_probability": 1852,
    "logloss": 0.6073867241980511,
    "brier": 0.21007555741970269,
-   "model_logloss_same_games": 0.6209413357531881
+   "model_logloss_same_games": 0.6209413357531881,
+   "capture_time": "unknown (probably closing): an upper-bound benchmark"
   },
   "comparisons": {
    "always_home": {
     "n": 1866,
     "other_accuracy": 0.5696677384780279,
     "model_minus_other": 0.08896034297963558,
-    "ci_low": 0.06421404755894974,
-    "ci_high": 0.11399234241948243,
+    "ci_low": 0.0649124556737589,
+    "ci_high": 0.11361381273255151,
     "share_same_pick": 0.6741693461950696,
     "mcnemar": {
      "a_only_right": 387,
@@ -218,37 +303,47 @@
     }
    },
    "market_favourite": {
-    "n": 1852,
-    "other_accuracy": 0.6668466522678186,
-    "model_minus_other": -0.008639308855291577,
-    "ci_low": -0.026245620525593184,
-    "ci_high": 0.008968568851385,
-    "share_same_pick": 0.853671706263499,
+    "n": 1866,
+    "other_accuracy": 0.6666666666666666,
+    "model_minus_other": -0.008038585209003215,
+    "ci_low": -0.024890022574890504,
+    "ci_high": 0.009371762845059532,
+    "share_same_pick": 0.8536977491961415,
     "mcnemar": {
-     "a_only_right": 123,
-     "b_only_right": 142,
-     "p_two_sided": 0.26881003028309153
+     "a_only_right": 129,
+     "b_only_right": 144,
+     "p_two_sided": 0.39685898854757534
     }
    }
   }
  },
  "p_margin_head": {
+  "tier": "development",
+  "primary_tier": false,
   "n_games": 1869,
   "n_ties_excluded": 3,
   "n": 1866,
-  "n_half_credit": 0,
+  "correct": 1232,
+  "n_exact_half_probability": 0,
   "accuracy": 0.6602357984994641,
-  "wilson": {
+  "accuracy_ties_as_half": 0.6599785981808454,
+  "exact": {
    "level": 0.95,
-   "ci_low": 0.6384364543283719,
-   "ci_high": 0.6813767561334164
+   "ci_low": 0.6382391997140648,
+   "ci_high": 0.6817275429417702
   },
-  "wilson_one_sided_95_lower": 0.6419806378453948,
+  "exact_one_sided_95_lower": 0.6417549568889118,
   "cluster_bootstrap": {
    "level": 0.95,
-   "ci_low": 0.6387252335060257,
-   "ci_high": 0.6809101048466719,
-   "clusters": "season-week"
+   "ci_low": 0.6388590146197736,
+   "ci_high": 0.6810249274424406,
+   "one_sided_95_lower": 0.6424335438390366,
+   "clusters": "season-week",
+   "n_boot": 4000
+  },
+  "wilson": {
+   "ci_low": 0.6384364543283719,
+   "ci_high": 0.6813767561334164
   },
   "season_t_interval": {
    "mean_of_seasons": 0.6602360636744349,
@@ -260,64 +355,93 @@
    "2009": {
     "n": 267,
     "accuracy": 0.700374531835206,
-    "wilson": [
-     0.6429022431772073,
-     0.7521628272366894
-    ]
+    "exact": [
+     0.6415417375103849,
+     0.7546953691268419
+    ],
+    "logloss": 0.5994473145204423,
+    "brier": 0.20613984098926172,
+    "always_home": 0.5730337078651685,
+    "market_favourite": 0.6891385767790262
    },
    "2010": {
     "n": 267,
     "accuracy": 0.6254681647940075,
-    "wilson": [
-     0.5660193386265774,
-     0.6813578549970775
-    ]
+    "exact": [
+     0.5644042247330983,
+     0.6837131109907733
+    ],
+    "logloss": 0.652409942986354,
+    "brier": 0.23059138703778545,
+    "always_home": 0.5543071161048689,
+    "market_favourite": 0.6591760299625468
    },
    "2011": {
     "n": 267,
     "accuracy": 0.6479400749063671,
-    "wilson": [
-     0.5889222184043129,
-     0.7027613382564145
-    ]
+    "exact": [
+     0.5873818875620207,
+     0.7051726287596725
+    ],
+    "logloss": 0.6111486210658343,
+    "brier": 0.21212858869588277,
+    "always_home": 0.5730337078651685,
+    "market_favourite": 0.6629213483146067
    },
    "2012": {
     "n": 266,
     "accuracy": 0.6353383458646616,
-    "wilson": [
-     0.5759490291172032,
-     0.6908743134286989
-    ]
+    "exact": [
+     0.5743603076996606,
+     0.6932633694958601
+    ],
+    "logloss": 0.6274858615927678,
+    "brier": 0.21951644310424367,
+    "always_home": 0.5714285714285714,
+    "market_favourite": 0.6466165413533834
    },
    "2013": {
     "n": 266,
     "accuracy": 0.6654135338345865,
-    "wilson": [
-     0.6067113804087866,
-     0.719406038258427
-    ]
+    "exact": [
+     0.6052242028427088,
+     0.721868437923969
+    ],
+    "logloss": 0.6184609816021528,
+    "brier": 0.2156941665069239,
+    "always_home": 0.5977443609022557,
+    "market_favourite": 0.706766917293233
    },
    "2014": {
     "n": 266,
     "accuracy": 0.6804511278195489,
-    "wilson": [
-     0.6221863168336328,
-     0.7335781398942367
-    ]
+    "exact": [
+     0.6207508382829976,
+     0.7360755483938952
+    ],
+    "logloss": 0.6025819789872432,
+    "brier": 0.20791268942375404,
+    "always_home": 0.575187969924812,
+    "market_favourite": 0.6729323308270677
    },
    "2015": {
     "n": 267,
     "accuracy": 0.6666666666666666,
-    "wilson": [
-     0.6081114852171128,
-     0.7204940406411751
-    ]
+    "exact": [
+     0.6066345043945631,
+     0.7229502691785072
+    ],
+    "logloss": 0.6392341400082234,
+    "brier": 0.22337720266666322,
+    "always_home": 0.5430711610486891,
+    "market_favourite": 0.6292134831460674
    }
   },
   "target": 0.65,
-  "target_met": true,
-  "target_demonstrated": false,
+  "target_met_point_estimate": true,
+  "label": null,
   "home_won_share": 0.5696677384780279,
+  "mean_p_home": 0.5684790111098301,
   "by_pick_side": {
    "picked_home": {
     "n": 1249,
@@ -338,12 +462,55 @@
     "accuracy": 0.48941469489414696
    }
   },
+  "by_game_type": {
+   "regular_season": {
+    "n": 1789,
+    "accuracy": 0.6584684181106764
+   },
+   "playoffs": {
+    "n": 77,
+    "accuracy": 0.7012987012987013
+   }
+  },
+  "by_confidence_band": [
+   {
+    "band": "0.5-0.6",
+    "n": 731,
+    "accuracy": 0.5786593707250342
+   },
+   {
+    "band": "0.6-0.7",
+    "n": 631,
+    "accuracy": 0.652931854199683
+   },
+   {
+    "band": "0.7-0.8",
+    "n": 367,
+    "accuracy": 0.7602179836512262
+   },
+   {
+    "band": "0.8-1.0",
+    "n": 137,
+    "accuracy": 0.8613138686131386
+   }
+  ],
   "logloss": 0.6215470266139034,
   "brier": 0.21648343071828002,
+  "logloss_ci": {
+   "ci_low": 0.6073782442419864,
+   "ci_high": 0.6363957966847116,
+   "level": 0.95
+  },
+  "brier_ci": {
+   "ci_low": 0.20994580158852347,
+   "ci_high": 0.2227647020847419,
+   "level": 0.95
+  },
   "calibration": {
    "slope": 1.1044590010511437,
    "intercept": -0.020448948169200315
   },
+  "ece": 0.021010514905301418,
   "reliability": [
    {
     "bin": 0,
@@ -427,19 +594,22 @@
    }
   ],
   "market": {
-   "n_with_line": 1852,
-   "accuracy": 0.6668466522678186,
+   "n_with_pick": 1866,
+   "n_half_credit": 0,
+   "accuracy": 0.6666666666666666,
+   "n_with_probability": 1852,
    "logloss": 0.6073867241980511,
    "brier": 0.21007555741970269,
-   "model_logloss_same_games": 0.6211486300471998
+   "model_logloss_same_games": 0.6211486300471998,
+   "capture_time": "unknown (probably closing): an upper-bound benchmark"
   },
   "comparisons": {
    "always_home": {
     "n": 1866,
     "other_accuracy": 0.5696677384780279,
     "model_minus_other": 0.09056806002143623,
-    "ci_low": 0.06618740079675771,
-    "ci_high": 0.11614112389806448,
+    "ci_low": 0.0663555470608223,
+    "ci_high": 0.1158737646001797,
     "share_same_pick": 0.6693461950696677,
     "mcnemar": {
      "a_only_right": 393,
@@ -448,16 +618,16 @@
     }
    },
    "market_favourite": {
-    "n": 1852,
-    "other_accuracy": 0.6668466522678186,
-    "model_minus_other": -0.0064794816414686825,
-    "ci_low": -0.024152699818167443,
-    "ci_high": 0.011320488489123407,
-    "share_same_pick": 0.853671706263499,
+    "n": 1866,
+    "other_accuracy": 0.6666666666666666,
+    "model_minus_other": -0.006430868167202572,
+    "ci_low": -0.02326898644833427,
+    "ci_high": 0.010668764299709593,
+    "share_same_pick": 0.8531618435155413,
     "mcnemar": {
-     "a_only_right": 125,
-     "b_only_right": 140,
-     "p_two_sided": 0.38982139332000526
+     "a_only_right": 131,
+     "b_only_right": 143,
+     "p_two_sided": 0.5064212986355873
     }
    }
   }

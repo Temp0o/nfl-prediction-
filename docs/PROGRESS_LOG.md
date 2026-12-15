@@ -41,7 +41,10 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | `91fd84d` | Authoriser fixes from review 2: rollback/detached HEAD, other refs, phase2.toml, live refused, seal at every read |
 | `b3e6c53` | Tune results regenerated, order-preserving (run `08073b1cfb46`); every number reproduced |
 | `d999a85` | G3 owner report (draft) |
-| (next) | Review-2 text fixes, T2 gate lifted to module level, golden and mutant-killing tests, J3 pass-rate model, config/plan/G3 wording (A0, A5, A9, B1-B9) |
+| `80e5a51` | Review-2 text fixes, T2 gate lifted to module level, mutant-killing tests, J3 pass-rate model, config/plan/G3 wording (A0, A5, A9, B1-B9) |
+| `edf7016` | Report re-rendered from saved numbers; golden test (report == render(results)) |
+| `cdba4ea` | Tune straight-up benchmark (run `71dd6637780b`); window exposure facts; decision 5 wording |
+| `780df63` | `nflpred/evaluation/straight_up.py` (the 65% report: Wilson, cluster and season intervals, met vs demonstrated, home/away, log loss, Brier, calibration, McNemar vs market) and its tune dress rehearsal (run `d6783e674a95`); research notes |
 
 ## Reviews
 
@@ -66,6 +69,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
     - always home 57.0%
   - B0 and the market pick the same team in 85.3% of games. In the 274 games where they disagree, B0 is right 47.8% of the time.
   - The market's season range is 62.9%-70.7%. It was below 65% in 2 of 7 seasons (2012, 2015).
+  - Dress rehearsal of the full report (`experiments/phase3/benchmarks/straight_up_tune_report.md`): B0 classifier 65.9%, one-sided 95% lower bound 64.0%, so the target is met but NOT demonstrated even on 1,866 development games. B0 minus market: -0.9 points (-2.6 to +0.9), McNemar p 0.27.
   - So B0 is within about 0.6 points of the market's straight-up rate, and season-to-season noise (about ±3 points) dwarfs any plausible model gain.
 - No retrospective window is perfectly clean for an Elo-type model. Exposure of each candidate window (from `docs/PHASE3_PLAN.md` sections 2 and 8.1):
   - **Confirm 2016-21 (1,622 games):**
@@ -82,14 +86,33 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 - Until a sample is scored under a pre-declared procedure the owner has adopted, 65% is not demonstrated. The GitHub visual makeover is deferred until it is.
 - Strategic reading: B0 already exceeds 65% on dev and Phase 2 found nothing that beats it, so the bottleneck is a legitimate evaluation sample, not model quality. More selection on the reused tune window adds optimism.
 
+## Findings from the team (2026-12-15)
+
+- **Statistical advisor:** no existing sample can demonstrate 65%.
+  - Every retrospective season was scored by v0's Elo model, which shares B0's inputs, and B0's constants come from v0's 2010-2019 tuning.
+  - At B0's likely true rate of about 66%, P(demonstrated) is only 12% at n = 569 and 24% at n = 2,191.
+  - Only a pre-registered prospective evaluation from 2027 can carry the claim, and even there 'demonstrated' needs a true rate of about 68%.
+  - It recommends:
+    - B0's classifier as 'the model';
+    - Clopper-Pearson intervals and four mechanical labels;
+    - prospective tier primary, with two looks (2028, about 2032);
+    - pausing accuracy-motivated R&D on tune (the whole log-loss gap to the market is worth about 1.4 points; detecting +1 point needs 3,000-9,000 games);
+    - putting effort into 2027 coverage and timestamped QB and injury capture.
+  - Owner decisions are listed in the design's section 5. G3 decision 6 was added: confirm accuracy, to be settled before `g3_cleared`.
+- **Provenance audit:** no leak in B0 or T1.
+  - Replaying Elo and indoor_prior for 1,869 tune games gave zero mismatches, and a scramble test passed.
+  - Its import-closure suggestion is now a test.
+  - Minor disclosures: estimated-availability point estimates in history, schedule fields at final state, and no tuning record for B0's constants.
+- **Research:** the market's long-run straight-up rate is about 66-67%. nfelo claims 66.6% since 2009, -0.16 against the closing line. No public model reliably beats the closing line. Web access was restricted, so much of it is UNVERIFIED.
+
 ## Active agent assignments (spawned after edf7016)
 
 | Workstream | Model | Assignment | Deliverable |
 |---|---|---|---|
 | E: re-review | Sonnet, own worktree | Check every review-2 finding (A0-A10, B1-B10) against 91fd84d..edf7016; check the G3 doc numbers; targeted tests; mutants | `scratchpad/rev5/report.md` |
-| C: statistical advisor | Opus, fresh | Pre-declared procedure for the 65% test; window exposure; power table; R&D priorities; owner decisions | `scratchpad/advisor/evaluation_design.md` |
-| F: research | Sonnet, web | Accuracy ceilings (market, 538, FPI), methods with out-of-sample evidence, free data plus licensing, open repos | `scratchpad/research/report.md` |
-| D: provenance audit | Sonnet | Point-in-time trace of B0 features, Elo, T1; starters, injuries, market isolation; walk-forward refits | `scratchpad/audit/report.md` |
+| C: statistical advisor (DONE: `docs/EVALUATION_65_DESIGN.md`, proposal) | Opus, fresh | Pre-declared procedure for the 65% test; window exposure; power table; R&D priorities; owner decisions | `scratchpad/advisor/evaluation_design.md` |
+| F: research (DONE: `docs/research/RESEARCH_2026-12-15.md`) | Sonnet, web | Accuracy ceilings (market, 538, FPI), methods with out-of-sample evidence, free data plus licensing, open repos | `scratchpad/research/report.md` |
+| D: provenance audit (DONE: `docs/research/PROVENANCE_AUDIT_2026-12-15.md`; no leak found) | Sonnet | Point-in-time trace of B0 features, Elo, T1; starters, injuries, market isolation; walk-forward refits | `scratchpad/audit/report.md` |
 
 Agent outputs are data for the lead. Each is integrated into the repo only after the lead has read it.
 

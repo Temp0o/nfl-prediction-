@@ -1,0 +1,91 @@
+== Table A: exact binomial, P(point estimate >= 0.65) / P(one-sided 95% CP lower bound >= 0.65) ==
+     n  x_c/n(demo)        p=0.62        p=0.64        p=0.65        p=0.66        p=0.68        p=0.70
+    77   0.7532   0.260 / 0.009 0.390 / 0.023 0.462 / 0.035 0.536 / 0.051 0.679 / 0.103 0.802 / 0.186
+   272   0.7022   0.163 / 0.003 0.382 / 0.018 0.518 / 0.040 0.653 / 0.079 0.864 / 0.237 0.966 / 0.498
+   285   0.6982   0.141 / 0.004 0.353 / 0.022 0.490 / 0.049 0.630 / 0.096 0.854 / 0.277 0.963 / 0.555
+   569   0.6837   0.074 / 0.001 0.322 / 0.016 0.514 / 0.050 0.705 / 0.125 0.940 / 0.446 0.995 / 0.815
+  1622   0.6702   0.006 / 0.000 0.198 / 0.006 0.497 / 0.046 0.800 / 0.201 0.995 / 0.810 1.000 / 0.996
+  2191   0.6673   0.002 / 0.000 0.161 / 0.004 0.495 / 0.047 0.835 / 0.244 0.999 / 0.903 1.000 / 1.000
+  3000   0.6647   0.000 / 0.000 0.131 / 0.002 0.508 / 0.048 0.880 / 0.302 1.000 / 0.965 1.000 / 1.000
+
+== Critical observed accuracy for 'demonstrated' (CP exact vs Wilson one-sided 95%) and the 95% half-width at p = 0.66 ==
+n=   77  CP: x>=58 (0.7532), CP lower bound there 0.6593; Wilson: x>=57 (0.7403); two-sided 95% half-width at 0.66 = +-10.6 pts
+n=  272  CP: x>=191 (0.7022), CP lower bound there 0.6533; Wilson: x>=190 (0.6985); two-sided 95% half-width at 0.66 = +-5.6 pts
+n=  285  CP: x>=199 (0.6982), CP lower bound there 0.6504; Wilson: x>=199 (0.6982); two-sided 95% half-width at 0.66 = +-5.5 pts
+n=  569  CP: x>=389 (0.6837), CP lower bound there 0.6500; Wilson: x>=389 (0.6837); two-sided 95% half-width at 0.66 = +-3.9 pts
+n= 1622  CP: x>=1087 (0.6702), CP lower bound there 0.6504; Wilson: x>=1086 (0.6695); two-sided 95% half-width at 0.66 = +-2.3 pts
+n= 2191  CP: x>=1462 (0.6673), CP lower bound there 0.6503; Wilson: x>=1461 (0.6668); two-sided 95% half-width at 0.66 = +-2.0 pts
+n= 3000  CP: x>=1994 (0.6647), CP lower bound there 0.6502; Wilson: x>=1993 (0.6643); two-sided 95% half-width at 0.66 = +-1.7 pts
+
+== Games needed for 80% power to show lower bound >= 0.65 (normal approx, one-sided 5%) ==
+true p=0.66: n ~ 14,000 games (~49.1 seasons incl. playoffs)
+true p=0.67: n ~ 3,483 games (~12.2 seasons incl. playoffs)
+true p=0.68: n ~ 1,540 games (~5.4 seasons incl. playoffs)
+true p=0.70: n ~ 548 games (~1.9 seasons incl. playoffs)
+
+== Between-season variance sensitivity (normal approx): P(lower bound >= 0.65) when a season effect tau is real but ignored vs accounted for ==
+n=  569 k=2 tau=0.00   p=0.66: 0.125/0.125  p=0.68: 0.441/0.441  p=0.70: 0.813/0.813   false-demo rate at p=0.65 if tau ignored: 0.050
+n=  569 k=2 tau=0.01   p=0.66: 0.139/0.119  p=0.68: 0.445/0.407  p=0.70: 0.798/0.770   false-demo rate at p=0.65 if tau ignored: 0.060
+n=  569 k=2 tau=0.02   p=0.66: 0.174/0.107  p=0.68: 0.452/0.335  p=0.70: 0.763/0.658   false-demo rate at p=0.65 if tau ignored: 0.090
+n= 1622 k=6 tau=0.00   p=0.66: 0.210/0.210  p=0.68: 0.818/0.818  p=0.70: 0.996/0.996   false-demo rate at p=0.65 if tau ignored: 0.050
+n= 1622 k=6 tau=0.01   p=0.66: 0.223/0.197  p=0.68: 0.804/0.778  p=0.70: 0.994/0.992   false-demo rate at p=0.65 if tau ignored: 0.060
+n= 1622 k=6 tau=0.02   p=0.66: 0.254/0.170  p=0.68: 0.771/0.673  p=0.70: 0.985/0.970   false-demo rate at p=0.65 if tau ignored: 0.088
+n= 2191 k=8 tau=0.00   p=0.66: 0.252/0.252  p=0.68: 0.908/0.908  p=0.70: 1.000/1.000   false-demo rate at p=0.65 if tau ignored: 0.050
+n= 2191 k=8 tau=0.01   p=0.66: 0.264/0.235  p=0.68: 0.895/0.877  p=0.70: 0.999/0.999   false-demo rate at p=0.65 if tau ignored: 0.060
+n= 2191 k=8 tau=0.02   p=0.66: 0.292/0.200  p=0.68: 0.861/0.784  p=0.70: 0.997/0.993   false-demo rate at p=0.65 if tau ignored: 0.088
+n=  855 k=3 tau=0.00   p=0.66: 0.149/0.149  p=0.68: 0.579/0.579  p=0.70: 0.930/0.930   false-demo rate at p=0.65 if tau ignored: 0.050
+n=  855 k=3 tau=0.01   p=0.66: 0.164/0.142  p=0.68: 0.574/0.536  p=0.70: 0.917/0.901   false-demo rate at p=0.65 if tau ignored: 0.060
+n=  855 k=3 tau=0.02   p=0.66: 0.199/0.125  p=0.68: 0.564/0.442  p=0.70: 0.883/0.811   false-demo rate at p=0.65 if tau ignored: 0.090
+
+== Tune-window overdispersion check (per-season accuracies from committed tune files) ==
+B0 classifier     mean 0.6586  sd across seasons 0.0306  binomial sd 0.0290  chi2=6.68 on 6 df (p=0.35)  tau_hat=0.0098
+B0 margin sign    mean 0.6602  sd across seasons 0.0261  binomial sd 0.0290  chi2=4.84 on 6 df (p=0.56)  tau_hat=0.0000
+market favourite  mean 0.6667  sd across seasons 0.0259  binomial sd 0.0289  chi2=4.83 on 6 df (p=0.57)  tau_hat=0.0000
+
+== Paired comparisons (exact McNemar on discordant games) ==
+tune B0(margin sign) vs market: 131 vs 143 of 274 discordant; diff = -0.64 pts; exact two-sided p = 0.506
+tune B0(margin sign) vs always-home: B0 picks away in 617 games, right in 393; diff = +9.06 pts; exact one-sided p = 5.04e-12
+SE of the paired accuracy difference vs market, with tune discordance 14.7% and a 47.8/52.2 split:
+  n=  272: ~40 discordant games, SE ~ 2.32 pts, 95% half-width ~ 4.6 pts (tune gap -0.64 pts)
+  n=  569: ~84 discordant games, SE ~ 1.61 pts, 95% half-width ~ 3.2 pts (tune gap -0.64 pts)
+  n= 1622: ~238 discordant games, SE ~ 0.95 pts, 95% half-width ~ 1.9 pts (tune gap -0.64 pts)
+  n= 2191: ~322 discordant games, SE ~ 0.82 pts, 95% half-width ~ 1.6 pts (tune gap -0.64 pts)
+
+== Games needed to detect an accuracy GAIN of a new model over B0 (one-sided McNemar 5%, 80% power) ==
+picks differ in 5% of games:  gain 0.5pt: n~12,323   gain 1.0pt: n~3,049   gain 2.0pt: n~730
+picks differ in 10% of games:  gain 0.5pt: n~24,709   gain 1.0pt: n~6,162   gain 2.0pt: n~1,525
+picks differ in 15% of games:  gain 0.5pt: n~37,081   gain 1.0pt: n~9,260   gain 2.0pt: n~2,304
+
+== Illustrative mapping log loss -> accuracy for calibrated forecasts (latent logit ~ N(m, s^2)) ==
+B0 tune (0.6213)                   log loss 0.6213 -> expected accuracy 0.6531 (latent sd 0.782)
+B0 + F1-sized gain (-0.0028)       log loss 0.6185 -> expected accuracy 0.6561 (latent sd 0.803)
+B0 + v0 oracle-QB gain (-0.0033)   log loss 0.6180 -> expected accuracy 0.6566 (latent sd 0.807)
+market de-vigged (0.6074)          log loss 0.6074 -> expected accuracy 0.6672 (latent sd 0.884)
+hypothetical 0.600                 log loss 0.6000 -> expected accuracy 0.6741 (latent sd 0.937)
+hypothetical 0.590                 log loss 0.5900 -> expected accuracy 0.6831 (latent sd 1.008)
+Observed on tune: B0 classifier 0.6586, B0 margin sign 0.6602, market 0.6667 (accuracy is noisier than this mapping).
+
+== Prospective design: two pre-declared looks with the one-sided alpha split 0.02 + 0.03 (union bound, total <= 0.05) ==
+look n=570 alpha=0.02: demonstrated needs x>=395 (0.6930); P(demo) at p: 0.62:0.000  0.64:0.004  0.65:0.017  0.66:0.052  0.68:0.269  0.70:0.661
+look n=1770 alpha=0.03: demonstrated needs x>=1189 (0.6718); P(demo) at p: 0.62:0.000  0.64:0.003  0.65:0.029  0.66:0.154  0.68:0.780  0.70:0.995
+  p=0.62: P(demonstrated at either look) = 0.000
+  p=0.64: P(demonstrated at either look) = 0.007
+  p=0.65: P(demonstrated at either look) = 0.041
+  p=0.66: P(demonstrated at either look) = 0.176
+  p=0.68: P(demonstrated at either look) = 0.792
+  p=0.70: P(demonstrated at either look) = 0.996
+
+== 'Refuted' = two-sided 95% exact (CP) upper bound < 0.65 ==
+n=  285: refuted if x<=168 (0.5895); P(refuted) at p: 0.62:0.158  0.64:0.044  0.65:0.020  0.66:0.008  0.68:0.001  0.70:0.000
+n=  569: refuted if x<=346 (0.6081); P(refuted) at p: 0.62:0.293  0.64:0.062  0.65:0.021  0.66:0.005  0.68:0.000  0.70:0.000
+n= 1622: refuted if x<=1016 (0.6264); P(refuted) at p: 0.62:0.710  0.64:0.132  0.65:0.025  0.66:0.002  0.68:0.000  0.70:0.000
+n= 1770: refuted if x<=1110 (0.6271); P(refuted) at p: 0.62:0.739  0.64:0.135  0.65:0.023  0.66:0.002  0.68:0.000  0.70:0.000
+n= 2191: refuted if x<=1379 (0.6294); P(refuted) at p: 0.62:0.823  0.64:0.156  0.65:0.023  0.66:0.001  0.68:0.000  0.70:0.000
+
+== Holm best-of-3 on validation (one-sided alpha 0.05/3) ==
+n=569 alpha=0.0167: demonstrated needs x>=395 (0.6942)
+
+== Multiplicity across tiers: P(some tier shows CP lower bound >= 0.65) at true p = 0.65 (independent samples) ==
+[569, 1622] per-tier [np.float64(0.05), np.float64(0.046)] any: 0.094
+[569, 1622, 570] per-tier [np.float64(0.05), np.float64(0.046), np.float64(0.047)] any: 0.136
+[569, 570] per-tier [np.float64(0.05), np.float64(0.047)] any: 0.094

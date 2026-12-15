@@ -6,21 +6,45 @@ import pytest
 from nflpred.evaluation import straight_up as SU
 
 
-def test_wilson_endpoints_solve_the_score_equation_and_the_one_sided_bound_is_the_90_percent_lower_end():
+def _sf_brute(k, n, p):
+    return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k, n + 1))
+
+
+def test_binomial_tail_matches_the_exact_sum():
+    for k, n, p in ((3, 10, 0.3), (40, 60, 0.65), (0, 5, 0.5), (60, 60, 0.9)):
+        assert SU.binom_sf(k, n, p) == pytest.approx(_sf_brute(k, n, p), rel=1e-10, abs=1e-14)
+
+
+def test_clopper_pearson_endpoints_solve_the_tail_equations():
     k, n = 370, 569
-    for z in (1.96, SU.Z_ONE_SIDED_95):
-        lo, hi = SU.wilson_interval(k, n, z)
-        for q in (lo, hi):                                                          # |k/n - q| = z sqrt(q(1-q)/n) at both ends
-            assert abs(k / n - q) == pytest.approx(z * math.sqrt(q * (1 - q) / n), rel=1e-9)
-        assert lo < k / n < hi
-    assert SU.wilson_interval(k, n, SU.Z_ONE_SIDED_95)[0] == pytest.approx(SU.wilson_interval(k, n, SU._z(0.90))[0])
+    lo, hi = SU.clopper_pearson(k, n, 0.025, 0.025)
+    assert SU.binom_sf(k, n, lo) == pytest.approx(0.025, rel=1e-6)                   # P(X >= k | lo) = alpha/2
+    assert 1 - SU.binom_sf(k + 1, n, hi) == pytest.approx(0.025, rel=1e-6)           # P(X <= k | hi) = alpha/2
+    assert lo < k / n < hi
+    w = SU.wilson_interval(k, n, 1.96)
+    assert hi - lo > w[1] - w[0]                                                      # exact is (slightly) wider than Wilson here
+    assert SU.clopper_pearson(0, 20, 0.025, 0.025)[0] == 0.0 and SU.clopper_pearson(20, 20, 0.025, 0.025)[1] == 1.0
 
 
-def test_pick_credit_gives_half_at_exactly_one_half_and_refuses_a_missing_probability():
+def test_the_exact_demonstration_threshold_matches_the_advisors_power_table():
+    """Design section 3: the smallest x with P(X >= x | 0.65) <= 0.05; at n = 569 that is 0.684 of the games."""
+    n = 569
+    xc = next(x for x in range(n + 1) if SU.binom_sf(x, n, 0.65) <= 0.05)
+    assert round(xc / n, 3) == 0.684
+    assert SU.clopper_pearson(xc, n, 0.05, 0.05)[0] >= 0.65 > SU.clopper_pearson(xc - 1, n, 0.05, 0.05)[0]
+
+
+def test_model_pick_home_at_one_half_and_market_pick_rules():
     hw = np.array([True, False, True, False])
-    assert SU.pick_credit(hw, [0.7, 0.7, 0.5, 0.2]).tolist() == [1.0, 0.0, 0.5, 1.0]
+    assert SU.model_pick_credit(hw, [0.7, 0.7, 0.5, 0.5]).tolist() == [1.0, 0.0, 1.0, 0.0]
     with pytest.raises(ValueError):
-        SU.pick_credit(hw, [0.7, np.nan, 0.5, 0.2])
+        SU.model_pick_credit(hw, [0.7, np.nan, 0.5, 0.2])
+    # spread sign first; pick'em -> moneyline; pick'em with no usable moneyline -> half; nothing at all -> NaN
+    sp = np.array([3.0, -2.5, 0.0, 0.0, np.nan])
+    mp = np.array([0.2, 0.9, 0.4, 0.5, np.nan])
+    got = SU.market_pick_credit(np.array([True, True, False, True, True]), mp, sp)
+    assert got[:4].tolist() == [1.0, 0.0, 1.0, 0.5] and np.isnan(got[4])
+    assert SU.market_pick_credit(np.array([True]), np.array([0.6]))[0] == 1.0             # no spread: the moneyline decides
 
 
 def test_mcnemar_exact_matches_the_binomial_tail_and_is_symmetric():
@@ -33,7 +57,19 @@ def test_mcnemar_exact_matches_the_binomial_tail_and_is_symmetric():
     assert SU.mcnemar_exact(a, a)["p_two_sided"] == 1.0
 
 
-def _league(n_seasons=4, per=250, acc=0.66, seed=3):
+def test_labels_follow_the_rule_and_development_data_gets_none():
+    L = lambda acc, lo1, blo, hi2, tier="prospective", prim=True: SU.label(acc, lo1, blo, hi2, 0.65, tier, prim)
+    assert L(0.70, 0.66, 0.66, 0.74) == "prospective: DEMONSTRATED"
+    assert L(0.70, 0.66, 0.64, 0.74) == "prospective: MET (point estimate only)"          # both lower bounds are needed
+    assert L(0.64, 0.61, 0.61, 0.67) == "prospective: NOT MET, consistent with target"
+    assert L(0.60, 0.57, 0.57, 0.64) == "prospective: REFUTED"
+    assert L(0.70, 0.66, 0.66, 0.74, "retrospective", False) == "retrospective: DEMONSTRATED (does not satisfy the requirement)"
+    assert L(0.70, 0.66, 0.66, 0.74, "development", False) is None
+    with pytest.raises(ValueError):
+        L(0.7, 0.6, 0.6, 0.8, "confirm", False)
+
+
+def _league(n_seasons=5, per=250, acc=0.66, seed=3):
     rng = np.random.default_rng(seed)
     season = np.repeat(np.arange(2009, 2009 + n_seasons), per)
     week = np.tile(np.repeat(np.arange(1, 18), 15)[:per], n_seasons)
@@ -41,55 +77,65 @@ def _league(n_seasons=4, per=250, acc=0.66, seed=3):
     right = rng.random(len(season)) < acc
     p = np.where(right == home_won, 0.5 + rng.uniform(0.01, 0.4, len(season)), 0.5 - rng.uniform(0.01, 0.4, len(season)))
     margin = np.where(home_won, rng.integers(1, 20, len(season)), -rng.integers(1, 20, len(season))).astype(float)
-    return margin, p, season, week
+    playoff = (week >= 17)
+    return margin, p, season, week, playoff
 
 
-def test_the_summary_matches_a_hand_count_excludes_ties_and_splits_home_and_away_consistently():
-    margin, p, season, week = _league()
-    margin[:7] = 0.0                                                                 # seven ties
-    r = SU.straight_up_summary(margin, p, season, week, n_boot=200)
+def test_the_summary_matches_a_hand_count_excludes_ties_and_splits_consistently():
+    margin, p, season, week, po = _league()
+    margin[:7] = 0.0
+    r = SU.straight_up_summary(margin, p, season, week, tier="development", is_playoff=po, n_boot=200)
     keep = margin != 0
-    right = ((p[keep] > 0.5) == (margin[keep] > 0)).astype(float)
-    assert r["n_ties_excluded"] == 7 and r["n"] == keep.sum() and r["accuracy"] == pytest.approx(right.mean())
+    right = ((p[keep] >= 0.5) == (margin[keep] > 0)).astype(float)
+    assert r["n_ties_excluded"] == 7 and r["n"] == keep.sum() and r["correct"] == right.sum() and r["accuracy"] == pytest.approx(right.mean())
+    assert r["accuracy_ties_as_half"] == pytest.approx((right.sum() + 3.5) / len(margin))
+    assert r["label"] is None and r["season_t_interval"]["n_seasons"] == 5
+    for split in ("by_pick_side", "by_actual_winner", "by_game_type"):
+        parts = list(r[split].values())
+        assert sum(x["n"] for x in parts) == r["n"]
+        assert sum(x["n"] * (x["accuracy"] or 0) for x in parts) == pytest.approx(right.sum())
+    assert sum(b["n"] for b in r["by_confidence_band"]) == r["n"]
     assert sum(v["n"] for v in r["by_season"].values()) == r["n"]
-    assert sum(v["n"] * v["accuracy"] for v in r["by_season"].values()) == pytest.approx(right.sum())
-    ps = r["by_pick_side"]
-    assert ps["picked_home"]["n"] + ps["picked_away"]["n"] == r["n"]
-    assert ps["picked_home"]["n"] * ps["picked_home"]["accuracy"] + ps["picked_away"]["n"] * ps["picked_away"]["accuracy"] == pytest.approx(right.sum())
-    assert r["wilson"]["ci_low"] < r["accuracy"] < r["wilson"]["ci_high"] and r["wilson_one_sided_95_lower"] > r["wilson"]["ci_low"]
     c = r["comparisons"]["always_home"]
     assert c["other_accuracy"] == pytest.approx(r["home_won_share"]) and c["model_minus_other"] == pytest.approx(r["accuracy"] - r["home_won_share"])
-    assert c["share_same_pick"] == pytest.approx(ps["picked_home"]["n"] / r["n"])
-    assert r["season_t_interval"]["n_seasons"] == 4
+    assert c["share_same_pick"] == pytest.approx(r["by_pick_side"]["picked_home"]["n"] / r["n"])
+    assert r["exact"]["ci_low"] < r["exact_one_sided_95_lower"] < r["accuracy"] < r["exact"]["ci_high"]
 
 
-def test_met_and_demonstrated_are_different_things_at_the_target():
+def test_a_season_t_interval_is_not_shown_with_fewer_than_five_seasons():
+    margin, p, season, week, po = _league(n_seasons=3)
+    assert SU.straight_up_summary(margin, p, season, week, tier="retrospective", n_boot=100)["season_t_interval"] is None
+
+
+def test_met_demonstrated_and_the_label_at_the_target():
     n = 1000
     season, week = np.repeat([2022, 2023], n // 2), np.tile(np.arange(500) // 30, 2)
+    order = np.random.default_rng(1).permutation(n)                                   # right picks spread over the weeks, so clusters are not all-right or all-wrong
     right = np.zeros(n, bool)
-    right[:650] = True                                                                # exactly 65.0%
+    right[order[:650]] = True
     margin = np.ones(n)
-    p = np.where(right, 0.7, 0.3)
-    r = SU.straight_up_summary(margin, p, season, week, n_boot=100)
-    assert r["accuracy"] == pytest.approx(0.65) and r["target_met"] and not r["target_demonstrated"]
-    right[:700] = True                                                                # 70.0% on 1,000: lower bound about 67.6%
-    r = SU.straight_up_summary(margin, np.where(right, 0.7, 0.3), season, week, n_boot=100)
-    assert r["target_demonstrated"] and r["wilson_one_sided_95_lower"] == pytest.approx(SU.wilson_interval(700, 1000, SU.Z_ONE_SIDED_95)[0])
+    r = SU.straight_up_summary(margin, np.where(right, 0.7, 0.3), season, week, tier="prospective", primary_tier=True, n_boot=200)
+    assert r["accuracy"] == pytest.approx(0.65) and r["target_met_point_estimate"] and r["label"] == "prospective: MET (point estimate only)"
+    right[order[:700]] = True
+    r = SU.straight_up_summary(margin, np.where(right, 0.7, 0.3), season, week, tier="prospective", primary_tier=True, n_boot=200)
+    assert r["cluster_bootstrap"]["one_sided_95_lower"] > 0.65 and r["label"] == "prospective: DEMONSTRATED" and r["exact_one_sided_95_lower"] == pytest.approx(SU.clopper_pearson(700, 1000, 0.05, 0.05)[0])
 
 
-def test_the_market_comparison_uses_only_games_with_a_line_and_counts_the_disagreements():
-    margin, p, season, week = _league(seed=5)
-    mp = np.where(np.arange(len(p)) % 10 == 0, np.nan, np.clip(p + 0.05 * np.sin(np.arange(len(p))), 0.01, 0.99))
-    r = SU.straight_up_summary(margin, p, season, week, market_p_home=mp, n_boot=200)
-    has = np.isfinite(mp)
+def test_the_market_comparison_uses_only_games_with_a_pick_and_counts_the_disagreements():
+    margin, p, season, week, po = _league(seed=5)
+    idx = np.arange(len(p))
+    mp = np.where(idx % 10 == 0, np.nan, np.clip(p + 0.05 * np.sin(idx), 0.01, 0.99))
+    sp = np.where(idx % 7 == 0, np.nan, np.where(mp > 0.5, 3.0, -3.0))
+    r = SU.straight_up_summary(margin, p, season, week, tier="development", market_p_home=mp, market_spread=sp, n_boot=200)
     y = margin > 0
-    mk_right = ((mp[has] > 0.5) == y[has]).astype(float)
-    md_right = ((p[has] > 0.5) == y[has]).astype(float)
+    mk = SU.market_pick_credit(y, mp, sp)
+    has = np.isfinite(mk)
+    md = ((p >= 0.5) == y).astype(float)
     c = r["comparisons"]["market_favourite"]
-    assert r["market"]["n_with_line"] == c["n"] == has.sum() and c["other_accuracy"] == pytest.approx(mk_right.mean())
-    assert c["model_minus_other"] == pytest.approx(md_right.mean() - mk_right.mean())
-    assert c["mcnemar"]["a_only_right"] == int(np.sum((md_right == 1) & (mk_right == 0)))
-    assert c["share_same_pick"] == pytest.approx(np.mean((p[has] > 0.5) == (mp[has] > 0.5)))
-    md = SU.render_markdown("check", r)
-    assert "market_favourite" in md and ("**not demonstrated**" in md) == (not r["target_demonstrated"])
-    assert "| season |" in md and "Home/away" in md
+    assert r["market"]["n_with_pick"] == c["n"] == has.sum() and c["other_accuracy"] == pytest.approx(mk[has].mean())
+    assert c["model_minus_other"] == pytest.approx(md[has].mean() - mk[has].mean())
+    assert c["mcnemar"]["a_only_right"] == int(np.sum((md[has] == 1) & (mk[has] == 0)))
+    fav_home = SU.market_pick_credit(np.ones(len(y), bool), mp, sp) == 1.0
+    assert c["share_same_pick"] == pytest.approx(np.mean((p[has] >= 0.5) == fav_home[has]))
+    text = SU.render_markdown("check", r)
+    assert "market_favourite" in text and "no label (development data" in text and "| season |" in text and "Home/away" in text

@@ -1,17 +1,24 @@
-"""Straight-up winner accuracy, reported the way the owner's 65% target requires: the full eligible sample, with intervals, a season breakdown, a home/away
-split, log loss, Brier, calibration, and paired comparisons with always-home and the market favourite on the same games.
+"""Straight-up winner accuracy, reported as the owner's 65% target requires: the full eligible sample, intervals, a season breakdown, home/away and
+regular-season/playoff splits, log loss, Brier, calibration, and paired comparisons with always-home and the market favourite on the same games.
 
-This module only computes. It reads no table, holds no authorisation and selects nothing. The caller passes per-game arrays for games it is already
-authorised to score. Market probabilities, when given, are a BENCHMARK compared on the same games and never enter a model (this module is in evaluation/).
+This is the reference implementation of the PROPOSED procedure in docs/EVALUATION_65_DESIGN.md (statistical advisor, 2026-12-15). The owner has not
+adopted it yet; until then nothing it prints is a claim. The module only computes: it reads no table, holds no authorisation and selects nothing. The
+caller passes per-game arrays for games it is already authorised to score. Market inputs, when given, are a BENCHMARK compared on the same games. They
+never enter a model (this module is in evaluation/).
 
-Conventions, fixed here so that they are declared before any use:
-- A tied game (margin 0) is excluded and counted.
-- The pick is home when p_home > 0.5 and away when p_home < 0.5. An exact 0.5 earns half credit and is counted.
-- 'Met' means the point estimate is >= target. 'Demonstrated' means the one-sided 95% Wilson lower bound is >= target, i.e. a two-sided 90% interval's
-  lower end. The interval is game-level binomial; the season-week cluster bootstrap and the Student-t interval over seasons are shown beside it, as
-  checks of within-week and between-season dependence.
-- Paired comparisons with always-home and the market use the per-game difference in credit (cluster bootstrap by season-week) and an exact two-sided
-  McNemar test on the games where the two picks differ.
+Conventions (design sections 2.3-2.7):
+- A tied game (margin 0) is excluded from accuracy, log loss and Brier, and counted. Sensitivity: ties counted as half right.
+- The model picks home when p_home >= 0.5, so an exact 0.5 picks home; the count is reported.
+- The market picks the favourite by the spread's sign. On a pick'em spread it uses the de-vigged moneyline. If that is missing or exactly 0.5, the game
+  counts as half right. Without a spread, the moneyline alone is used, with the same half-credit rule.
+- Primary interval: exact Clopper-Pearson. The two-sided interval at `level` is for reporting; the one-sided 95% lower bound is for the decision.
+  Secondary: the (season, week) cluster bootstrap. A Student-t interval over seasons is shown descriptively, and only with at least 5 seasons.
+- Labels, assigned by rule (design 2.7), only for an evaluation tier, never for development data:
+  - DEMONSTRATED: one-sided 95% Clopper-Pearson lower bound >= target AND one-sided 95% cluster-bootstrap lower bound >= target.
+  - MET (point estimate only): p_hat >= target, not demonstrated.
+  - NOT MET, consistent with target: p_hat < target and the two-sided exact upper bound >= target.
+  - REFUTED: the two-sided exact upper bound < target.
+  On any tier but the pre-named primary tier, the label carries '(does not satisfy the requirement)'.
 """
 from __future__ import annotations
 
@@ -21,14 +28,56 @@ import numpy as np
 
 from .bootstrap import mean_ci
 from .calibration import calibration_slope_intercept
-from .metrics import brier_per_game, logloss_per_game, reliability_table
+from .metrics import brier_per_game, expected_calibration_error, logloss_per_game, reliability_table
 
 Z_ONE_SIDED_95 = 1.6448536269514722
-_T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201, 12: 2.179, 13: 2.160, 14: 2.145, 15: 2.131}
+TIERS = ("development", "retrospective", "prospective")
+_T975 = {4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201, 12: 2.179, 13: 2.160, 14: 2.145, 15: 2.131}
+
+
+def _log_binom_pmf(n: int, p: float) -> np.ndarray:
+    i = np.arange(n + 1)
+    lf = np.concatenate([[0.0], np.cumsum(np.log(np.arange(1, n + 1)))])
+    with np.errstate(divide="ignore"):
+        return lf[n] - lf[i] - lf[n - i] + i * np.log(p) + (n - i) * np.log1p(-p)
+
+
+def binom_sf(k: int, n: int, p: float) -> float:
+    """P(X >= k) for X ~ Binomial(n, p), exact in log space."""
+    if k <= 0:
+        return 1.0
+    if k > n:
+        return 0.0
+    if p <= 0:
+        return 0.0
+    if p >= 1:
+        return 1.0
+    lp = _log_binom_pmf(n, p)[k:]
+    m = lp.max()
+    return float(min(1.0, math.exp(m) * np.exp(lp - m).sum()))
+
+
+def clopper_pearson(k: int, n: int, alpha_low: float, alpha_high: float) -> tuple[float, float]:
+    """Exact interval: lower solves P(X >= k | p) = alpha_low, upper solves P(X <= k | p) = alpha_high (bisection to 1e-12)."""
+    if n <= 0:
+        return float("nan"), float("nan")
+
+    def solve(f, target):
+        a, b = 0.0, 1.0
+        for _ in range(60):
+            c = (a + b) / 2
+            if f(c) < target:
+                a = c
+            else:
+                b = c
+        return (a + b) / 2
+    lo = 0.0 if k == 0 else solve(lambda q: binom_sf(k, n, q), alpha_low)                    # sf increases with q
+    hi = 1.0 if k == n else solve(lambda q: -(1 - binom_sf(k + 1, n, q)), -alpha_high)       # cdf decreases with q
+    return lo, hi
 
 
 def wilson_interval(k: float, n: int, z: float) -> tuple[float, float]:
-    """Wilson score interval for k successes in n (k may be fractional when half credit is given)."""
+    """Wilson score interval (k may be fractional). Kept for comparison; Clopper-Pearson is primary."""
     if n <= 0:
         return float("nan"), float("nan")
     p = k / n
@@ -38,22 +87,29 @@ def wilson_interval(k: float, n: int, z: float) -> tuple[float, float]:
     return c - h, c + h
 
 
-def _z(level: float) -> float:
-    from .calibration import _norm_ppf
-    return _norm_ppf(0.5 + level / 2)
-
-
-def pick_credit(home_won, p_home) -> np.ndarray:
-    """1 for a right pick, 0 for a wrong one, 0.5 when p_home is exactly 0.5."""
+def model_pick_credit(home_won, p_home) -> np.ndarray:
+    """1 for a right pick, 0 for a wrong one; p_home >= 0.5 picks home. A missing probability is refused: the caller decides how it counts (2.2)."""
     hw = np.asarray(home_won, dtype=bool)
     p = np.asarray(p_home, dtype=float)
     if not np.all(np.isfinite(p)):
-        raise ValueError("every scored game needs a finite probability; drop or count missing ones before calling")
-    return np.where(p == 0.5, 0.5, ((p > 0.5) == hw).astype(float))
+        raise ValueError("every scored game needs a finite probability; count a missing prediction as wrong (design 2.2) before calling")
+    return ((p >= 0.5) == hw).astype(float)
+
+
+def market_pick_credit(home_won, p_home, spread=None) -> np.ndarray:
+    """The market favourite's credit: spread sign first (positive = home favoured), then the de-vigged moneyline on a pick'em spread, else half credit.
+    NaN where the game has neither a spread nor a usable moneyline (left out of the market comparison)."""
+    hw = np.asarray(home_won, dtype=bool)
+    p = np.asarray(p_home, dtype=float)
+    sp = np.full(len(hw), np.nan) if spread is None else np.asarray(spread, dtype=float)
+    fav = np.where(sp > 0, 1.0, np.where(sp < 0, 0.0, np.where(np.isfinite(p) & (p != 0.5), (p > 0.5).astype(float), np.nan)))
+    out = np.where(np.isnan(fav), 0.5, (fav == hw).astype(float))
+    has_any = np.isfinite(sp) | np.isfinite(p)
+    return np.where(has_any, out, np.nan)
 
 
 def mcnemar_exact(a_right, b_right) -> dict:
-    """Exact two-sided McNemar test on the discordant games (half-credit games count as discordant only when one side is fully right and the other fully wrong)."""
+    """Exact two-sided McNemar test on the discordant games (a half-credit game is discordant only against a full 0 or 1 on the other side)."""
     a, b = np.asarray(a_right, dtype=float), np.asarray(b_right, dtype=float)
     n01 = int(np.sum((a == 1) & (b == 0)))
     n10 = int(np.sum((a == 0) & (b == 1)))
@@ -65,94 +121,140 @@ def mcnemar_exact(a_right, b_right) -> dict:
     return {"a_only_right": n01, "b_only_right": n10, "p_two_sided": float(min(1.0, 2 * tail))}
 
 
+def label(acc: float, cp_lower_one_sided: float, boot_lower_one_sided: float, cp_upper_two_sided: float, target: float, tier: str, primary: bool) -> str | None:
+    if tier not in TIERS:
+        raise ValueError(f"tier must be one of {TIERS}")
+    if tier == "development":
+        return None                                                                   # training-window results never carry a label (design 2.7)
+    if cp_lower_one_sided >= target and boot_lower_one_sided >= target:
+        lab = "DEMONSTRATED"
+    elif acc >= target:
+        lab = "MET (point estimate only)"
+    elif cp_upper_two_sided >= target:
+        lab = "NOT MET, consistent with target"
+    else:
+        lab = "REFUTED"
+    return f"{tier}: {lab}" + ("" if primary else " (does not satisfy the requirement)")
+
+
 def _season_t(acc_by_season: dict) -> dict | None:
     v = np.array(list(acc_by_season.values()), dtype=float)
-    if len(v) < 3:
+    if len(v) < 5:
         return None
     t = _T975.get(len(v) - 1, 1.96)
     se = float(v.std(ddof=1) / math.sqrt(len(v)))
     return {"mean_of_seasons": float(v.mean()), "ci_low": float(v.mean() - t * se), "ci_high": float(v.mean() + t * se), "n_seasons": int(len(v))}
 
 
-def straight_up_summary(margin, p_home, season, week, *, market_p_home=None, target: float = 0.65, n_boot: int = 2000, level: float = 0.95,
-                        seed: int = 20261215) -> dict:
-    """Everything the 65% report needs for ONE model on ONE set of games. `margin` is home minus away points; `market_p_home` (optional) is the market's
-    de-vigged home win probability on the same games (NaN where there is no line: those games are left out of the market comparison only)."""
+def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier: bool = False, is_playoff=None, market_p_home=None, market_spread=None,
+                        target: float = 0.65, n_boot: int = 4000, level: float = 0.95, seed: int = 20261215) -> dict:
+    """Everything the 65% report needs for ONE model on ONE set of games. `margin` is home minus away points. `market_p_home` and `market_spread` (optional)
+    are the market's de-vigged home win probability and home spread on the same games (NaN where absent)."""
     m = np.asarray(margin, dtype=float)
     p = np.asarray(p_home, dtype=float)
     s, w = np.asarray(season), np.asarray(week)
-    if not (len(m) == len(p) == len(s) == len(w)):
-        raise ValueError("margin, p_home, season and week must be aligned")
+    po = np.zeros(len(m), bool) if is_playoff is None else np.asarray(is_playoff, dtype=bool)
+    if not (len(m) == len(p) == len(s) == len(w) == len(po)):
+        raise ValueError("margin, p_home, season, week and is_playoff must be aligned")
     keep = m != 0
-    out: dict = {"n_games": int(len(m)), "n_ties_excluded": int((~keep).sum())}
-    m, p, s, w = m[keep], p[keep], s[keep], w[keep]
+    n_ties = int((~keep).sum())
+    mk_p = None if market_p_home is None else np.asarray(market_p_home, dtype=float)[keep]
+    mk_s = None if market_spread is None else np.asarray(market_spread, dtype=float)[keep]
+    m, p, s, w, po = m[keep], p[keep], s[keep], w[keep], po[keep]
     y = (m > 0).astype(float)
-    cr = pick_credit(y.astype(bool), p)
-    n = len(cr)
+    cr = model_pick_credit(y.astype(bool), p)
+    n, k = len(cr), int(cr.sum())
     groups = np.array([f"{a}-{b}" for a, b in zip(s, w)])
-    acc = float(cr.mean())
-    lo2, hi2 = wilson_interval(cr.sum(), n, _z(level))
-    lo1, _ = wilson_interval(cr.sum(), n, Z_ONE_SIDED_95)
-    boot = mean_ci(cr, groups, n_boot=n_boot, level=level, seed=seed)
-    by = {int(k): float(cr[s == k].mean()) for k in sorted(set(s.tolist()))}
-    out.update({
-        "n": int(n), "n_half_credit": int(np.sum(p == 0.5)), "accuracy": acc,
-        "wilson": {"level": level, "ci_low": lo2, "ci_high": hi2}, "wilson_one_sided_95_lower": lo1,
-        "cluster_bootstrap": {"level": level, "ci_low": boot["ci_low"], "ci_high": boot["ci_high"], "clusters": "season-week"},
+    acc = k / n
+    cp2 = clopper_pearson(k, n, (1 - level) / 2, (1 - level) / 2)
+    cp1_lo = clopper_pearson(k, n, 0.05, 0.05)[0]
+    boot2 = mean_ci(cr, groups, n_boot=n_boot, level=level, seed=seed)
+    boot1_lo = mean_ci(cr, groups, n_boot=n_boot, level=0.90, seed=seed)["ci_low"]
+    by = {int(q): float(cr[s == q].mean()) for q in sorted(set(s.tolist()))}
+
+    def season_row(q):
+        msk = s == q
+        kk, nn = int(cr[msk].sum()), int(msk.sum())
+        row = {"n": nn, "accuracy": kk / nn, "exact": list(clopper_pearson(kk, nn, (1 - level) / 2, (1 - level) / 2)),
+               "logloss": float(logloss_per_game(y[msk], p[msk]).mean()), "brier": float(brier_per_game(y[msk], p[msk]).mean()),
+               "always_home": float(y[msk].mean())}
+        if mk_p is not None or mk_s is not None:
+            mc = market_pick_credit(y[msk].astype(bool), mk_p[msk] if mk_p is not None else np.full(nn, np.nan), mk_s[msk] if mk_s is not None else None)
+            row["market_favourite"] = float(np.nanmean(mc)) if np.isfinite(mc).any() else None
+        return row
+    bands = [(0.5, 0.6), (0.6, 0.7), (0.7, 0.8), (0.8, 1.01)]
+    conf = np.maximum(p, 1 - p)
+    out: dict = {
+        "tier": tier, "primary_tier": primary_tier, "n_games": int(len(keep)), "n_ties_excluded": n_ties, "n": n, "correct": k,
+        "n_exact_half_probability": int(np.sum(p == 0.5)), "accuracy": acc,
+        "accuracy_ties_as_half": (k + 0.5 * n_ties) / (n + n_ties),
+        "exact": {"level": level, "ci_low": cp2[0], "ci_high": cp2[1]}, "exact_one_sided_95_lower": cp1_lo,
+        "cluster_bootstrap": {"level": level, "ci_low": boot2["ci_low"], "ci_high": boot2["ci_high"], "one_sided_95_lower": boot1_lo, "clusters": "season-week", "n_boot": n_boot},
+        "wilson": dict(zip(("ci_low", "ci_high"), wilson_interval(k, n, 1.959963984540054))),
         "season_t_interval": _season_t(by),
-        "by_season": {k: {"n": int(np.sum(s == k)), "accuracy": v, "wilson": list(wilson_interval(cr[s == k].sum(), int(np.sum(s == k)), _z(level)))} for k, v in by.items()},
-        "target": target, "target_met": bool(acc >= target), "target_demonstrated": bool(lo1 >= target),
-        "home_won_share": float(y.mean()),
+        "by_season": {q: season_row(q) for q in by},
+        "target": target, "target_met_point_estimate": bool(acc >= target),
+        "label": label(acc, cp1_lo, boot1_lo, cp2[1], target, tier, primary_tier),
+        "home_won_share": float(y.mean()), "mean_p_home": float(p.mean()),
         "by_pick_side": {side: {"n": int(msk.sum()), "accuracy": float(cr[msk].mean()) if msk.any() else None}
-                         for side, msk in (("picked_home", p > 0.5), ("picked_away", p < 0.5))},
+                         for side, msk in (("picked_home", p >= 0.5), ("picked_away", p < 0.5))},
         "by_actual_winner": {side: {"n": int(msk.sum()), "accuracy": float(cr[msk].mean()) if msk.any() else None}
                              for side, msk in (("home_won", y == 1), ("away_won", y == 0))},
+        "by_game_type": {side: {"n": int(msk.sum()), "accuracy": float(cr[msk].mean()) if msk.any() else None}
+                         for side, msk in (("regular_season", ~po), ("playoffs", po))},
+        "by_confidence_band": [{"band": f"{a:.1f}-{min(b, 1.0):.1f}", "n": int(msk.sum()), "accuracy": float(cr[msk].mean()) if msk.any() else None}
+                               for a, b in bands for msk in [(conf >= a) & (conf < b)]],
         "logloss": float(logloss_per_game(y, p).mean()), "brier": float(brier_per_game(y, p).mean()),
-        "calibration": calibration_slope_intercept(y, p), "reliability": reliability_table(y, p, 10),
-    })
-    home = np.ones(n)
-    comps = {"always_home": (y == 1).astype(float)}
-    if market_p_home is not None:
-        mp = np.asarray(market_p_home, dtype=float)[keep]
-        has = np.isfinite(mp)
-        mk = np.full(n, np.nan)
-        mk[has] = pick_credit(y[has].astype(bool), mp[has])
-        comps["market_favourite"] = mk
-        out["market"] = {"n_with_line": int(has.sum()), "accuracy": float(mk[has].mean()) if has.any() else None,
-                         "logloss": float(logloss_per_game(y[has], mp[has]).mean()) if has.any() else None,
-                         "brier": float(brier_per_game(y[has], mp[has]).mean()) if has.any() else None,
-                         "model_logloss_same_games": float(logloss_per_game(y[has], p[has]).mean()) if has.any() else None}
+        "logloss_ci": {k_: v for k_, v in mean_ci(logloss_per_game(y, p), groups, n_boot=n_boot, level=level, seed=seed + 2).items() if k_ != "value"},
+        "brier_ci": {k_: v for k_, v in mean_ci(brier_per_game(y, p), groups, n_boot=n_boot, level=level, seed=seed + 3).items() if k_ != "value"},
+        "calibration": calibration_slope_intercept(y, p), "ece": expected_calibration_error(y, p, 10), "reliability": reliability_table(y, p, 10),
+    }
+    comps = {"always_home": ((y == 1).astype(float), np.ones(n, bool))}
+    if mk_p is not None or mk_s is not None:
+        mc = market_pick_credit(y.astype(bool), mk_p if mk_p is not None else np.full(n, np.nan), mk_s)
+        fav_home = market_pick_credit(np.ones(n, bool), mk_p if mk_p is not None else np.full(n, np.nan), mk_s)   # 1 where the market favours home
+        comps["market_favourite"] = (mc, fav_home == 1.0)
+        has_p = np.isfinite(mk_p) if mk_p is not None else np.zeros(n, bool)
+        out["market"] = {"n_with_pick": int(np.isfinite(mc).sum()), "n_half_credit": int(np.sum(mc == 0.5)), "accuracy": float(np.nanmean(mc)) if np.isfinite(mc).any() else None,
+                         "n_with_probability": int(has_p.sum()),
+                         "logloss": float(logloss_per_game(y[has_p], mk_p[has_p]).mean()) if has_p.any() else None,
+                         "brier": float(brier_per_game(y[has_p], mk_p[has_p]).mean()) if has_p.any() else None,
+                         "model_logloss_same_games": float(logloss_per_game(y[has_p], p[has_p]).mean()) if has_p.any() else None,
+                         "capture_time": "unknown (probably closing): an upper-bound benchmark"}
     out["comparisons"] = {}
-    for name, other in comps.items():
+    for name, (other, other_home) in comps.items():
         ok = np.isfinite(other)
         diff = cr[ok] - other[ok]
         ci = mean_ci(diff, groups[ok], n_boot=n_boot, level=level, seed=seed + 1)
-        agree = float(np.mean(((p[ok] > 0.5) == (home[ok] > 0)) if name == "always_home" else
-                              ((p[ok] > 0.5) == (np.asarray(market_p_home, dtype=float)[keep][ok] > 0.5))))
         out["comparisons"][name] = {"n": int(ok.sum()), "other_accuracy": float(other[ok].mean()), "model_minus_other": ci["value"],
-                                    "ci_low": ci["ci_low"], "ci_high": ci["ci_high"], "share_same_pick": agree,
+                                    "ci_low": ci["ci_low"], "ci_high": ci["ci_high"], "share_same_pick": float(np.mean((p[ok] >= 0.5) == other_home[ok])),
                                     "mcnemar": mcnemar_exact(cr[ok], other[ok])}
     return out
 
 
 def render_markdown(title: str, r: dict) -> str:
-    """A short report from `straight_up_summary`'s output."""
+    """A short report from `straight_up_summary`'s output, in the headline form of design 2.7."""
     f = lambda x, d=1: "n/a" if x is None else f"{100 * x:.{d}f}%"
+    lab = r["label"] or "no label (development data; design 2.7)"
     L = [f"# {title}\n",
-         f"Games: {r['n_games']} ({r['n_ties_excluded']} ties excluded; {r['n_half_credit']} half-credit picks). Target {f(r['target'], 0)}: "
-         f"**{'met' if r['target_met'] else 'not met'}** (point estimate) and **{'demonstrated' if r['target_demonstrated'] else 'not demonstrated'}** "
-         f"(one-sided 95% lower bound {f(r['wilson_one_sided_95_lower'])}).\n",
-         f"Accuracy **{f(r['accuracy'])}** on {r['n']} games; Wilson {int(r['wilson']['level'] * 100)}% {f(r['wilson']['ci_low'])} to {f(r['wilson']['ci_high'])}; "
-         f"season-week cluster bootstrap {f(r['cluster_bootstrap']['ci_low'])} to {f(r['cluster_bootstrap']['ci_high'])}"
-         + (f"; Student-t over {r['season_t_interval']['n_seasons']} seasons {f(r['season_t_interval']['ci_low'])} to {f(r['season_t_interval']['ci_high'])}" if r["season_t_interval"] else "") + ".\n",
-         f"Log loss {r['logloss']:.4f}; Brier {r['brier']:.4f}; calibration slope {r['calibration']['slope']:.3f}, intercept {r['calibration']['intercept']:.3f}.\n",
-         "| season | games | accuracy | Wilson interval |", "|---|---|---|---|"]
-    for k, v in r["by_season"].items():
-        L.append(f"| {k} | {v['n']} | {f(v['accuracy'])} | {f(v['wilson'][0])} to {f(v['wilson'][1])} |")
+         f"**Headline:** picked {r['correct']} of {r['n']} non-tie games correctly ({f(r['accuracy'])}, exact {int(r['exact']['level'] * 100)}% CI {f(r['exact']['ci_low'])} to {f(r['exact']['ci_high'])}); "
+         f"evidence tier: {r['tier']}. 65% target: **{lab}**.\n",
+         f"Games {r['n_games']}; ties excluded {r['n_ties_excluded']} (ties as half right: {f(r['accuracy_ties_as_half'])}); exact-0.5 probabilities (picked home) {r['n_exact_half_probability']}. "
+         f"One-sided 95% lower bounds: exact {f(r['exact_one_sided_95_lower'])}, cluster bootstrap {f(r['cluster_bootstrap']['one_sided_95_lower'])}. "
+         f"Cluster bootstrap {int(r['cluster_bootstrap']['level'] * 100)}% {f(r['cluster_bootstrap']['ci_low'])} to {f(r['cluster_bootstrap']['ci_high'])}"
+         + (f"; Student-t over {r['season_t_interval']['n_seasons']} seasons (descriptive) {f(r['season_t_interval']['ci_low'])} to {f(r['season_t_interval']['ci_high'])}" if r["season_t_interval"] else "")
+         + ". The intervals describe these seasons; projecting to future seasons adds between-season variance.\n",
+         f"Log loss {r['logloss']:.4f} ({r['logloss_ci']['ci_low']:.4f} to {r['logloss_ci']['ci_high']:.4f}); Brier {r['brier']:.4f} ({r['brier_ci']['ci_low']:.4f} to {r['brier_ci']['ci_high']:.4f}); "
+         f"calibration slope {r['calibration']['slope']:.3f}, intercept {r['calibration']['intercept']:.3f}; ECE {r['ece']:.4f}; mean predicted home win {f(r['mean_p_home'])} vs observed {f(r['home_won_share'])}.\n",
+         "| season | games | accuracy | exact interval | log loss | Brier | always home | market favourite |", "|---|---|---|---|---|---|---|---|"]
+    for q, v in r["by_season"].items():
+        L.append(f"| {q} | {v['n']} | {f(v['accuracy'])} | {f(v['exact'][0])} to {f(v['exact'][1])} | {v['logloss']:.4f} | {v['brier']:.4f} | {f(v['always_home'])} | {f(v.get('market_favourite'))} |")
     L.append("")
-    ps, aw = r["by_pick_side"], r["by_actual_winner"]
+    ps, aw, gt = r["by_pick_side"], r["by_actual_winner"], r["by_game_type"]
     L.append(f"Home/away: picked home {ps['picked_home']['n']} times ({f(ps['picked_home']['accuracy'])} right), away {ps['picked_away']['n']} times ({f(ps['picked_away']['accuracy'])} right); "
-             f"right on {f(aw['home_won']['accuracy'])} of home wins and {f(aw['away_won']['accuracy'])} of away wins; home teams won {f(r['home_won_share'])}.\n")
+             f"right on {f(aw['home_won']['accuracy'])} of home wins and {f(aw['away_won']['accuracy'])} of away wins. "
+             f"Regular season {gt['regular_season']['n']} games ({f(gt['regular_season']['accuracy'])}), playoffs {gt['playoffs']['n']} ({f(gt['playoffs']['accuracy'])}).\n")
+    L.append("By confidence band (all bands together; no band is a headline): " + "; ".join(f"{b['band']}: {b['n']} games, {f(b['accuracy'])}" for b in r["by_confidence_band"]) + ".\n")
     L += ["| compared with | games | its accuracy | model minus it | interval | same pick | McNemar (model-only right / other-only right, p) |", "|---|---|---|---|---|---|---|"]
     for name, c in r["comparisons"].items():
         mc = c["mcnemar"]
@@ -160,5 +262,6 @@ def render_markdown(title: str, r: dict) -> str:
                  f"{mc['a_only_right']} / {mc['b_only_right']}, p = {mc['p_two_sided']:.3f} |")
     if "market" in r:
         mk = r["market"]
-        L.append(f"\nMarket (benchmark only) on {mk['n_with_line']} games with a line: accuracy {f(mk['accuracy'])}, log loss {mk['logloss']:.4f} (model {mk['model_logloss_same_games']:.4f} on the same games), Brier {mk['brier']:.4f}.")
+        L.append(f"\nMarket (benchmark only, {mk['capture_time']}): pick on {mk['n_with_pick']} games ({mk['n_half_credit']} half credit), accuracy {f(mk['accuracy'])}; "
+                 + (f"log loss {mk['logloss']:.4f} vs the model's {mk['model_logloss_same_games']:.4f} on the {mk['n_with_probability']} games with a moneyline; Brier {mk['brier']:.4f}." if mk["logloss"] is not None else "no moneylines."))
     return "\n".join(L) + "\n"

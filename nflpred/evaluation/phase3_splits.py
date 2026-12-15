@@ -39,7 +39,7 @@ import numpy as np
 import pandas as pd
 
 from ..config import Config
-from ..features.config import Phase2Cfg
+from ..features.config import Phase2Cfg, load_phase2_config
 from ..models.joint import ResidualPool
 from ..phase3_config import Phase3Cfg, load_phase3_config
 from ..provenance import git_info
@@ -49,6 +49,7 @@ from .splits import _TOKEN, ScoredSeasons
 
 WINDOW_USE_LOG = Path("experiments") / "phase3" / "window_use.jsonl"
 GATE_FILE = "config/phase3.toml"
+PHASE2_FILE = "config/phase2.toml"                                            # defines the windows; read from disk and committed like the gate file
 
 _BACKFILLED = (
     {"id": "W1", "window": "confirm", "purpose": "rating-level confirmation check (three frozen rating specifications vs Elo)", "involves_f1": True,
@@ -175,6 +176,35 @@ class WindowLog:
             raise Phase3ScopeError(f"{self.path} is not an extension of its committed version: the window-use log was truncated or edited; refusing to authorise")
         if self.protected and data != head:
             raise Phase3ScopeError("the window-use log has uncommitted lines: commit them (every use of a protected window is a commit) before the next confirm or validation window is opened")
+        if self.protected:
+            self._check_other_refs(data, rel)
+
+    def _check_other_refs(self, data: bytes, rel: str) -> None:
+        """'Used once' must hold for the project, not for whatever commit happens to be checked out: HEAD must be a named branch, and the log must extend the log of EVERY
+        branch, remote-tracking branch and commit-valued tag (a rollback to an older commit, a throwaway branch or a worktree on an older commit would otherwise re-open a used
+        window). A fresh clone carries the log of the remote it came from, so a use that was pushed stays used; a use that was never pushed or committed anywhere else is
+        only as durable as the checkout (plan 8.7)."""
+        root = self.root
+        if _git_bytes(root, "symbolic-ref", "-q", "HEAD") is None:
+            raise Phase3ScopeError("HEAD is detached: a protected window is opened only from a named branch, so a rollback to an older commit cannot re-open a used window")
+        refs = _git_bytes(root, "for-each-ref", "--format=%(objecttype) %(refname)", "refs/heads", "refs/remotes", "refs/tags")
+        if refs is None:
+            raise Phase3ScopeError("git could not list the references; refusing to authorise a protected window")
+        for line in refs.decode().splitlines():
+            kind, _, name = line.partition(" ")
+            if kind != "commit":
+                continue
+            listed = _git_bytes(root, "ls-tree", "--name-only", name, "--", rel)
+            if listed is None:
+                raise Phase3ScopeError(f"git could not inspect {name}; refusing to authorise a protected window")
+            if not listed.strip():
+                continue                                                      # that reference has no log: nothing to extend
+            other = _git_bytes(root, "show", f"{name}:{rel}")
+            if other is None:
+                raise Phase3ScopeError(f"git could not read the window-use log at {name}; refusing to authorise a protected window")
+            if not data.startswith(other):
+                raise Phase3ScopeError(f"the window-use log at {name} is not a prefix of this one: another branch, remote or tag records a different or longer history of window uses; "
+                                       "reconcile (merge) it before a protected window is opened")
 
     def ensure_backfilled(self) -> None:
         if not self.entries:
@@ -204,11 +234,19 @@ class WindowLog:
 
 
 # ------------------------------------------------------------------ gates, from the committed file
-def _gate_config(cfg: Config, p3: Phase3Cfg) -> Phase3Cfg:
-    """The configuration ON DISK; the one supplied must be identical, so an in-memory edit of the gates cannot open anything."""
+def _gate_config(cfg: Config, p3: Phase3Cfg, p2: Phase2Cfg | None = None) -> Phase3Cfg:
+    """The configurations ON DISK; the ones supplied must be identical, so an in-memory edit of the gates or of the WINDOW DEFINITIONS (config/phase2.toml: which seasons are
+    tune, confirm, validation) cannot open or relabel anything."""
     disk = load_phase3_config(Path(cfg.paths.root) / GATE_FILE)
     if disk.hash() != p3.hash():
         raise Phase3ScopeError(f"the Phase 3 configuration supplied differs from {GATE_FILE} on disk; gates are read from the file, never from a modified object")
+    if p2 is not None:
+        try:
+            disk2 = load_phase2_config(Path(cfg.paths.root) / PHASE2_FILE)
+        except (OSError, ValueError) as e:
+            raise Phase3ScopeError(f"{PHASE2_FILE} cannot be read from the project root ({e}); the window definitions come from the file, never from a modified object") from e
+        if disk2.raw != p2.raw:
+            raise Phase3ScopeError(f"the Phase 2 configuration supplied differs from {PHASE2_FILE} on disk; the window definitions are read from the file, never from a modified object")
     return disk
 
 
@@ -248,15 +286,32 @@ def _seal(window: str, seasons, purpose: str, touches_lockbox: bool, comparison,
     return hmac.new(_KEY, msg.encode(), hashlib.sha256).hexdigest()
 
 
+_SEALED_FIELDS = frozenset({"seasons", "purpose", "touches_lockbox", "window", "comparison", "candidates"})
+
+
 @dataclass(frozen=True)
 class Phase3Scored(ScoredSeasons):
     """A `ScoredSeasons` bound to its window and use and SEALED over them (an HMAC under a per-process secret, including the hash of the log line that authorised it).
-    Minted only by `authorize` / `authorize_descriptive`; altering any sealed field, or building one by hand, fails `require_phase3`."""
+    Minted only by `authorize` / `authorize_descriptive`. The seal is re-checked every time a sealed field is READ, so the Phase 0 engines that take the token
+    (`walk_forward`, `walk_forward_regression`, ...) also refuse one whose seasons, window or comparison were altered after it was issued (`dataclasses.replace`, `copy` plus
+    `object.__setattr__`, a hand-built one). Code that can read the per-process key can still mint a token; that is out of scope (plan 8.7)."""
     window: str = ""
     comparison: str | None = None
     candidates: tuple[str, ...] = ()
     _entry: str = ""
     _seal: str = ""
+
+    def __getattribute__(self, name):
+        if name in _SEALED_FIELDS:
+            d = object.__getattribute__(self, "__dict__")
+            try:
+                good = _seal(d["window"], d["seasons"], d["purpose"], d["touches_lockbox"], d["comparison"], d["candidates"], d["_entry"])
+                ok = isinstance(d["_seal"], str) and hmac.compare_digest(d["_seal"], good)
+            except Exception:                                              # a missing or garbled field is an altered token
+                ok = False
+            if not ok:
+                raise TypeError("this Phase 3 scoring token was not issued by phase3_splits.authorize in this process, or one of its fields was altered; it is not accepted")
+        return object.__getattribute__(self, name)
 
 
 def require_phase3(tok, *, windows: tuple[str, ...] | None = None, comparison: str | None = None, candidate: str | None = None) -> Phase3Scored:
@@ -285,14 +340,14 @@ def _mint(t: ScoredSeasons, window: str, comparison: str | None, candidates: tup
 
 
 def authorize(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, window: str, *, reason: str, comparison: str | None = None,
-              candidates: tuple[tuple[str, str], ...] = (), live_through: int | None = None) -> Phase3Scored:
+              candidates: tuple[tuple[str, str], ...] = ()) -> Phase3Scored:
     """Authorise scoring of one window, log it first, and return the bound token. `comparison` must be a K3 comparison id for the confirm and validation windows;
     `candidates` is a tuple of (model_id, params_hash) pairs for validation."""
     if not reason:
         raise Phase3ScopeError("a reason is required to authorise scoring")
     if window == "contaminated":
         raise Phase3ScopeError("the contaminated seasons (2024-2025) have the descriptive purpose only, through `authorize_descriptive`; they never drive a scoring run here")
-    disk = _gate_config(cfg, p3)
+    disk = _gate_config(cfg, p3, p2)
     gates = disk.raw.get("gates", {})
     cand_ids = tuple(f"{m}:{h}" for m, h in candidates)
     protected = window in ("confirm", "validation")
@@ -308,11 +363,14 @@ def authorize(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, window: str, *, reason:
         _require_declared(disk, comparison)
         if not cand_ids or any(i not in registered for i in cand_ids):
             raise Phase3ScopeError("every validation candidate must be on the registered list (model_id:params_hash)")
-    elif window not in ("tune", "live"):
+    elif window == "live":
+        raise Phase3ScopeError("the live seasons are never scored through this authoriser (informational ledger only, plan section 10); they have their own path")
+    elif window != "tune":
         raise Phase3ScopeError(f"unknown window {window!r}")
     if protected:
         _require_package_root(cfg)
         _require_committed(cfg)
+        _require_committed(cfg, PHASE2_FILE)
     with WindowLog(cfg, protected=protected) as log:
         prior = log.entries
         if window == "confirm":
@@ -326,7 +384,7 @@ def authorize(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, window: str, *, reason:
             if len(used | set(cand_ids)) > p2.max_validation_candidates:
                 raise Phase3ScopeError(f"at most {p2.max_validation_candidates} distinct candidates may ever be scored on the validation window (lifetime cap, whatever the registered list says)")
         try:
-            raw_token = authorize_phase2(cfg, p2, window, reason, live_through=live_through)
+            raw_token = authorize_phase2(cfg, p2, window, reason)
         except Phase2ScopeError as e:
             raise Phase3ScopeError(str(e)) from e
         g = git_info(cfg.paths.root)
@@ -346,11 +404,12 @@ def authorize_descriptive(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, reason: 
     """D6: ONE descriptive report on 2024-2025 after the freeze. Closed unless the owner has opened it; logged as `pristine: false`; never used for selection."""
     if not reason:
         raise Phase3ScopeError("a reason is required")
-    disk = _gate_config(cfg, p3)
+    disk = _gate_config(cfg, p3, p2)
     if disk.raw.get("gates", {}).get("contaminated_descriptive") is not True:
         raise Phase3ScopeError("the contaminated descriptive report is closed: config/phase3.toml [gates] contaminated_descriptive is not true")
     _require_package_root(cfg)
     _require_committed(cfg)
+    _require_committed(cfg, PHASE2_FILE)
     from .splits import Splits
     seasons = p2.seasons("contaminated")
     with WindowLog(cfg, protected=True) as log:
@@ -388,7 +447,7 @@ def authorize_pool(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, reason: str) ->
     seasons = tuple(range(start, first_scored))
     if not seasons:
         raise Phase3ScopeError("no warm-up seasons lie between the pool start and the first scored window")
-    disk = _gate_config(cfg, p3)
+    disk = _gate_config(cfg, p3, p2)
     with WindowLog(cfg) as log:
         log.ensure_backfilled()
         log.append({"event": "authorised", "ts": _now(), "window": "warmup_pool", "purpose": "residual_pool", "seasons": list(seasons), "reason": reason, "config_hash": disk.hash()})

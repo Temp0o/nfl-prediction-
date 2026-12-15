@@ -32,6 +32,7 @@ class Env:
         self.root = tmp
         (tmp / "config").mkdir()
         shutil.copy(REAL / "config" / "phase3.toml", tmp / "config" / "phase3.toml")
+        shutil.copy(REAL / "config" / "phase2.toml", tmp / "config" / "phase2.toml")             # the window definitions are read from the root too
         if git:
             _git(tmp, "init", "-q")
             self.commit("gate file")
@@ -615,3 +616,92 @@ def test_a_tune_authorisation_in_a_repository_whose_log_is_committed_may_extend_
     genv.auth("tune")                                                                     # unprotected windows do not need the commit
     genv.auth("tune")
     assert len(S.read_log(genv.log_path)) == 3 + 3
+
+
+# ------------------------------------------------------------------ review rev4: rollbacks, window definitions, the live window, the engines
+def test_a_rollback_to_an_older_commit_cannot_reopen_a_used_confirm_window(genv):
+    """'Used once' holds for the project, not for whatever commit is checked out: a detached HEAD, a throwaway branch on an older commit and a second worktree all refuse."""
+    genv.open_confirm()
+    comp = genv.p3.family[0]
+    before = _git(genv.root, "rev-parse", "HEAD").strip()
+    genv.auth("confirm", comparison=comp)
+    genv.commit("use of the first comparison")
+    main = _git(genv.root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    _git(genv.root, "checkout", "-q", "--detach", before)                                # before the use: the log there has no confirm line
+    with pytest.raises(S.Phase3ScopeError, match="HEAD is detached"):
+        genv.auth("confirm", comparison=comp)
+    _git(genv.root, "checkout", "-q", "-b", "throwaway", before)                         # a named branch on the older commit: another branch records a longer history
+    with pytest.raises(S.Phase3ScopeError, match="not a prefix of this one"):
+        genv.auth("confirm", comparison=comp)
+    _git(genv.root, "checkout", "-q", main)
+    with pytest.raises(S.Phase3ScopeError, match="once per declared comparison"):        # and the real branch still refuses a second use, as before
+        genv.auth("confirm", comparison=comp)
+    genv.auth("confirm", comparison=genv.p3.family[1])                                   # while the normal path (a named branch that extends every ref) still works
+
+
+def test_a_remote_tracking_branch_that_records_a_longer_log_blocks_a_protected_window(genv):
+    genv.open_confirm()
+    comp = genv.p3.family[0]
+    genv.auth("confirm", comparison=comp)
+    genv.commit("use")
+    ahead = _git(genv.root, "rev-parse", "HEAD").strip()
+    _git(genv.root, "reset", "-q", "--hard", "HEAD~1")                                   # this checkout forgot the use; the remote still remembers it
+    _git(genv.root, "update-ref", "refs/remotes/origin/main", ahead)
+    with pytest.raises(S.Phase3ScopeError, match="not a prefix of this one"):
+        genv.auth("confirm", comparison=comp)
+
+
+def test_a_modified_phase2_configuration_cannot_relabel_a_window(genv):
+    """The window definitions live in config/phase2.toml: a caller-supplied copy that calls 2016-2021 'tune' mints nothing."""
+    import copy
+    forged = copy.deepcopy(genv.p2)
+    forged.raw["windows"]["tune"] = [2016, 2021]
+    for call in (lambda: S.authorize(genv.cfg, forged, genv.p3, "tune", reason="x"), lambda: S.authorize_pool(genv.cfg, forged, genv.p3, reason="x"),
+                 lambda: S.authorize_descriptive(genv.cfg, forged, genv.p3, reason="x")):
+        with pytest.raises(S.Phase3ScopeError, match="differs from config/phase2.toml on disk"):
+            call()
+    assert S.read_log(genv.log_path) == []
+
+
+def test_the_window_definitions_must_be_committed_before_a_protected_window_is_opened(genv):
+    genv.open_confirm()
+    path = genv.root / "config" / "phase2.toml"
+    path.write_text(path.read_text() + "\n# an uncommitted edit\n")
+    with pytest.raises(S.Phase3ScopeError, match="config/phase2.toml has uncommitted changes"):
+        genv.auth("confirm", comparison=genv.p3.family[0])
+    genv.commit("window definitions")
+    genv.auth("confirm", comparison=genv.p3.family[0])
+
+
+def test_the_live_window_is_not_scored_through_this_authoriser(genv):
+    with pytest.raises(S.Phase3ScopeError, match="live seasons are never scored"):
+        genv.auth("live")
+    with pytest.raises(TypeError):
+        genv.auth("live", live_through=2026)                                             # the parameter that used to mint it is gone
+    assert S.read_log(genv.log_path) == []
+
+
+def test_the_seal_is_rechecked_at_every_read_so_the_scoring_engines_refuse_an_altered_token(env):
+    """`walk_forward` and `walk_forward_regression` accept any ScoredSeasons carrying the Phase 0 token and then read `.seasons`; a Phase 3 token altered after it was
+    issued must fail there too, not only in `require_phase3`."""
+    import copy
+    import dataclasses
+
+    from nflpred.evaluation.regression import walk_forward_regression
+    from nflpred.evaluation.walkforward import walk_forward
+    from nflpred.models import game_model as G
+    tok = env.auth("tune")
+    assert tok.seasons == tuple(range(2009, 2016)) and tok.window == "tune"                 # an untouched token reads normally
+    df = pd.DataFrame({c: np.ones(6) for c in list(G.B0_FEATURES) + ["margin", "home_win", "tie"]}).assign(season=[2008, 2008, 2009, 2009, 2010, 2010])
+    widened = dataclasses.replace(tok, seasons=(2016, 2017))
+    renamed = copy.copy(tok)
+    object.__setattr__(renamed, "window", "confirm")
+    for bad in (widened, renamed):
+        with pytest.raises(TypeError, match="altered"):
+            bad.seasons
+        with pytest.raises(TypeError, match="altered"):
+            walk_forward_regression(df, G.b0().regression(), bad)
+        with pytest.raises(TypeError, match="altered"):
+            walk_forward(df, G.b0().classifier(), bad)
+        with pytest.raises(TypeError):
+            S.require_phase3(bad, windows=("tune",))

@@ -1,0 +1,89 @@
+# Performance before and after: legacy model, frozen B0, latest candidates, Vegas
+
+Written 2026-12-15 by the lead.
+- Numbers come from `experiments/phase3/benchmarks/model_comparison_tune.json` (run `d36eb63ad5c3`; script beside it), `experiments/phase2/screening.md` and `tests/golden/baseline_v0.json`.
+- **All of these are development or historical numbers.** None is an out-of-sample result on unseen games, and none is evidence for the 65% target (`docs/EVALUATION_65_DESIGN.md`).
+
+## 1. One comparable sample: tune 2009-2015, 1,866 non-tie games, every model walk-forward
+
+Accuracy is straight-up winner accuracy. Log loss and Brier are for the home-win probability; lower is better. "vs B0" columns are paired differences on the same games, with a 95% cluster bootstrap over (season, week).
+
+| model | accuracy (exact 95% CI) | log loss | Brier | accuracy vs B0 | log loss vs B0 |
+|---|---|---|---|---|---|
+| Always home | 57.0% | 0.6835 | n/a | -8.9 pts | +0.0622 |
+| Legacy v0 Elo (original model's Elo spec; its flags used the ACTUAL starter) | 66.4% | 0.6211 | n/a | +0.5 pts (no paired CI) | -0.0001 (-0.0034 to +0.0032) |
+| Legacy v0 Elo+QB (ACTUAL starter: an oracle no pregame model can have) | 66.2% | 0.6179 | n/a | +0.4 pts | -0.0033 (-0.0080 to +0.0014) |
+| Legacy v0-honest Elo+QB (carry-forward starter) | 65.9% | 0.6194 | n/a | +0.1 pts | -0.0018 (-0.0051 to +0.0013) |
+| **B0 classifier (frozen baseline)** | **65.9% (63.7-68.0)** | **0.6213** | 0.2164 | 0 | 0 |
+| Phase 3 joint model, margin head (pick = sign of the margin mean) | 66.0% (63.8-68.2) | 0.6216 (approximate) | 0.2165 | +0.2 pts (-0.3 to +0.7) | +0.0003 (-0.0009 to +0.0015) |
+| B0+F9 QB expected value (Phase 2 candidate, not kept) | 66.0% (63.8-68.2) | 0.6194 | 0.2155 | +0.2 pts (-0.6 to +0.9) | -0.0018 (-0.0034 to -0.0002) |
+| **B0+F1 score-margin ridge (the frozen shadow candidate)** | 65.6% (63.4-67.8) | **0.6184** | 0.2151 | -0.3 pts (-1.1 to +0.5) | **-0.0028 (-0.0050 to -0.0007)** |
+| **Market favourite (Vegas; benchmark only, closing line probably)** | **66.7%** | **0.6074** (1,852 games with a moneyline; B0 0.6209 on the same games) | 0.2101 | +0.8 pts (B0 minus market -0.8, CI -2.5 to +0.9; McNemar p 0.40) | about -0.0135 |
+
+Notes:
+- The legacy rows are Phase 2's walk-forward re-implementation of the original model's Elo specifications on the same games (`experiments/phase2/screening.md`, "Reference benchmarks"). Their per-game files were not kept, so they have no paired accuracy interval.
+- The margin head's log loss is approximate: its probability comes from a normal approximation.
+- F1 and F9 are only individually significant in log loss. With the ten Phase 2 comparisons accounted for, neither passed the pre-declared screen (simultaneous upper bounds +0.0002 and +0.0004).
+
+Accuracy by season (tune):
+
+| season | B0 | F1 candidate | margin head | market |
+|---|---|---|---|---|
+| 2009 | 70.0 | 68.9 | 70.0 | 68.9 |
+| 2010 | 61.4 | 61.4 | 62.5 | 65.9 |
+| 2011 | 64.4 | 65.9 | 64.8 | 66.3 |
+| 2012 | 63.2 | 62.4 | 63.5 | 64.7 |
+| 2013 | 66.5 | 66.9 | 66.5 | 70.7 |
+| 2014 | 68.8 | 67.3 | 68.0 | 67.3 |
+| 2015 | 66.7 | 66.3 | 66.7 | 62.9 |
+
+Season-to-season swings (61-70%) are about ten times larger than any difference between models.
+
+## 2. The original legacy model as it was first reported (different samples, not comparable)
+
+From the original `src/backtest.py`, captured before any change (`tests/golden/baseline_v0.json`; `baseline verify` reproduces all 28 configurations bit for bit):
+
+| window | model | games | accuracy | log loss |
+|---|---|---|---|---|
+| legacy dev 2010-2019 | "all" logistic (includes the betting spread) | 2,662 | 65.2% | 0.6169 |
+| legacy dev 2010-2019 | Elo only, logistic | 2,662 | 65.2% | 0.6262 |
+| legacy holdout 2020-2026 | "all" logistic (includes the betting spread) | 1,880 | 66.8% | 0.6128 |
+| legacy holdout 2020-2026 | Elo+QB logistic (ACTUAL starters) | 1,880 | 64.8% | 0.6283 |
+| legacy holdout 2020-2026 | Elo only, logistic | 1,880 | 64.3% | 0.6325 |
+| legacy holdout 2020-2026 | Vegas spread favourite (rule) | 1,880 | 66.7% | n/a |
+
+These numbers cannot be compared with section 1, for four reasons:
+- The legacy headline model used the betting spread as an input, so it was not an independent model.
+- Its QB features used the actual starter, which is not known before the game.
+- Its "holdout" was chosen after development and overlaps windows that are now protected (2022-2023 validation, 2024-2025 contaminated).
+- It covers different seasons.
+
+The legacy Elo-only model, the honest comparison point, was 64.3% on 2020-2026, while the market favourite was 66.7% on the same games.
+
+## 3. How much has the model improved since the beginning?
+
+**In accuracy and log loss on comparable games: essentially not at all, and that is the honest finding.**
+- B0 (65.9%, 0.6213) and the legacy Elo model (66.4%, 0.6211) are indistinguishable on the same 1,866 games.
+- The work since then made the number trustworthy, not larger. What changed:
+  - the legacy model's leaks were removed: B0 uses no actual starter and no market input;
+  - every input has a point-in-time availability rule;
+  - every evaluation is walk-forward and pre-declared, with multiplicity control and protected windows;
+  - the model now publishes a calibrated margin and total distribution, not only a win probability (Phase 3).
+
+| claim | status |
+|---|---|
+| B0 is as accurate as the legacy Elo model on the same games, without its leaks | **Verified** (paired log loss -0.0001, CI -0.0034 to +0.0032) |
+| B0 beats always-home by about 9 points | **Verified** (+8.9 pts, CI +6.5 to +11.4) |
+| B0 is within about 1 point of the market's straight-up accuracy | **Verified on development data** (-0.8 pts, CI -2.5 to +0.9) |
+| The market's probabilities are better than B0's (log loss 0.6074 vs 0.6209) | **Verified on development data** |
+| F1 score-margin ridge improves log loss by about 0.003 | **Experimental**: individually significant on tune, not after the 10-comparison correction; frozen as the shadow model and judged only on post-freeze games |
+| F9 QB expected value improves log loss by about 0.002 | **Experimental**, same status; not carried forward |
+| Any model above beats B0 in accuracy | **Noise**: every accuracy difference is within ±1 point, and every interval contains 0 |
+| Any model reaches 65% on unseen games | **Not established**: no unseen sample has been scored |
+
+## 4. Why accuracy is hard to move
+
+- The whole log-loss gap to the market (0.0135) is worth about 1.4 accuracy points (statistical advisor, `docs/EVALUATION_65_DESIGN.md` section 4).
+- Detecting a 1-point accuracy gain needs about 3,000 to 9,000 games.
+- The information the market has and B0 lacks is mainly timely quarterback and injury news. Historically that exists only as the injury reports' own timestamps (2010-2024); from 2025 it is our own capture (design decision 10).
+- Additional free public data sources were assessed on 2026-12-15 (`docs/research/DATA_SOURCES_ASSESSMENT_2026-12-15.md`). None offers new information with trustworthy historical timestamps for the tune seasons, so none is likely to move accuracy.

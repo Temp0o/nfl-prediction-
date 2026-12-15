@@ -1,0 +1,213 @@
+{
+ "run_id": "d36eb63ad5c3",
+ "window": "tune 2009-2015, 1,866 non-tie games (development data; NOT out-of-sample, NOT evidence for the 65% target)",
+ "models": {
+  "B0 classifier (frozen baseline)": {
+   "n": 1866,
+   "accuracy": 0.6586280814576635,
+   "exact_ci": [
+    0.6366095129556926,
+    0.6801468701880775
+   ],
+   "logloss": 0.6212549626402553,
+   "brier": 0.2163530566958197,
+   "ece": 0.01841622758140479,
+   "by_season": {
+    "2009": 0.700374531835206,
+    "2010": 0.6142322097378277,
+    "2011": 0.6441947565543071,
+    "2012": 0.631578947368421,
+    "2013": 0.6654135338345865,
+    "2014": 0.6879699248120301,
+    "2015": 0.6666666666666666
+   },
+   "minus_B0_accuracy": {
+    "value": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "level": 0.95
+   },
+   "minus_B0_logloss": {
+    "value": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "level": 0.95
+   },
+   "minus_market_accuracy": {
+    "model_minus_other": -0.008038585209003215,
+    "ci_low": -0.024890022574890504,
+    "ci_high": 0.009371762845059532
+   },
+   "mcnemar_vs_market": {
+    "a_only_right": 129,
+    "b_only_right": 144,
+    "p_two_sided": 0.39685898854757534
+   },
+   "logloss_same_games_as_market_probability": 0.6209413357531881
+  },
+  "B0+F1 score-margin ridge (Phase 2 candidate, not kept)": {
+   "n": 1866,
+   "accuracy": 0.6559485530546624,
+   "exact_ci": [
+    0.6338939778059627,
+    0.6775118054714677
+   ],
+   "logloss": 0.6184388477341777,
+   "brier": 0.21510121307991784,
+   "ece": 0.012042954907297884,
+   "by_season": {
+    "2009": 0.6891385767790262,
+    "2010": 0.6142322097378277,
+    "2011": 0.6591760299625468,
+    "2012": 0.6240601503759399,
+    "2013": 0.6691729323308271,
+    "2014": 0.6729323308270677,
+    "2015": 0.6629213483146067
+   },
+   "minus_B0_accuracy": {
+    "value": -0.0026795284030010718,
+    "ci_low": -0.010515655800208195,
+    "ci_high": 0.004807885232744784,
+    "level": 0.95
+   },
+   "minus_B0_logloss": {
+    "value": -0.0028161149060774463,
+    "ci_low": -0.005000433053388806,
+    "ci_high": -0.000653989932334755,
+    "level": 0.95
+   },
+   "minus_market_accuracy": {
+    "model_minus_other": -0.010718113612004287,
+    "ci_low": -0.026816657399807597,
+    "ci_high": 0.0059824938769642635
+   },
+   "mcnemar_vs_market": {
+    "a_only_right": 122,
+    "b_only_right": 142,
+    "p_two_sided": 0.24220092080554628
+   },
+   "logloss_same_games_as_market_probability": 0.618087811990786
+  },
+  "B0+F9 QB expected value (Phase 2 candidate, not kept)": {
+   "n": 1866,
+   "accuracy": 0.6602357984994641,
+   "exact_ci": [
+    0.6382391997140648,
+    0.6817275429417702
+   ],
+   "logloss": 0.6194309682209749,
+   "brier": 0.21554460344637502,
+   "ece": 0.01517486659854676,
+   "by_season": {
+    "2009": 0.6928838951310862,
+    "2010": 0.6217228464419475,
+    "2011": 0.6554307116104869,
+    "2012": 0.6240601503759399,
+    "2013": 0.6616541353383458,
+    "2014": 0.6917293233082706,
+    "2015": 0.6741573033707865
+   },
+   "minus_B0_accuracy": {
+    "value": 0.001607717041800643,
+    "ci_low": -0.0059331976310609755,
+    "ci_high": 0.009115478531217006,
+    "level": 0.95
+   },
+   "minus_B0_logloss": {
+    "value": -0.001823994419280291,
+    "ci_low": -0.0033870490543739863,
+    "ci_high": -0.00020346982307196398,
+    "level": 0.95
+   },
+   "minus_market_accuracy": {
+    "model_minus_other": -0.006430868167202572,
+    "ci_low": -0.02303754784079291,
+    "ci_high": 0.010833017628699163
+   },
+   "mcnemar_vs_market": {
+    "a_only_right": 123,
+    "b_only_right": 135,
+    "p_two_sided": 0.49352606601265137
+   },
+   "logloss_same_games_as_market_probability": 0.6191444813921348
+  },
+  "Phase 3 joint model, margin head (sign of mu_m; probability by normal approximation)": {
+   "n": 1866,
+   "accuracy": 0.6602357984994641,
+   "exact_ci": [
+    0.6382391997140648,
+    0.6817275429417702
+   ],
+   "logloss": 0.6215522405752403,
+   "brier": 0.21648511365396447,
+   "ece": 0.02107281856979849,
+   "by_season": {
+    "2009": 0.700374531835206,
+    "2010": 0.6254681647940075,
+    "2011": 0.6479400749063671,
+    "2012": 0.6353383458646616,
+    "2013": 0.6654135338345865,
+    "2014": 0.6804511278195489,
+    "2015": 0.6666666666666666
+   },
+   "minus_B0_accuracy": {
+    "value": 0.001607717041800643,
+    "ci_low": -0.0031171675040288166,
+    "ci_high": 0.006462122583700073,
+    "level": 0.95
+   },
+   "minus_B0_logloss": {
+    "value": 0.00029727793498523976,
+    "ci_low": -0.0008661032557523657,
+    "ci_high": 0.0014709284591855984,
+    "level": 0.95
+   },
+   "minus_market_accuracy": {
+    "model_minus_other": -0.006430868167202572,
+    "ci_low": -0.02326898644833427,
+    "ci_high": 0.010668764299709593
+   },
+   "mcnemar_vs_market": {
+    "a_only_right": 131,
+    "b_only_right": 143,
+    "p_two_sided": 0.5064212986355873
+   },
+   "logloss_same_games_as_market_probability": 0.621153991174395
+  }
+ },
+ "v0_references_summary_only": {
+  "v0_elo (legacy; its flags use the ACTUAL starter)": {
+   "logloss": 0.6211,
+   "accuracy": 0.6635
+  },
+  "v0_elo+qb (legacy; ACTUAL starter: an oracle no pregame model can have)": {
+   "logloss": 0.6179,
+   "accuracy": 0.6624
+  },
+  "v0-honest elo+qb (legacy QB code, carry-forward starter)": {
+   "logloss": 0.6194,
+   "accuracy": 0.6592
+  }
+ },
+ "market": {
+  "n_with_pick": 1866,
+  "n_half_credit": 0,
+  "accuracy": 0.6666666666666666,
+  "n_with_probability": 1852,
+  "logloss": 0.6073867241980511,
+  "brier": 0.21007555741970269,
+  "model_logloss_same_games": 0.6209413357531881,
+  "capture_time": "unknown (probably closing): an upper-bound benchmark",
+  "by_season": {
+   "2009": 0.6891385767790262,
+   "2010": 0.6591760299625468,
+   "2011": 0.6629213483146067,
+   "2012": 0.6466165413533834,
+   "2013": 0.706766917293233,
+   "2014": 0.6729323308270677,
+   "2015": 0.6292134831460674
+  }
+ },
+ "always_home_accuracy": 0.5696677384780279,
+ "margin_head_residual_sd": 13.96004372890062
+}

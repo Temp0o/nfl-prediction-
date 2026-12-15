@@ -56,7 +56,7 @@ What I will not do without your decision: score confirm, build S6, change any ru
 
 ## Provenance
 
-- Code that produced the numbers: run `4bda919c3dac` (re-run with the post-review diagnostics, on a clean tree; every number of the first run `a0174c41dea5` reproduces exactly, 1,801 numeric values and every per-game forecast); report text re-rendered from the saved numbers by `nflpred phase3 render-report` where only wording changed.
+- Numbers: run `08073b1cfb46` (the post-review diagnostics, run from a clean tree). Every number of the first run `a0174c41dea5` reproduces exactly in it (1,801 numeric values and every per-game forecast), and an earlier re-run `4bda919c3dac`, superseded only because it did not keep the report's table order, did too. Where only wording changed since, the report text was re-rendered from the saved numbers by `nflpred phase3 render-report`, which reads nothing else.
 - Config: `config/phase3.toml`, hash `30246663b269`; recorded tune selection in its `[tune_selection]` section.
 - Authoriser: hash-chained, flock-locked, fsynced window-use log; sealed tokens bound to the comparison and candidate; protected windows require the log committed to git first. It guards against accidents and against code in this package, not against someone who edits the code and the log together (stated in the plan, 7.1 item 16 and 8.7).
 - Tests: the full suite passed (892) on the authoriser commit; the commits after it re-ran every Phase 3 test file; the final full-suite count is in the last commit message of this branch.

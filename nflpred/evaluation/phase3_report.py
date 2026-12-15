@@ -138,7 +138,8 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     add(f"Grid flatness: the runner-up is {_f(fl['gap_to_second_rmse'], 4)} RMSE behind the winner; {fl['n_within_0p01_rmse']} of {fl['n_configs']} configurations (the winner included) are within 0.01 RMSE of it; "
         f"{fl['n_beating_best_baseline']} of {fl['n_configs']} beat {res['best_total_baseline']}. "
         + ("The winner and the runner-up are indistinguishable on tune, so the choice between them carries no information; " if near else "")
-        + f"{'most' if fl['n_beating_best_baseline'] > fl['n_configs'] // 2 else 'few'} of the grid beats the yardstick, so the gain over it does not hinge on one exact configuration, while how close the best configuration is to the next ones says how much the selection itself can be trusted.\n")
+        + ("m" if near else "M") + (f"ost of the grid beats the yardstick, so the gain over it does not hinge on one exact configuration." if fl["n_beating_best_baseline"] > fl["n_configs"] // 2
+                                     else f"ost of the grid does NOT beat the yardstick, so the gain over it depends on the exact configuration.") + "\n")
 
     add("### 2b. How much of the gain survives choosing the configuration on other seasons\n")
     so = res["selection_optimism"]
@@ -309,8 +310,8 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
         rsl = pl["total_reselect"]
         add(f"**1. The T2 gate was met by the letter only.** {imp_n} of {n_seas} seasons improved against a requirement of {need_n}, with {spare} to spare. The same configuration chosen without the scored season "
             f"(leave-one-season-out, 2b) gains {_f(so_b['selected_mse_gain'], 2)} over {res['best_total_baseline']} (95% CI {_f(so_b['ci_low'], 2)} to {_f(so_b['ci_high'], 2)}; {_f(100 * so_b['season_share_improved'], 0)}% of seasons) "
-            f"against {_f(res['total_t1_vs_best_baseline']['mse_gain'], 2)} in sample. Against shuffled results, the best of the grid beat the best baseline by at least the real gain in {_f(100 * rsl['share_placebo_ge_real'], 1)}% of "
-            f"{pl['n_total']} permutations and the gate was met in {_f(100 * rsl['gate_pass_share'], 1)}% of them. Under the plan the drives table (S6) follows only if T2's gate is met; whether to proceed on this evidence is the owner's call.\n")
+            f"against {_f(res['total_t1_vs_best_baseline']['mse_gain'], 2)} in sample. Against shuffled results, the best of the grid beat the best baseline by at least the real gain in {int(round(rsl['share_placebo_ge_real'] * pl['n_total']))} of "
+            f"{pl['n_total']} permutations and the gate was met in {int(round(rsl['gate_pass_share'] * pl['n_total']))} of them. Under the plan the drives table (S6) follows only if T2's gate is met; whether to proceed on this evidence is the owner's call.\n")
     else:
         add("**1. The T2 gate was not met**: T2 is dropped as pre-declared.\n")
     gj1 = all(v["pooled_ok"] and v["seasons_ok"] for w in ("home", "away") for v in d["j1"]["gaussian"][w].values())

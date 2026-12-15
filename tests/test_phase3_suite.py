@@ -433,6 +433,26 @@ def test_the_t2_gate_needs_a_strictly_better_mean_and_enough_strictly_improved_s
     assert not P.t2_gate_passes(y, worse, base, season, 0.5)
 
 
+def test_the_real_data_total_head_rule_and_the_placebo_t2_gate_agree():
+    # the study decides T2 with total_head_rule(paired_rmse_gain(...)); the placebos use t2_gate_passes. They must be the same rule.
+    rng = np.random.default_rng(31)
+    agree_true = agree_false = 0
+    for i in range(300):
+        n_s = int(rng.integers(3, 8))
+        season = np.repeat(np.arange(n_s), 20)
+        week = np.tile(np.arange(20), n_s)
+        y = rng.normal(44, 13, len(season))
+        base = y + rng.normal(0, 13, len(season))
+        cand = y + rng.normal(0, 13 - rng.uniform(-0.6, 0.8), len(season))
+        need = float(rng.choice([0.5, 5 / 7, 0.7]))
+        gain = P.paired_rmse_gain(y, base, cand, season, week, n_boot=10, level=0.95, seed=i)
+        met = P.total_head_rule(gain, need)[0]["met"]
+        assert met == P.t2_gate_passes(y, cand, base, season, need), i
+        agree_true += met
+        agree_false += not met
+    assert agree_true > 20 and agree_false > 20                                                    # both branches exercised
+
+
 def test_the_placebo_summary_counts_a_tie_with_the_real_gain_as_reaching_it():
     s = P._placebo_summary([1.0, 2.0, 3.0, 3.0], 3.0)
     assert s["share_placebo_ge_real"] == 0.5 and s["placebo_max"] == 3.0 and s["n"] == 4 and s["placebo_mean"] == 2.25

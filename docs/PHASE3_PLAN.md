@@ -540,7 +540,7 @@ Dependencies: **none new.** `statistics.NormalDist` and `math.erf` cover Gaussia
 - Status and ledger: official is refused before the cutoff, at or after kickoff, when `data_horizon` is before the cutoff, when `snapshot_created_at` is after `issued_at`, without a witness, or with `games_ahead > 0`; `as_of <= issued_at`; no clock override on the CLI; a simulated-clock entry cannot reach the real ledger; the hash chain
   detects edits, reordering and deletion; at most one official entry per game; nothing is written after kickoff.
 - Isolation: AST test that no module under `nflpred/models`, `nflpred/features` or `nflpred/predictions` imports the market reader or reads market tables; no I/O, network, database or FastAPI imports in `predictions/`.
-- Reserves: validation scoring requires a hash-registered frozen candidate list of at most three; contaminated and live scoring are unreachable except through the purposes in section 10; shuffled-outcome placebos show no skill for every Phase 3 candidate.
+- Reserves: validation scoring requires a hash-registered frozen candidate list of at most three; contaminated scoring is refused by both authorisers and live scoring by the Phase 3 authoriser, so in Phase 3 code they are unreachable except through the purposes in section 10 (Phase 2's own `authorize_window` still mints validation and live tokens for its callers: G3 decision 5); shuffled-outcome placebos show no skill for every Phase 3 candidate.
 - Regression: all existing tests (396 at Phase 2 close) and `baseline verify` 28/28 at every gate; Phase 2 contract tests still pass with the schema bump.
 
 ## 14. Order and gates

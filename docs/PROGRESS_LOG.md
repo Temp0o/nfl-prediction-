@@ -4,7 +4,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 ## Current milestone
 
-**Phase 3 G3: tune-window study finished, two independent reviews done, fixes being closed out.** G3 is the owner's gate: `g3_cleared = false`, and only the owner changes it.
+**Phase 3 G3: tune-window study finished; three independent reviews done (the third, a check of the fixes, accepted with wording fixes only, now applied).** G3 is the owner's gate: `g3_cleared = false`, and only the owner changes it.
 
 ## Binding restrictions (from the owner; they override any performance target)
 
@@ -60,7 +60,10 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
   - B4, B6, B7: tests added; mutants M3, M4, V1/V2, P3, P4 now killed.
   - B5 (no integrity hash for `render_saved`) and B10 (worker hygiene): documented residual risks.
   - B8 (tie rule): disclosed.
-- **Outstanding:** a short fresh-context check of the review-2 fixes before the handoff.
+- **Review 3 (fresh context, check of the review-2 fixes at `edf7016`): ACCEPT-WITH-FIXES, wording only.**
+  - Every code finding fixed; 6 of 6 mutants killed; report re-render byte-identical; J3 model reproduced; every re-derivable number in the G3 report matched except "above 0.80" (max 0.804).
+  - Its three wording fixes (J3 model assumptions; the plan's contaminated/live sentence; decision 5 now names validation and live tokens from Phase 2's `authorize_window`) are applied. Recorded at the end of `docs/PHASE3_G3_REPORT.md`.
+  - B5 and B10 stay open (minor).
 
 ## The 65% straight-up target: honest status
 
@@ -108,11 +111,11 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
   - Minor disclosures: estimated-availability point estimates in history, schedule fields at final state, and no tuning record for B0's constants.
 - **Research:** the market's long-run straight-up rate is about 66-67%. nfelo claims 66.6% since 2009, -0.16 against the closing line. No public model reliably beats the closing line. Web access was restricted, so much of it is UNVERIFIED.
 
-## Active agent assignments (spawned after edf7016)
+## Agent assignments (spawned after edf7016; all finished)
 
 | Workstream | Model | Assignment | Deliverable |
 |---|---|---|---|
-| E: re-review | Sonnet, own worktree | Check every review-2 finding (A0-A10, B1-B10) against 91fd84d..edf7016; check the G3 doc numbers; targeted tests; mutants | `scratchpad/rev5/report.md` |
+| E: re-review (DONE: ACCEPT-WITH-FIXES, wording only) | Sonnet, own worktree | Check every review-2 finding (A0-A10, B1-B10) against 91fd84d..edf7016; check the G3 doc numbers; targeted tests; mutants | `scratchpad/rev5/report.md` |
 | C: statistical advisor (DONE: `docs/EVALUATION_65_DESIGN.md`, proposal) | Opus, fresh | Pre-declared procedure for the 65% test; window exposure; power table; R&D priorities; owner decisions | `scratchpad/advisor/evaluation_design.md` |
 | F: research (DONE: `docs/research/RESEARCH_2026-12-15.md`) | Sonnet, web | Accuracy ceilings (market, 538, FPI), methods with out-of-sample evidence, free data plus licensing, open repos | `scratchpad/research/report.md` |
 | D: provenance audit (DONE: `docs/research/PROVENANCE_AUDIT_2026-12-15.md`; no leak found) | Sonnet | Point-in-time trace of B0 features, Elo, T1; starters, injuries, market isolation; walk-forward refits | `scratchpad/audit/report.md` |

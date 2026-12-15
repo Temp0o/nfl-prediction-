@@ -30,6 +30,7 @@ Screening of the declared family (K = 10) was run once; kept: none; passed scree
 | `elo` | - | score | - | `elo_home`, `elo_away`, `elo_diff`, `elo_home_stale`, `elo_away_stale` | base feature (part of B0) |
 | `epa_ratings` | F2_epa_ratings | stats | instrument_lookahead_possible | `pass_epa_o_home`, `pass_epa_d_home`, `pass_epa_o_away`, `pass_epa_d_away`, `pass_epa_n_home`, `pass_epa_n_away`, `pass_epa_hfa`, `pass_epa_edge`, `rush_epa_o_home`, `rush_epa_d_home`, `rush_epa_o_away`, `rush_epa_d_away`, `rush_epa_n_home`, `rush_epa_n_away`, `rush_epa_hfa`, `rush_epa_edge` | not demonstrated (did not pass screening) |
 | `explosive_rates` | F4_explosive_rates | stats | - | `pass_explosive_o_home`, `pass_explosive_d_home`, `pass_explosive_o_away`, `pass_explosive_d_away`, `pass_explosive_n_home`, `pass_explosive_n_away`, `pass_explosive_hfa`, `pass_explosive_edge`, `rush_explosive_o_home`, `rush_explosive_d_home`, `rush_explosive_o_away`, `rush_explosive_d_away`, `rush_explosive_n_home`, `rush_explosive_n_away`, `rush_explosive_hfa`, `rush_explosive_edge` | not demonstrated (did not pass screening) |
+| `injury_burden` | - | mixed | - | `inj_burden_home`, `inj_burden_away` | n/a |
 | `qb_expected_value` | F9_qb_expected_value | mixed | - | `qb_exp_value_home`, `qb_exp_value_away`, `qb_exp_value_diff` | not demonstrated (did not pass screening) |
 | `qb_uncertainty` | F10_qb_uncertainty | mixed | - | `qb_p_prior_home`, `qb_p_prior_away`, `qb_sd_home`, `qb_sd_away`, `qb_unc_x_elo` | not demonstrated (did not pass screening) |
 | `sack_rates` | F5_sack_rates | stats | - | `sack_rate_o_home`, `sack_rate_d_home`, `sack_rate_o_away`, `sack_rate_d_away`, `sack_rate_n_home`, `sack_rate_n_away`, `sack_rate_hfa`, `sack_rate_edge` | not demonstrated (did not pass screening) |
@@ -77,6 +78,12 @@ Opponent-adjusted offence and defence ratings from pass and rush EPA per play, t
 Explosive-play rate ratings (pass and rush), same frozen ridge settings as F2 (F4).
 
 *Why it might help:* Possible hidden signal for scoring variance; counts of long plays are noisy, so any value must survive shrinkage.
+
+### `injury_burden` (v1)
+
+Non-quarterback injury burden of each side (R2): sum of report-status weight x position weight over each player's latest report row known strictly before the final cutoff (Out 1, Doubtful 0.75, Questionable 0.25; OL/DL 1, LB/DB/WR 0.8, TE/RB 0.6, K/P/LS 0.3, unknown 0.5). NaN when no usable timed report exists, never 0. No actual starters, no game-day inactives.
+
+*Why it might help:* The market prices injury news and B0 lacks it; the timestamped reports are the one point-in-time source not yet used outside the quarterback.
 
 ### `qb_expected_value` (v1)
 

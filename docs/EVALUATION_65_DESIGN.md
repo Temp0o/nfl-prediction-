@@ -6,7 +6,7 @@ Lead's notes:
   - the B0 classifier figures match experiments/phase2/runs/*B0-tune-final*.json.
 - The power arithmetic is experiments/accuracy_target/power.py (output beside it). It reads no project data. It uses scipy, which is installed as a scikit-learn dependency but is not a declared dependency of the package, so it stays a standalone script outside nflpred/.
 - The McNemar p of 0.51 in section 2.5 is for B0's margin-sign pick against the spread favourite (274 discordant games).
-  The dress rehearsal of the classifier against the moneyline favourite (experiments/phase3/benchmarks/straight_up_tune_report.md) gives 123 vs 142 discordant, p 0.27.
+  The current dress rehearsal (experiments/phase3/benchmarks/straight_up_tune_report.md, run 75ab31e2714c, market pick by spread sign, then moneyline) gives 129 vs 144 discordant for the classifier (p 0.40) and 131 vs 143 for the margin sign (p 0.51). The superseded first rehearsal, against the moneyline favourite, gave 123 vs 142 (p 0.27).
   Both say the same: no detectable difference.
 - nflpred/evaluation/straight_up.py implements sections 2.3 to 2.7 (pick rules, Clopper-Pearson primary, cluster bootstrap secondary, the four labels, tiers, splits, market comparison).
 - Decision 1 (confirm and accuracy) is added to docs/PHASE3_G3_REPORT.md as G3 decision 6, because it must be settled before `g3_cleared` is set. -->

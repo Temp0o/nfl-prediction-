@@ -44,7 +44,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | `80e5a51` | Review-2 text fixes, T2 gate lifted to module level, mutant-killing tests, J3 pass-rate model, config/plan/G3 wording (A0, A5, A9, B1-B9) |
 | `edf7016` | Report re-rendered from saved numbers; golden test (report == render(results)) |
 | `cdba4ea` | Tune straight-up benchmark (run `71dd6637780b`); window exposure facts; decision 5 wording |
-| `780df63` | `nflpred/evaluation/straight_up.py` (the 65% report: Wilson, cluster and season intervals, met vs demonstrated, home/away, log loss, Brier, calibration, McNemar vs market) and its tune dress rehearsal (run `d6783e674a95`); research notes |
+| `780df63` | `nflpred/evaluation/straight_up.py` (the 65% report: Wilson, cluster and season intervals, met vs demonstrated, home/away, log loss, Brier, calibration, McNemar vs market) and its tune dress rehearsal (run `d6783e674a95`, superseded by `75ab31e2714c` in `1f76da3`); research notes |
 | `1f76da3` | 65% evaluation design (proposal); straight_up.py aligned (Clopper-Pearson, labels, tiers); import-closure test; provenance audit; G3 decision 6 |
 | `558b94f` | README status and repository map brought up to date |
 | `58259a3` | Prospective sample selector (official, then eligible provisional fallback, then missing = wrong) |
@@ -75,7 +75,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
     - always home 57.0%
   - B0 and the market pick the same team in 85.3% of games. In the 274 games where they disagree, B0 is right 47.8% of the time.
   - The market's season range is 62.9%-70.7%. It was below 65% in 2 of 7 seasons (2012, 2015).
-  - Dress rehearsal of the full report (`experiments/phase3/benchmarks/straight_up_tune_report.md`): B0 classifier 65.9%, one-sided 95% lower bound 64.0%, so the target is met but NOT demonstrated even on 1,866 development games. B0 minus market: -0.9 points (-2.6 to +0.9), McNemar p 0.27.
+  - Dress rehearsal of the full report (`experiments/phase3/benchmarks/straight_up_tune_report.md`, run `75ab31e2714c`): B0 classifier 65.9% (exact 95% CI 63.7-68.0), one-sided 95% lower bound 64.0%. Development data gets no label under the design. Even read loosely, the point estimate is above 65% but the lower bound is not. B0 minus market: -0.8 points (-2.5 to +0.9); McNemar 129 vs 144, p 0.40. Log loss 0.6209 vs the market's 0.6074 on 1,852 games with a moneyline.
   - So B0 is within about 0.6 points of the market's straight-up rate, and season-to-season noise (about ±3 points) dwarfs any plausible model gain.
 - No retrospective window is perfectly clean for an Elo-type model. Exposure of each candidate window (from `docs/PHASE3_PLAN.md` sections 2 and 8.1):
   - **Confirm 2016-21 (1,622 games):**
@@ -125,7 +125,7 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
 ## Next tasks (updated after the team's reports)
 
 1. Close G3: DONE.
-   - Full suite from `1f76da3`: 921 passed, 0 failed. `prospective.py` plus architecture: 22 passed. A confirming full run on the final HEAD is noted below if it finished.
+   - Full suite from `1f76da3`: 921 passed, 0 failed. `prospective.py` plus architecture: 22 passed. Confirming full run on `7976188` (all code of this stretch): 925 passed, 0 failed.
    - `baseline verify`: 28/28. `lockbox_access.jsonl`: still 5 lines. Ledgers re-hashed after both runs: unchanged.
    - Third review recorded in the G3 report.
 2. Hand the owner the decisions:

@@ -17,6 +17,8 @@
 - **65% straight-up target:** not demonstrated.
   - No existing sample can demonstrate it honestly: every retrospective season has been exposed to B0's ancestor model, and the samples are too small.
   - A pre-registered prospective evaluation is proposed in [docs/EVALUATION_65_DESIGN.md](docs/EVALUATION_65_DESIGN.md). The owner has not adopted it yet.
+- **Before/after comparison** (legacy model, B0, latest candidates, market, same games): [docs/PERFORMANCE_COMPARISON.md](docs/PERFORMANCE_COMPARISON.md).
+  In short, B0 matches the legacy Elo model without its leaks, and no model differs from B0 in accuracy beyond noise.
 - **Progress log:** [docs/PROGRESS_LOG.md](docs/PROGRESS_LOG.md).
 
 ## Repository map

@@ -31,6 +31,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 - Backfilled W1-W3 (Phase 2 uses).
 - S5 tune authorisations: the first run, one interrupted re-run (container restart), and re-runs `4bda919c3dac` and `08073b1cfb46`. All are tune only.
+- Descriptive tune benchmarks (already-computed forecasts, no fitting, no selection): `71dd6637780b`, `d6783e674a95`, `75ab31e2714c` and `d36eb63ad5c3` (the before/after comparison).
 - No confirm, validation, contaminated or live use by Phase 3.
 - Variants counter: 120 (86 Phase 2 + 34 S5). Re-runs added 0.
 
@@ -53,6 +54,9 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | `7976188` | Test and baseline-verify results in the G3 report; review record made exact; design decision 10 (capture cadence) |
 | `3f8b62e` | Full suite on the final code (925 passed); stale dress-rehearsal McNemar figures corrected |
 | `8e10ba5` | Prospective test pins that the all-games primary carries no probability-based metric (2 mutants killed) |
+| `8b6883a` | Progress log: G3 closed out; agent B not spawned and why |
+| `5d56fe4` | Fixes from the review of the 65% code (rev6): one-sided alpha parameter, role check, retrospective never satisfies, pick'em agreement, t table; 10 mutants killed |
+| `aaca33e` | Before/after comparison (`docs/PERFORMANCE_COMPARISON.md`, run `d36eb63ad5c3`); free data source assessment (`docs/research/DATA_SOURCES_ASSESSMENT_2026-12-15.md`) |
 
 ## Reviews
 
@@ -69,6 +73,17 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
   - Every code finding fixed; 6 of 6 mutants killed; report re-render byte-identical; J3 model reproduced; every re-derivable number in the G3 report matched except "above 0.80" (max 0.804).
   - Its three wording fixes (J3 model assumptions; the plan's contaminated/live sentence; decision 5 now names validation and live tokens from Phase 2's `authorize_window`) are applied. Recorded at the end of `docs/PHASE3_G3_REPORT.md`.
   - B5 and B10 stay open (minor).
+- **Review rev6 (fresh context; `straight_up.py` v2 and `prospective.py` against the 65% design): ACCEPT-WITH-FIXES, no must-fix.**
+  - Acceptance points 1-5 hold. 22 mutants were killed and 6 survived.
+  - All three should-fixes and the minor items are applied in `5d56fe4`. The 6 survivors and 4 mutants of the new code are now killed (lead's own mutation run).
+  - The fixes themselves were not re-reviewed.
+
+## Owner directives added 2026-12-15 (after G3 close-out)
+
+- Assess additional free public data sources (usefulness, coverage, reliability, leakage, value). Integrate and test only when justified, under all restrictions. Done: nothing ingested; see the assessment.
+- The final handoff must include a before/after comparison: legacy model, B0, latest candidate, Vegas, on comparable samples. Verified results must be kept apart from experimental results and noise. Done: `docs/PERFORMANCE_COMPARISON.md`.
+- 65% is a minimum, not a ceiling. Keep improving for as long as usage permits, and try other approaches when gains stop being credible. Stopping condition: exhausted usage or a genuine blocker.
+- Consequence: R&D on tune resumes, but tune can only propose. Every line ends in a frozen challenger registered before a season and judged prospectively (design decision 8). The budget is one or two challengers (Holm). Pre-registration comes before any run, and every variant is counted.
 
 ## The 65% straight-up target: honest status
 
@@ -125,9 +140,11 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | F: research (DONE: `docs/research/RESEARCH_2026-12-15.md`) | Sonnet, web | Accuracy ceilings (market, 538, FPI), methods with out-of-sample evidence, free data plus licensing, open repos | `scratchpad/research/report.md` |
 | D: provenance audit (DONE: `docs/research/PROVENANCE_AUDIT_2026-12-15.md`; no leak found) | Sonnet | Point-in-time trace of B0 features, Elo, T1; starters, injuries, market isolation; walk-forward refits | `scratchpad/audit/report.md` |
 
-| E2: review of the 65% evaluation code (running) | Sonnet, own worktree | `straight_up.py` v2 and `prospective.py` against `docs/EVALUATION_65_DESIGN.md`; mutants on labels, CP bound, selection | `scratchpad/rev6/report.md` |
+| E2: review of the 65% evaluation code (DONE: ACCEPT-WITH-FIXES, applied in `5d56fe4`) | Sonnet, own worktree | `straight_up.py` v2 and `prospective.py` against `docs/EVALUATION_65_DESIGN.md`; mutants on labels, CP bound, selection | `scratchpad/rev6/report.md` |
 
-- **B (model R&D) was not spawned.** There is no authorised unseen data to judge a challenger on. Phase 2 found nothing that beats B0. The statistical advisor recommended pausing accuracy-motivated R&D on the reused tune window, where more selection adds optimism, not evidence. A challenger can be judged only after it is registered before a future season (design decision 8).
+| F2: free data sources (DONE: `docs/research/DATA_SOURCES_ASSESSMENT_2026-12-15.md`) | Sonnet | Whether new free public sources could help: coverage, timestamps, leakage, value, testable now? | `scratchpad/sources/report.md` |
+
+- **B (model R&D) was not spawned before the owner's directive of 2026-12-15 (below).** There is no authorised unseen data to judge a challenger on. Phase 2 found nothing that beats B0. The statistical advisor recommended pausing accuracy-motivated R&D on the reused tune window, where more selection adds optimism, not evidence. A challenger can be judged only after it is registered before a future season (design decision 8).
 
 Agent outputs are data for the lead. Each is integrated into the repo only after the lead has read it.
 
@@ -142,3 +159,37 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
    - `docs/EVALUATION_65_DESIGN.md` section 5, decisions 1-10: model choice, claim labels, primary tier, the validation exception, prospective design, fallback entries, the rest of 2026, challengers, R&D pause, capture cadence.
 3. Following the advisor: no accuracy-motivated R&D on the reused tune window. If R&D resumes, judge it on log loss, register any challenger before a future season, and count every variant.
 4. Timestamped QB and injury capture: DONE as a plan only, added as decision 10 of `docs/EVALUATION_65_DESIGN.md` section 5. The capture code already exists (injury `first_seen_live` data ledger, timestamped depth charts from 2025). Only the refresh cadence is open: manual, or the D14 runner once approved.
+
+## Handoff (kept current; read this first if the session ended)
+
+- **Milestones:**
+  - Phase 3 G3 is closed out and waits for the owner: `g3_cleared = false`.
+  - The 65% evaluation code is reviewed and fixed.
+  - The before/after comparison and the data-source assessment are done.
+  - All commits are on `claude/serene-gauss-rviang`. `main` (`4388a70`) is untouched, and so are the ledgers (primary `2f273e22`, shadow `1ba23c22`).
+- **Tests:**
+  - 925 passed on `7976188`. A run on `aaca33e`, after the rev6 code fixes, is recorded under Next tasks when it finishes.
+  - `baseline verify`: 28/28. The lockbox access log has 5 lines, unchanged.
+- **Performance (development data only; no unseen sample has been scored).** Tune 2009-2015, 1,866 games:
+
+  | model | accuracy | log loss |
+  |---|---|---|
+  | B0 | 65.9% (63.7-68.0) | 0.6213 |
+  | legacy v0 Elo, same games | 66.4% | 0.6211 |
+  | F1 shadow candidate | 65.6% | 0.6184 |
+  | market favourite | 66.7% | 0.6074 |
+  | always home | 57.0% | 0.6835 |
+
+  - Every accuracy difference is within noise.
+  - The market's log-loss edge is real on these games.
+- **65%: not demonstrated, and no existing sample can demonstrate it** (`docs/EVALUATION_65_DESIGN.md`). It can be shown only by the pre-registered prospective evaluation from 2027, once the owner adopts it.
+- **Visual makeover: deferred**, because 65% is not demonstrated. There is no UI: this is a command-line tool and a library.
+- **Owner decisions pending:**
+  - G3 report decisions 1-6;
+  - evaluation design section 5 decisions 1-10.
+- **Open minor risks:**
+  - B5: render-report has no results hash.
+  - B10: worker-pool hygiene.
+  - The real-data T2 gate is not tied by a test to `t2_gate_passes`.
+  - Phase 2's `authorize_window` can still mint confirm, validation and live tokens (decision 5).
+  - The rev6 fixes were not re-reviewed.

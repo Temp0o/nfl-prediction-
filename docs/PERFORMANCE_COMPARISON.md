@@ -63,7 +63,7 @@ The legacy Elo-only model, the honest comparison point, was 64.3% on 2020-2026, 
 ## 3. How much has the model improved since the beginning?
 
 **In accuracy and log loss on comparable games: essentially not at all, and that is the honest finding.**
-- B0 (65.9%, 0.6213) and the legacy Elo model (66.4%, 0.6211) are indistinguishable on the same 1,866 games.
+- B0 (65.9%, 0.6213) and the legacy Elo model (66.4%, 0.6211) cannot be told apart on the same 1,866 games.
 - The work since then made the number trustworthy, not larger. What changed:
   - the legacy model's leaks were removed: B0 uses no actual starter and no market input;
   - every input has a point-in-time availability rule;
@@ -72,9 +72,9 @@ The legacy Elo-only model, the honest comparison point, was 64.3% on 2020-2026, 
 
 | claim | status |
 |---|---|
-| B0 is as accurate as the legacy Elo model on the same games, without its leaks | **Verified** (paired log loss -0.0001, CI -0.0034 to +0.0032) |
-| B0 beats always-home by about 9 points | **Verified** (+8.9 pts, CI +6.5 to +11.4) |
-| B0 is within about 1 point of the market's straight-up accuracy | **Verified on development data** (-0.8 pts, CI -2.5 to +0.9) |
+| B0 is not distinguishable from the legacy Elo model on the same games, and has none of its leaks | **Verified** (paired log loss -0.0001, CI -0.0034 to +0.0032; accuracy 65.9% vs 66.4%, no paired interval kept) |
+| B0 beats always-home | **Verified** (+8.9 pts, CI +6.5 to +11.4) |
+| B0's straight-up accuracy is not distinguishable from the market's | **Verified on development data** (-0.8 pts, CI -2.5 to +0.9; McNemar p 0.40). The interval also allows B0 to be up to 2.5 points worse. |
 | The market's probabilities are better than B0's (log loss 0.6074 vs 0.6209) | **Verified on development data** |
 | F1 score-margin ridge improves log loss by about 0.003 | **Experimental**: individually significant on tune, not after the 10-comparison correction; frozen as the shadow model and judged only on post-freeze games |
 | F9 QB expected value improves log loss by about 0.002 | **Experimental**, same status; not carried forward |

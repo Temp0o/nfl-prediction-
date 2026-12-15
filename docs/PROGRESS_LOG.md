@@ -45,6 +45,9 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | `edf7016` | Report re-rendered from saved numbers; golden test (report == render(results)) |
 | `cdba4ea` | Tune straight-up benchmark (run `71dd6637780b`); window exposure facts; decision 5 wording |
 | `780df63` | `nflpred/evaluation/straight_up.py` (the 65% report: Wilson, cluster and season intervals, met vs demonstrated, home/away, log loss, Brier, calibration, McNemar vs market) and its tune dress rehearsal (run `d6783e674a95`); research notes |
+| `1f76da3` | 65% evaluation design (proposal); straight_up.py aligned (Clopper-Pearson, labels, tiers); import-closure test; provenance audit; G3 decision 6 |
+| `558b94f` | README status and repository map brought up to date |
+| `58259a3` | Prospective sample selector (official, then eligible provisional fallback, then missing = wrong) |
 
 ## Reviews
 
@@ -116,10 +119,14 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 Agent outputs are data for the lead. Each is integrated into the repo only after the lead has read it.
 
-## Next tasks
+## Next tasks (updated after the team's reports)
 
-1. Commit and push the review-2 fixes, re-render the report, run the full suite and `baseline verify` (28/28).
-2. Fresh-context check of the fixes; record its outcome in `docs/PHASE3_G3_REPORT.md`.
-3. Pre-declare the procedure for evaluating straight-up accuracy on unseen data (statistical advisor), for the owner to adopt before confirm is opened.
-4. Research (free data, methods, achievable accuracy) and a point-in-time audit of B0's inputs, in parallel.
-5. Model R&D on the tune window only, with every variant counted. Anything promising is declared in config before confirm.
+1. Close G3:
+   - full suite on `1f76da3`+ (the first attempt was cut off at about 89% by its own 25-minute limit under CPU contention; no failure seen);
+   - `baseline verify` (28/28);
+   - the fresh re-review's verdict, recorded in the G3 report only if it finished.
+2. Hand the owner the decisions:
+   - G3 report decisions 1-6;
+   - `docs/EVALUATION_65_DESIGN.md` section 5, decisions 1-9: model choice, claim labels, primary tier, the validation exception, prospective design, fallback entries, the rest of 2026, challengers, R&D pause.
+3. Following the advisor: no accuracy-motivated R&D on the reused tune window. If R&D resumes, judge it on log loss, register any challenger before a future season, and count every variant.
+4. Prepare, for owner approval, a plan for timestamped QB and injury capture going forward. Running it unattended needs the automation review (D14), so this is a plan only.

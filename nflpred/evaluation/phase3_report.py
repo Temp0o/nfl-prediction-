@@ -58,6 +58,18 @@ def _season_cols(per: dict) -> dict:
     return {f"{s}": v for s, v in per.items()}
 
 
+def ad_rel(res: dict) -> float:
+    """The adoption rule's minimum relative energy-score reduction, as recorded in the study results."""
+    return float(res["adoption_tune"]["min_relative_gain"])
+
+
+def _short(key: str) -> str:
+    """T1(hl=365,carry=0.6,lam=6) -> '365/0.6/6' (half-life / carry / lambda); anything else unchanged."""
+    import re
+    m = re.fullmatch(r"T1\(hl=(\d+),carry=([\d.]+),lam=([\d.]+)\)", str(key))
+    return "/".join(m.groups()) if m else str(key)
+
+
 def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     """The G3 report. `meta` carries provenance (commit, config hash, variants count, authorisation lines)."""
     L: list[str] = []
@@ -70,7 +82,8 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
         "(2016-2021), validation, the contaminated seasons and the live seasons were not used by any feature, rating, baseline, pool or score in this report.\n")
     add(f"Commit `{(meta.get('git_commit') or 'n/a')[:12]}` (dirty: {meta.get('git_dirty')}), Phase 3 config hash `{meta.get('config_hash')}`, frame hash `{res['frame_hash']}`. "
         f"Variants counter (cumulative, Phase 2 + Phase 3): **{meta.get('variants_total')}**; this study scored {sum(res['variants_counted'].values())} (8 baselines, "
-        f"{res['variants_counted']['t1_configs']} T1 configurations, 2 distribution families).\n")
+        f"{res['variants_counted']['t1_configs']} T1 configurations, 2 distribution families)"
+        + ("; this is a re-run of the first S5 run with diagnostics added after the independent review, and the variants were counted once, at that first run.\n" if meta.get("variants_rerun") else ".\n"))
     add(f"**This report is the input to G3. Nothing in the confirm window was scored by this study; `[gates] g3_cleared` is `{meta.get('g3_cleared')}` in the configuration this run read.** "
         "Sign convention for every paired comparison below: a positive gain means the first-named candidate has the LOWER mean squared error (or lower score) than the baseline it is compared with.\n")
 
@@ -97,9 +110,48 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
         f"(95% CI {_f(t['mse_gain_ci_low'], 4)} to {_f(t['mse_gain_ci_high'], 4)}); improved in {_f(100 * t['season_share_improved'], 0)}% of tune seasons. "
         "The T1 winner was selected on these same seasons, so this gain is optimistic by construction; it is NOT evidence of skill (confirm is).\n")
     gate = res["t2_gate"]
-    add(f"**T2 gate:** point estimate favourable = {gate['t1_beats_best_baseline_point_estimate']}, seasons improved {_f(100 * gate['season_share_improved'], 0)}% "
-        f"(needs >= {_f(100 * gate['season_share_required'], 0)}%) -> **{'MET' if gate['met'] else 'NOT MET (T2 dropped; totals reported as no demonstrated model skill unless confirm says otherwise)'}**.\n")
+    n_seas = len(tune)
+    need_n = int(np.ceil(gate["season_share_required"] * n_seas - 1e-9))
+    imp_n = int(round(gate["season_share_improved"] * n_seas))
+    spare = imp_n - need_n
+    add(f"**T2 gate:** point estimate favourable = {gate['t1_beats_best_baseline_point_estimate']}, seasons improved {imp_n} of {n_seas} ({_f(100 * gate['season_share_improved'], 0)}%; needs >= "
+        f"{_f(100 * gate['season_share_required'], 0)}%, that is at least {need_n}) -> **{'MET' if gate['met'] else 'NOT MET (T2 dropped; totals reported as no demonstrated model skill unless confirm says otherwise)'}**.")
+    if gate["met"]:
+        add(f"The gate is met by the letter of the rule with {spare} season(s) to spare: a different sign in {spare + 1} season(s) would have dropped T2. Read it together with the per-season gains below.")
     add(f"Total head used by the joint model: **{res['total_head']}**.\n")
+
+    add("### 2a. The T1 winner against each baseline, and season by season\n")
+    vs = res["total_t1_vs_baselines"]
+    add(table([{"baseline": f"{b}{' (best, pre-declared yardstick)' if b == res['best_total_baseline'] else ''}", "RMSE baseline": v["rmse_base"], "RMSE T1 winner": v["rmse_cand"], "MSE gain": v["mse_gain"],
+                "CI low": v["mse_gain_ci_low"], "CI high": v["mse_gain_ci_high"], "seasons improved %": 100 * v["season_share_improved"]} for b, v in vs.items()], nd=4))
+    seas = sorted(next(iter(vs.values()))["per_season_mse_gain"])
+    rows = []
+    for b, v in vs.items():
+        ti = v["season_t_interval"]
+        rows.append({"baseline": b, **{str(k): v["per_season_mse_gain"][k] for k in seas}, "mean": ti["mean"], "season-level 95% t: low": ti["ci_low"], "high": ti["ci_high"]})
+    add("Mean squared-error gain of the T1 winner (positive = T1 closer), by tune season, with the Student-t interval over the seasons (the seasons as the units; the game-level CI above asks a different question):\n")
+    add(table(rows, nd=2))
+    fl = res["t1_grid_flatness"]
+    add(f"Grid flatness: the runner-up is {_f(fl['gap_to_second_rmse'], 4)} RMSE behind the winner; {fl['n_within_0p01_rmse']} of {fl['n_configs']} configurations are within 0.01 RMSE of the winner; "
+        f"{fl['n_beating_best_baseline']} of {fl['n_configs']} beat {res['best_total_baseline']}. The winner is therefore one of many nearly equivalent configurations, and the choice among them carries little information.\n")
+
+    add("### 2b. How much of the gain survives choosing the configuration on other seasons\n")
+    so = res["selection_optimism"]
+    add("The tune gain above is for a configuration chosen on the same seasons it is scored on. Here the configuration is chosen WITHOUT the season it is scored on: leave-one-season-out "
+        "(pick the lowest-MSE configuration on the other tune seasons) and forward-chained (pick on earlier seasons only, at least two). All forecasts are already out of sample by cutoff; "
+        "this is a diagnostic added after the independent review, it changes no selection, and the 'in-sample' column is the winner's gain on the same games.\n")
+    rows = []
+    for scheme, label in (("loso", "leave-one-season-out"), ("forward", "forward-chained")):
+        if scheme not in so:
+            continue
+        for b, v in so[scheme]["vs"].items():
+            rows.append({"scheme": label, "baseline": b, "games": so[scheme]["n"], "in-sample gain, same games": v["in_sample_mse_gain_same_games"], "selected-out-of-season gain": v["selected_mse_gain"],
+                         "CI low": v["ci_low"], "CI high": v["ci_high"], "seasons improved %": 100 * v["season_share_improved"]})
+    add(table(rows, nd=3))
+    for scheme, label in (("loso", "leave-one-season-out"), ("forward", "forward-chained")):
+        if scheme in so:
+            add(f"- {label} picks (held-out season: half-life/carry/lambda): " + ", ".join(f"{k}: {_short(v)}" for k, v in so[scheme]["picks"].items()))
+    add("")
 
     add("## 3. Home and away points\n")
     for side in ("home", "away"):
@@ -149,6 +201,9 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     if "var_rt_by_predicted_total_tercile" in dep:
         add("Residual variance by predicted-total tercile:\n")
         add(table(dep["var_rt_by_predicted_total_tercile"]))
+        tv = dep["var_rt_by_predicted_total_tercile"]
+        add(f"Variance of the total's residual in the top tercile of predicted totals over the bottom tercile: {_f(tv[-1]['var_rt'] / tv[0]['var_rt'], 2)}. Both families use ONE residual spread for every game, "
+            "so any dependence of the spread on the predicted total shows up as under-coverage in one tercile and over-coverage in another; the report does not model it.\n")
     if "var_by_week_bucket" in dep:
         add("Residual variance by weeks into the season:\n")
         add(table(dep["var_by_week_bucket"]))
@@ -157,9 +212,13 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     pit_rows = []
     for f in d["pit"]:
         for w, v in d["pit"][f].items():
-            pit_rows.append({"family": f, "target": w, **{f"{k + 1}": x for k, x in enumerate(v["hist"])}, "max |dev| (SE)": v["max_abs_dev_se"]})
+            pit_rows.append({"family": f, "target": w, **{f"{k + 1}": x for k, x in enumerate(v["hist"])}, "max |dev| (SE)": v["max_abs_dev_se"], "chi-square (9 df)": v["chi2"],
+                             "non-flat at 5%": "yes" if v["chi2"] > v["chi2_crit_5pct"] else "no"})
     add(table(pit_rows, nd=3))
-    add("Scores are integers and the forecasts continuous (the empirical CDF is a step function), so mild deviations from flat at the ends are expected; the SE column assumes independent games.\n")
+    crit = next(iter(next(iter(d["pit"].values())).values()))["chi2_crit_5pct"]
+    add(f"The chi-square column tests the whole histogram against flat (5% critical value {_f(crit, 2)} with 9 degrees of freedom; independent games assumed, so it is somewhat optimistic). "
+        "Integer scores and the step-function empirical CDF can distort the outermost deciles but not an alternating pattern across the middle ones; a 'yes' is a calibration finding to be "
+        "read alongside the coverage table, not explained away.\n")
     add("### Against the baselines on equal terms (plan section 7): same families, same kind of out-of-sample residual pool\n")
     et_rows = []
     for name, fams in res["equal_terms"].items():
@@ -181,43 +240,80 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     add(table(rows, nd=4))
     lo, hi = (float(x) for x in meta.get("temperature_band", (0.9, 1.1)))
     sl = wp["gaussian"]["calibration"]["slope"]
-    add(f"Temperature rule: a scalar temperature is allowed only if the tune slope is outside [{lo}, {hi}]; the Gaussian-family slope is {_f(sl, 3)} -> **{'temperature NOT needed' if lo <= sl <= hi else 'outside the band: a temperature would be needed and documented as a deviation'}**.\n")
+    add(f"Temperature rule: a scalar temperature is allowed only if the tune slope is outside [{lo}, {hi}]; the Gaussian-family slope is {_f(sl, 3)} -> **{'temperature NOT needed' if lo <= sl <= hi else 'outside the band: a temperature would be needed and documented as a deviation'}**.")
+    ci = wp["gaussian"].get("calibration_ci")
+    if ci:
+        edge = min(sl - lo, hi - sl)
+        add(f"The point estimate is {_f(abs(edge), 3)} {'inside' if edge >= 0 else 'outside'} the nearest edge of the band; its 95% cluster-bootstrap interval is {_f(ci['slope_ci_low'], 3)} to {_f(ci['slope_ci_high'], 3)}, "
+            f"which {'lies inside' if lo <= ci['slope_ci_low'] and ci['slope_ci_high'] <= hi else 'extends beyond'} the band. The rule is applied to the point estimate as pre-declared; the interval says how little that settles.\n")
 
     if mk is not None:
         add("## 6. Market, descriptive upper bound (never used for selection)\n")
         add(f"Lines exist for {mk['n_games_with_lines']} of {mk['n_tune_games']} tune games; the market's capture time is unknown (likely closer to kickoff than the 90-minute model cutoff), so it is a context benchmark. "
             "Positive gain = the model's squared error is lower.\n")
-        add(table([{"target": k, "n": v["n"], "RMSE model": v["rmse_model"], "RMSE market": v["rmse_market"], "MSE gain (model - market)": v["mse_gain_model_vs_market"], "CI low": v["ci_low"], "CI high": v["ci_high"]}
+        add(table([{"target": k, "n": v["n"], "RMSE model": v["rmse_model"], "RMSE market": v["rmse_market"], "market MSE minus model MSE (positive = model better)": v["mse_gain_model_vs_market"], "CI low": v["ci_low"], "CI high": v["ci_high"]}
                    for k, v in mk.items() if isinstance(v, dict) and "rmse_model" in v], nd=3))
         if "win_probability" in mk:
             w = mk["win_probability"]
             add(f"Win probability log loss on {w['n']} games: model {_f(w['logloss_model'], 4)}, de-vigged market {_f(w['logloss_market_devigged'], 4)}.\n")
 
     pl = res["placebo"]
-    add("## 7. Shuffled-outcome placebo\n")
-    add(f"Each placebo permutes (home score, away score) pairs within season, seeded. Margin: B0 is refitted on the permuted labels ({pl['n']} permutations). Totals: the T1 winner and the best baseline are "
-        f"REBUILT from the permuted history (ratings, baselines and outcomes all from permuted results; {pl['n_total']} permutations). Margin: a constant is optimal when nothing predicts the result, so B0's placebo gain is at or below zero and a real gain must clear it. "
-        "Totals: the placebo null is NOT zero. On shuffled results a more heavily regularised head beats a less regularised one (a strongly shrunk T1 against a baseline that carries team deviations), "
-        "so the real T1-against-baseline gain is to be read against the placebo distribution, and a real gain at or below the placebo's is explained by regularisation alone, never by team information. "
-        "This is a SANITY AND LEAK CHECK, not a significance test: the T1 winner and the best baseline are held fixed (no re-selection over the 24 configurations inside a placebo), so the share of placebos at or above the real gain is not a p-value.\n")
-    add(table([{"comparison": k, "real MSE gain": v["real_mse_gain"], "placebo mean": v["placebo_mean"], "placebo 95th pct": v["placebo_p95"], "placebo max": v["placebo_max"], "share of placebos >= real": v["share_placebo_ge_real"]}
-               for k, v in pl.items() if isinstance(v, dict)], nd=4))
+    add("## 7. Shuffled-outcome placebos\n")
+    add(f"Each placebo permutes (home score, away score) pairs within season, seeded. **Margin** ({pl['n']} permutations): B0 is refitted on the permuted labels and compared with the constant, which is optimal when nothing "
+        "predicts the result, so B0's placebo gain is at or below zero and a real gain must clear it. "
+        f"**Totals** ({pl['n_total']} permutations): from each permuted history everything is REBUILT once (ratings, all {res['t1_grid_flatness']['n_configs']} T1 configurations, the baselines and the outcomes) and two nulls are read from it. "
+        "*Fixed components*: the real winner configuration against a baseline, as in the first version of this study. *Re-selection*: the configuration among the grid and the baseline among Bt0/Bt1/Bt2 are chosen AGAIN "
+        "inside the permutation and the statistic is (best baseline MSE) minus (best configuration MSE): the null that matches how the real winner and yardstick were found. "
+        "The totals null is NOT zero: on shuffled results a more heavily regularised head beats a less regularised one (a strongly shrunk T1 against baselines that carry team deviations), and the best of 24 configurations "
+        "beats a fixed baseline by chance. A real gain is therefore read against these distributions; a gain inside them is explained by regularisation and selection, a gain beyond them is not. "
+        "These are reference distributions and leak checks, not significance tests: a share of 0 means 'below 1/N', permutations are not exchangeable in every respect, and the T1 grid and baselines are a small family.\n")
+    names = {"margin_B0_vs_Bm0": "margin: B0 vs Bm0 (B0 refitted)", "total_T1_vs_best_baseline": f"totals: winner vs {res['best_total_baseline']}, components fixed"}
+    rows = []
+    for k, v in pl.items():
+        if not isinstance(v, dict):
+            continue
+        label = names.get(k) or (f"totals: winner vs {k.rsplit('_', 1)[-1]}, components fixed" if k.startswith("total_T1_vs_") else "totals: best of grid vs best baseline, RE-SELECTED in each permutation")
+        rows.append({"comparison": label, "real MSE gain": v["real_mse_gain"], "placebo mean": v["placebo_mean"], "placebo 95th pct": v["placebo_p95"], "placebo max": v["placebo_max"],
+                     "share of placebos >= real": v["share_placebo_ge_real"], "share passing the T2 gate": v.get("gate_pass_share")})
+    add(table(rows, nd=3))
+    rs = pl["total_reselect"]
+    add(f"Under re-selection the best total baseline was {', '.join(f'{b} in {n}' for b, n in rs['best_baseline_counts'].items())} of {pl['n_total']} permutations. "
+        f"The share of placebos that pass the T2 gate (point estimate favourable AND at least {need_n} of {n_seas} seasons improved) is the chance of the gate being met by luck with nothing to find: "
+        f"{_f(100 * rs['gate_pass_share'], 1)}% when the configuration and baseline are re-selected, {_f(100 * pl['total_T1_vs_best_baseline']['gate_pass_share'], 1)}% with the components fixed "
+        "(the latter is uninformative about this study because the fixed shrunk winner beats the less-shrunk baseline on almost any shuffled data).\n")
 
     add("## 8. Pre-declared definitions the owner may overrule before confirm is touched\n")
     add("All were committed (`config/phase3.toml`, `docs/PHASE3_PLAN.md`; the git history dates each) before any tune number existed, including the pre-scoring amendments listed in plan 7.1: the Gaussian is centred at mu plus the pool mean with pool covariance (ddof 1); "
         "win probability uses the integer-lattice continuity correction; energy score in unscaled points (Gaussian: 64000 antithetic whitened draws and the exact pair term); empirical joint region by Mahalanobis distance of pool pairs; "
         "baselines Bm0/Bt0/Bh0/Ba0 from 1999, Bt1 trailing three seasons, Bt2/Bh1/Ba1 shrink n/(n+8) with the 36-hour availability rule; T1 read out directly (no recalibration layer), max_seasons_back 4; "
         "total head = T1 only if its tune RMSE is below the best baseline's; placebo = within-season pair permutation.\n")
+    add("Added after the independent review of the first version of this report and before any confirm scoring, as diagnostics only (none changes a selection, a gate or a number that existed): the winner against every "
+        "total baseline, per-season gains and the Student-t interval over seasons (section 2a), season-held-out selection (2b), the grid-flatness counts, the re-selection placebo and the T2-gate pass shares (section 7), "
+        "the calibration-slope interval, the PIT chi-square column and the tercile variance ratio. They re-use the forecasts the study had already produced and add no model variant.\n")
     add("## 9. Caveats stated plainly\n")
     for c in meta.get("caveats", []):
         add(f"- {c}")
     add("")
     add("## 10. What the owner decides at G3\n")
-    add("Whether to open the confirm window (`g3_cleared = true`), after which each of the six K3 comparisons may be scored once. The T1 winner configuration is committed in `config/phase3.toml` before that.\n")
-    add("**Design question for the owner (the rule was NOT changed by this study).** The pre-declared J3 gate asks that the dependence-preserving joint score be no worse, as a POINT ESTIMATE, than the "
-        "independent-marginals comparator. If M and T are in truth independent, a correct joint model has an expected gain of zero, so the gate then fails about half the time by chance alone "
-        "(a synthetic check with independent residuals gave a small negative gain with a confidence interval below zero and 0% of seasons improved). Options: keep the rule as written, "
-        "adopt a stated non-inferiority margin, or make J3 report-only. The owner decides before confirm; this report only flags it.\n")
+    add("Whether to open the confirm window (`g3_cleared = true`), after which each of the six K3 comparisons may be scored once. The T1 winner configuration is committed in `config/phase3.toml` before that. "
+        "Three items below are design questions this study surfaced; the pre-declared rules were NOT changed by it.\n")
+    if gate["met"]:
+        add(f"**1. The T2 gate was met by the letter only.** {imp_n} of {n_seas} seasons improved against a requirement of {need_n}; the per-season gains (2a), the season-held-out selection (2b) and the re-selection placebo (section 7) "
+            "are the evidence on how much that is worth. Under the plan the drives table (S6) follows only if T2's gate is met; whether to proceed on this evidence is the owner's call.\n")
+    else:
+        add("**1. The T2 gate was not met**: T2 is dropped as pre-declared.\n")
+    gj1 = all(v["pooled_ok"] and v["seasons_ok"] for w in ("home", "away") for v in d["j1"]["gaussian"][w].values())
+    ej1 = all(v["pooled_ok"] and v["seasons_ok"] for w in ("home", "away") for v in d["j1"]["empirical"][w].values())
+    if not gj1:
+        add(f"**2. The default family fails J1 on tune, and the adoption rule cannot replace it.** Under the pre-declared rules home/away intervals and joint probabilities are released only if J1-J4 pass; the Gaussian family "
+            f"{'fails' if not gj1 else 'passes'} J1 here and the empirical family {'passes' if ej1 else 'also fails'}. The empirical family is adopted only for a >= {_f(100 * ad_rel(res), 1)}% energy-score reduction on tune AND confirm "
+            f"(tune: {_f(100 * ev['relative_energy_reduction'], 2)}%), so unless confirm changes the picture H/A/joint outputs stay withheld for the default family. Whether the adoption rule should also weigh coverage "
+            "and PIT calibration, not the energy score alone, is a design question; it must be answered before confirm is scored, not after.\n")
+    add("**3. The J3 gate carries almost no information at this size of dependence.** "
+        f"J3 asks that the dependence-preserving joint score be no worse, as a POINT ESTIMATE, than the independent-marginals comparator. The measured corr(r_M, r_T) is {_f(dep['corr_pearson']['value'], 3)}, "
+        f"so keeping the dependence is worth about {_f(100 * j3['gaussian']['relative_gain'], 3)}% of the score while estimating a covariance adds noise: the sign of the point estimate is close to a coin flip and a tune 'pass' means little. "
+        "The independent reviewer's own simulation (NOT part of this repository and not reproduced here) put the pass rate at about 39% when the true correlation is 0, 82% at 0.045 and 98% at 0.10 for a sample of this size. "
+        "Options: keep the rule as written, adopt a stated non-inferiority margin, or make J3 report-only. The owner decides before confirm; this report only flags it.\n")
     return "\n".join(L)
 
 
@@ -239,7 +335,7 @@ def write_outputs(cfg: Config, res: dict, md: str, mk: dict | None, name: str = 
 CAVEATS = [
     "The T1 configuration was selected on these same tune seasons (24 configurations), so every tune-window number involving T1 is optimistic by construction; confirm is the clean test.",
     "The warm-up residual pool (2003-2008) and, for later tune seasons, the pool seasons inside the tune window use T1 with hyper-parameters chosen on the tune window: a mild selection effect on the family comparison, to be re-checked on confirm.",
-    "Totals are mostly noise: a model that beats the constant by a few hundredths of a point of RMSE is not a model with a demonstrable edge. The decision rests on confirm.",
+    "Totals: three layers of tune-window evidence are kept apart in sections 2a, 2b and 7 and should not be merged: the winner's gain over the constant-like baselines (Bt0, Bt1); its gain over the pre-declared best baseline (Bt2), which is small, rests on a thin season count and shrinks when the configuration is chosen on other seasons; and the placebo reference distributions. None of it is out-of-sample skill: confirm is the test.",
     "The empirical family does not reproduce key-number clumping (plan 7.1 item 12); expect no advantage from that source.",
     "Coverage z-scores assume independent games (the plan's J1/J2 rule); games within a week share weather and officiating, so the true standard errors are somewhat larger.",
     "The market's capture time is unknown; it is shown as an upper-bound context benchmark and played no part in any choice.",
@@ -247,23 +343,27 @@ CAVEATS = [
 
 
 def run_and_write(cfg: Config, p2, p3, *, n_placebo: int | None = None, n_placebo_total: int | None = None, draws: int | None = None, n_boot: int | None = None,
-                  out_name: str = "s5", inputs=None) -> dict:
+                  out_name: str = "s5", inputs=None, workers: int = 1) -> dict:
     """Run the tune study end to end, write the G3 report and results, count the variants, and mark the window use completed."""
     import uuid
 
     from ..provenance import git_info
     from . import phase3_splits as S
-    res = P.run_tune_study(cfg, p2, p3, n_placebo=n_placebo, n_placebo_total=n_placebo_total, draws=draws, n_boot=n_boot, inputs=inputs)
+    res = P.run_tune_study(cfg, p2, p3, n_placebo=n_placebo, n_placebo_total=n_placebo_total, draws=draws, n_boot=n_boot, inputs=inputs, workers=workers)
     tok = res["authorisation"]["tune_token"]
     inc = res["n_boot"]
     d = res["distribution"]
     mk = market_benchmark(cfg, tok, res["per_game"], d["win_probability"]["gaussian"], n_boot=inc, level=float(p3.raw["inference"]["ci_level"]))
     prior = P.total_variants(cfg)
-    n_var = sum(res["variants_counted"].values())
+    vp = P.variants_path(cfg)
+    already = vp.exists() and any(json.loads(ln).get("stage") == "s5_tune" and json.loads(ln).get("n_variants", 0) > 0 for ln in vp.read_text().splitlines() if ln.strip())
+    n_var = 0 if already else sum(res["variants_counted"].values())          # a re-run of the same study scores the same variants: counted once
     P.log_variants(cfg, {"kind": "phase3_tune_study", "stage": "s5_tune", "n_variants": n_var, "windows": ["tune"], "cumulative_before": prior,
-                         "note": "8 baselines (Bm0 Bt0 Bt1 Bt2 Bh0 Ba0 Bh1 Ba1), 24 T1 configurations, 2 distribution families, scored on the tune window; B0 margin head is frozen and counted in Phase 2"})
+                         "note": ("RE-RUN of the S5 study with diagnostics added after the independent review (per-season gains, season-held-out selection, re-selection placebo, calibration interval, "
+                                  "PIT chi-square); the same 34 variants and the same forecasts, none new on real data, so 0 are added" if already else
+                                  "8 baselines (Bm0 Bt0 Bt1 Bt2 Bh0 Ba0 Bh1 Ba1), 24 T1 configurations, 2 distribution families, scored on the tune window; B0 margin head is frozen and counted in Phase 2")})
     g = git_info(cfg.paths.root)
-    meta = {"git_commit": g["commit"], "git_dirty": g["dirty"], "config_hash": p3.hash(), "variants_total": prior + n_var, "caveats": CAVEATS,
+    meta = {"git_commit": g["commit"], "git_dirty": g["dirty"], "config_hash": p3.hash(), "variants_total": prior + n_var, "variants_rerun": already, "caveats": CAVEATS,
             "temperature_band": p3.raw["calibration"]["temperature_allowed_if_slope_outside"], "g3_cleared": p3.raw["gates"]["g3_cleared"]}
     md = render_tune_report(res, mk, meta)
     out = write_outputs(cfg, res, md, mk, out_name)

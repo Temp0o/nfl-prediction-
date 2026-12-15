@@ -19,7 +19,7 @@ from ..phase3_config import Phase3Cfg
 from . import distribution as D
 from . import phase3_splits as S
 from .bootstrap import mean_ci
-from .calibration import calibration_slope_intercept
+from .calibration import calibration_slope_ci, calibration_slope_intercept
 from .independent import product_energy_per_game
 from .metrics import brier_per_game, logloss_per_game
 from .multiplicity import season_improvement_share
@@ -70,15 +70,76 @@ def rmse_by_season(y, pred, season) -> dict:
     return {"rmse": float(np.sqrt(np.mean((y - p) ** 2))), "mae": float(np.mean(np.abs(y - p))), "n": int(len(y)), "per_season": per}
 
 
+_T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228}      # two-sided 95% Student t, by degrees of freedom
+
+
+def season_t_interval(per_season: dict) -> dict:
+    """Mean of the per-season gains and its 95% Student-t interval, treating the seasons as the units (k seasons, k-1 degrees of freedom; tabulated for k <= 11,
+    NaN beyond). A different question from the game-level cluster bootstrap: it asks whether the gain is typical ACROSS seasons."""
+    v = np.array([per_season[k] for k in sorted(per_season)], dtype=float)
+    k = len(v)
+    if k < 2 or (k - 1) not in _T975:
+        return {"mean": float(v.mean()) if k else float("nan"), "ci_low": float("nan"), "ci_high": float("nan"), "n_seasons": int(k)}
+    half = _T975[k - 1] * float(v.std(ddof=1)) / np.sqrt(k)
+    return {"mean": float(v.mean()), "ci_low": float(v.mean() - half), "ci_high": float(v.mean() + half), "n_seasons": int(k)}
+
+
 def paired_rmse_gain(y, base, cand, season, week, *, n_boot: int, level: float, seed: int) -> dict:
     """Candidate vs baseline on identical games. Positive `gain` = the candidate's mean squared error is lower. Also the paired cluster-bootstrap CI of the
-    squared-error difference, the share of seasons the candidate improved, and the RMSE of each."""
+    squared-error difference, the share of seasons the candidate improved, each season's own gain and the Student-t interval over seasons, and the RMSE of each."""
     y, b, c = (np.asarray(a, dtype=float) for a in (y, base, cand))
     sq_diff = (y - b) ** 2 - (y - c) ** 2                      # > 0 where the candidate is closer
     ci = mean_ci(sq_diff, _clusters(season, week), n_boot=n_boot, level=level, seed=seed)
+    sea = np.asarray(season)
+    per = {int(k): float(sq_diff[sea == k].mean()) for k in sorted(set(sea.tolist()))}
     return {"rmse_base": float(np.sqrt(np.mean((y - b) ** 2))), "rmse_cand": float(np.sqrt(np.mean((y - c) ** 2))),
             "mse_gain": ci["value"], "mse_gain_ci_low": ci["ci_low"], "mse_gain_ci_high": ci["ci_high"],
-            "season_share_improved": float(season_improvement_share(-sq_diff, np.asarray(season))), "n": int(len(y))}
+            "season_share_improved": float(season_improvement_share(-sq_diff, sea)), "per_season_mse_gain": per, "season_t_interval": season_t_interval(per), "n": int(len(y))}
+
+
+def selection_optimism(y, season, week, cands: dict, bases: dict, *, n_boot: int, level: float, seed: int, min_train_seasons: int = 2) -> dict:
+    """How much of a tune-window gain survives when the configuration is chosen WITHOUT the games it is scored on.
+
+    `cands` maps configuration -> its walk-forward forecast on every tune game (each is already out of sample by cutoff), `bases` maps baseline -> forecast, all aligned
+    with `y`. Two schemes: leave-one-season-out (for each season, pick the configuration with the lowest MSE on the OTHER seasons and score it on the held-out one) and
+    forward-chained (pick on the seasons BEFORE, with at least `min_train_seasons`, score on the next). Ties go to the earlier-listed configuration. The in-sample
+    gain on the same games is shown beside each, so the difference is the selection optimism."""
+    y = np.asarray(y, dtype=float)
+    sea, wk = np.asarray(season), np.asarray(week)
+    keys = list(cands)
+    P = {k: np.asarray(v, dtype=float) for k, v in cands.items()}
+    seasons = sorted(set(sea.tolist()))
+    in_sample_pick = min(keys, key=lambda k: (round(float(np.mean((y - P[k]) ** 2)), 9), keys.index(k)))
+
+    def pick(train: np.ndarray) -> str:
+        return min(keys, key=lambda k: (round(float(np.mean((y[train] - P[k][train]) ** 2)), 9), keys.index(k)))
+
+    out: dict = {"in_sample_pick": in_sample_pick}
+    for scheme in ("loso", "forward"):
+        picks, idx = {}, []
+        for i, s in enumerate(seasons):
+            test = sea == s
+            train = (sea != s) if scheme == "loso" else (sea < s)
+            if len(set(sea[train].tolist())) < (2 if scheme == "loso" else min_train_seasons):
+                continue
+            picks[int(s)] = pick(train)
+            idx.append(np.flatnonzero(test))
+        if not idx:
+            continue
+        rows = np.concatenate(idx)
+        chosen = np.concatenate([P[picks[int(sea[i[0]])]][i] for i in idx])
+        yy, ss, ww = y[rows], sea[rows], wk[rows]
+        blk: dict = {"picks": picks, "n": int(len(rows)), "seasons": sorted(picks), "vs": {}}
+        for j, (bn, bv) in enumerate(bases.items()):
+            b = np.asarray(bv, dtype=float)[rows]
+            held = (yy - b) ** 2 - (yy - chosen) ** 2
+            insm = (yy - b) ** 2 - (yy - P[in_sample_pick][rows]) ** 2
+            ci = mean_ci(held, _clusters(ss, ww), n_boot=n_boot, level=level, seed=seed + j)
+            blk["vs"][bn] = {"selected_mse_gain": ci["value"], "ci_low": ci["ci_low"], "ci_high": ci["ci_high"], "in_sample_mse_gain_same_games": float(insm.mean()),
+                             "season_share_improved": float(season_improvement_share(-held, ss)),
+                             "per_season_mse_gain": {int(k): float(held[ss == k].mean()) for k in sorted(set(ss.tolist()))}}
+        out[scheme] = blk
+    return out
 
 
 def pick_best_baseline(rmses: dict[str, float]) -> str:
@@ -107,12 +168,20 @@ def paired_gain(base_loss, cand_loss, season, week, *, n_boot: int, level: float
             "season_share_improved": float(season_improvement_share(-gain, np.asarray(season))), "n": int(len(gain))}
 
 
+_CHI2_CRIT_5 = {9: 16.919}      # 5% critical value of chi-square, by degrees of freedom (the ten-decile histogram has 9)
+
+
 def pit_summary(values, bins: int = 10) -> dict:
-    """The PIT histogram (share of values per bin; flat = 1/bins) and its largest distance from flat in binomial standard errors (independent games assumed)."""
+    """The PIT histogram (share of values per bin; flat = 1/bins), its largest distance from flat in binomial standard errors, and the chi-square statistic against flat
+    (bins-1 degrees of freedom; the 5% critical value is given for the ten-decile histogram). Independent games assumed."""
     v = np.asarray(values, dtype=float)
     h = D.pit_histogram(v, bins)
-    se = float(np.sqrt((1.0 / bins) * (1.0 - 1.0 / bins) / len(v)))
-    return {"hist": [float(x) for x in h], "max_abs_dev_se": float(np.max(np.abs(h - 1.0 / bins)) / se), "n": int(len(v))}
+    n = len(v)
+    se = float(np.sqrt((1.0 / bins) * (1.0 - 1.0 / bins) / n))
+    expected = n / bins
+    chi2 = float(np.sum((h * n - expected) ** 2 / expected))
+    return {"hist": [float(x) for x in h], "max_abs_dev_se": float(np.max(np.abs(h - 1.0 / bins)) / se), "chi2": chi2, "chi2_df": bins - 1,
+            "chi2_crit_5pct": _CHI2_CRIT_5.get(bins - 1, float("nan")), "n": int(n)}
 
 
 def pooled_marginal_crps(rows: pd.DataFrame, scored_seasons, start: int) -> pd.DataFrame:
@@ -268,7 +337,9 @@ def distribution_study(table: S.ResidualTable, scored: S.Phase3Scored, p3: Phase
         p = np.clip(pg[f]["p_home"].to_numpy(), 1e-6, 1 - 1e-6)
         ll = logloss_per_game(y_win[nt], p[nt])
         res["win_probability"][f] = {"game_id": base["game_id"].to_numpy(), "logloss": float(ll.mean()), "brier": float(brier_per_game(y_win[nt], p[nt]).mean()), "n": int(nt.sum()),
-                                     "calibration": calibration_slope_intercept(y_win[nt], p[nt]), "p": p, "y": y_win, "non_tie": nt}
+                                     "calibration": calibration_slope_intercept(y_win[nt], p[nt]),
+                                     "calibration_ci": calibration_slope_ci(y_win[nt], p[nt], groups[nt], n_boot=n_boot, level=level, seed=SEED + 13),
+                                     "p": p, "y": y_win, "non_tie": nt}
     return res
 
 
@@ -276,7 +347,7 @@ def adoption_check_tune(res: dict, p3: Phase3Cfg) -> dict:
     """Tune-stage reading of the section 6.3 adoption rule. The rule needs the tune AND the confirm window; this reports only what tune says (confirm is not touched)."""
     d = p3.raw["distribution"]
     ev = res["empirical_vs_gaussian"]
-    return {"relative_reduction": ev["relative_energy_reduction"], "meets_gain": bool(ev["relative_energy_reduction"] >= float(d["adoption_min_relative_gain"])),
+    return {"relative_reduction": ev["relative_energy_reduction"], "min_relative_gain": float(d["adoption_min_relative_gain"]), "meets_gain": bool(ev["relative_energy_reduction"] >= float(d["adoption_min_relative_gain"])),
             "season_share": ev["season_share_improved"], "meets_season_share": bool(ev["season_share_improved"] >= float(d["adoption_min_season_share"])),
             "crps_not_worse": bool(ev["crps_margin_diff"] >= 0 and ev["crps_total_diff"] >= 0),
             "coverage_not_worse": bool(ev["coverage_distance_empirical"] <= ev["coverage_distance_gaussian"]),
@@ -382,7 +453,7 @@ def _score_heads(y: pd.DataFrame, heads: dict[str, np.ndarray], tune_mask: np.nd
 
 
 def run_tune_study(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, inputs: TuneInputs | None = None, n_placebo: int | None = None, n_placebo_total: int | None = None,
-                   draws: int | None = None, n_boot: int | None = None) -> dict:
+                   draws: int | None = None, n_boot: int | None = None, workers: int = 1) -> dict:
     """The S5 study on the tune window (2009-2015) with warm-up pool seasons 2003-2008. Authorisation is logged BEFORE anything is scored. The confirm window,
     validation, contaminated and live seasons are never loaded."""
     from ..features import points_baselines as PB
@@ -461,11 +532,21 @@ def run_tune_study(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, inputs: TuneInp
     res["t1_winner"] = {k: (best[k].item() if hasattr(best[k], "item") else best[k]) for k in ("key", "half_life_days", "season_carry", "lam", "rmse")}
     res["t1_grid_edges"] = grid_edges(grid, best)
     win_key = str(best["key"])
-    win_spec = next(sp for sp in specs if spec_key(sp) == win_key)
     res["best_total_baseline"] = best_base_t
     res["total_t1_vs_best_baseline"] = paired_rmse_gain(yy("total"), yy(best_base_t), t1[win_key].loc[tune, "total"], yy("season"), yy("week"), n_boot=inc, level=level, seed=SEED + 1)
     g = res["total_t1_vs_best_baseline"]
-    gate, use_t1 = total_head_rule(g, float(p3.raw["inference"]["min_season_consistency"]))
+    need = float(p3.raw["inference"]["min_season_consistency"])
+    gate, use_t1 = total_head_rule(g, need)
+    # the winner against EVERY total baseline (the pre-declared comparison is the best one above; these show how the gain depends on which baseline is the yardstick)
+    res["total_t1_vs_baselines"] = {b: (g if b == best_base_t else paired_rmse_gain(yy("total"), yy(b), t1[win_key].loc[tune, "total"], yy("season"), yy("week"),
+                                                                                     n_boot=inc, level=level, seed=SEED + 70 + i))
+                                    for i, b in enumerate(tot_base)}
+    # how much of the tune gain survives when the configuration is chosen on other seasons (diagnostic only; nothing here changes the selection)
+    res["selection_optimism"] = selection_optimism(yy("total"), yy("season"), yy("week"), {k: v[tune] for k, v in tot_t1.items()}, {b: v[tune] for b, v in tot_base.items()},
+                                                   n_boot=inc, level=level, seed=SEED + 80)
+    srt = sorted(res["t1_grid_table"], key=lambda r: round(r["rmse"], 9))
+    res["t1_grid_flatness"] = {"n_configs": len(srt), "gap_to_second_rmse": float(srt[1]["rmse"] - srt[0]["rmse"]), "n_within_0p01_rmse": int(sum(r["rmse"] - srt[0]["rmse"] <= 0.01 for r in srt)),
+                               "n_beating_best_baseline": int(sum(r["rmse"] < res["total_baselines"][best_base_t]["rmse"] for r in srt))}
     res["t2_gate"] = gate
     res["total_head"] = win_key if use_t1 else best_base_t
     mu_t = t1[win_key]["total"].to_numpy() if use_t1 else d[best_base_t].to_numpy()
@@ -520,8 +601,10 @@ def run_tune_study(cfg: Config, p2: Phase2Cfg, p3: Phase3Cfg, *, inputs: TuneInp
                             "calibration": calibration_slope_intercept(cmp["y"].to_numpy(), cmp["p"].to_numpy())}
 
     # --- shuffled-outcome placebos (section 7.1, 13)
-    res["placebo"] = placebo_study(inp, d, tune_seasons, win_spec, best_base_t, real_margin_gain=res["margin_B0_vs_Bm0"]["mse_gain"], real_total_gain=g["mse_gain"],
-                                   n_margin=n_placebo, n_total=n_placebo_total)
+    res["placebo"] = placebo_study(inp, d, tune_seasons, specs, win_key, best_base_t, real_margin_gain=res["margin_B0_vs_Bm0"]["mse_gain"],
+                                   real_total_gains={b: v["mse_gain"] for b, v in res["total_t1_vs_baselines"].items()},
+                                   real_reselect=res["total_baselines"][best_base_t]["rmse"] ** 2 - res["t1_winner"]["rmse"] ** 2, need=need,
+                                   n_margin=n_placebo, n_total=n_placebo_total, workers=workers)
     res["per_game"] = d.assign(**{"mu_t": mu_t, "mu_h": mu_h, "mu_a": mu_a}).loc[tune].reset_index(drop=True)
     res["residual_table"] = table
     res["authorisation"] = {"tune_token": tok, "pool_token": pool_tok}
@@ -542,19 +625,43 @@ def permuted_context(ctx, seed: int):
     return dataclasses.replace(ctx, history=hist)
 
 
-def totals_placebo_gain(inp: TuneInputs, tune_seasons, spec, base_col: str, seed: int) -> float:
-    """Mean squared-error gain of the T1 winner over the best baseline on ONE permutation of the results: both heads are rebuilt from the permuted history and scored
-    against the permuted outcomes of the tune games."""
+def totals_placebo_draw(inp: TuneInputs, tune_seasons, specs: list, win_key: str, best_base: str, need: float, seed: int) -> dict:
+    """ONE permutation of the results, with everything rebuilt from the permuted history: all of `specs` (the T1 grid), the three total baselines and the tune labels.
+    Returns what the section 7 placebos need from that single rebuild:
+      fixed    mean squared-error gain of the real winner configuration over each baseline (Bt0, Bt1, Bt2), as in the original fixed-component placebo
+      fixed_gate    whether the winner would pass the T2 gate against `best_base` here (point estimate better AND improved >= `need` of the seasons)
+      reselect the gain of the best baseline MSE over the best CONFIGURATION'S MSE when the choice among the grid and among the baselines is made again on the permuted
+               data: the null for 'the best of 24 configurations beats the best of 3 baselines'
+      reselect_gate  the same, with the season-consistency leg."""
     from ..features import points_baselines as PB
     from ..features import team_points as TP
     ctx = permuted_context(inp.ctx, seed)
     tt = inp.targets[inp.targets["season"].isin(tune_seasons)].reset_index(drop=True)
     obs = TP.points_observations(ctx, inp.tidx)
-    t1 = TP.expected_points_table(obs, spec, tt, inp.tidx)["total"].to_numpy()
-    bl = PB.baseline_table(ctx, tt)[base_col].to_numpy()
+    bl = PB.baseline_table(ctx, tt)
     h = ctx.history.set_index("game_id").loc[tt["game_id"]]
     y = (h["home_score"] + h["away_score"]).to_numpy(dtype=float)
-    return float(np.mean((y - bl) ** 2 - (y - t1) ** 2))
+    sea = tt["season"].to_numpy()
+    cfg = {spec_key(sp): TP.expected_points_table(obs, sp, tt, inp.tidx)["total"].to_numpy() for sp in specs}
+    base = {b: bl[b].to_numpy() for b in ("Bt0", "Bt1", "Bt2")}
+    mse = lambda f: float(np.mean((y - f) ** 2))
+    cfg_mse = {k: mse(v) for k, v in cfg.items()}
+    base_mse = {k: mse(v) for k, v in base.items()}
+
+    def gate(cand, bs) -> bool:
+        diff = (y - bs) ** 2 - (y - cand) ** 2
+        return bool(np.mean(diff) > 0 and season_improvement_share(-diff, sea) >= need)
+
+    rk = min(cfg_mse, key=lambda k: (round(cfg_mse[k], 9), list(cfg_mse).index(k)))
+    rb = pick_best_baseline({k: np.sqrt(v) for k, v in base_mse.items()})
+    return {"fixed": {b: base_mse[b] - cfg_mse[win_key] for b in base}, "fixed_gate": gate(cfg[win_key], base[best_base]),
+            "reselect": base_mse[rb] - cfg_mse[rk], "reselect_config": rk, "reselect_base": rb, "reselect_gate": gate(cfg[rk], base[rb])}
+
+
+def totals_placebo_gain(inp: TuneInputs, tune_seasons, spec, base_col: str, seed: int) -> float:
+    """Mean squared-error gain of the T1 winner over ONE baseline on ONE permutation of the results (both rebuilt from the permuted history, scored against the permuted
+    outcomes of the tune games): the fixed-component placebo of `totals_placebo_draw` for a single configuration."""
+    return totals_placebo_draw(inp, tune_seasons, [spec], spec_key(spec), base_col, 0.0, seed)["fixed"][base_col]
 
 
 def margin_placebo_gain(frame: pd.DataFrame, base: pd.DataFrame, tune_seasons, seed: int) -> float:
@@ -572,9 +679,40 @@ def _placebo_summary(vals, real: float) -> dict:
             "share_placebo_ge_real": float(np.mean(v >= real)), "n": int(len(v))}
 
 
-def placebo_study(inp: TuneInputs, d: pd.DataFrame, tune_seasons, win_spec, best_base_t: str, *, real_margin_gain: float, real_total_gain: float,
-                  n_margin: int, n_total: int) -> dict:
-    """The tune-window placebos: B0 vs the constant on permuted labels, and the T1 winner vs the best total baseline with both REBUILT from permuted history."""
+_WORK: dict = {}      # set by `placebo_study` before it forks its workers, so each worker reads the large inputs from the parent instead of receiving a copy per task
+
+
+def _totals_draw_k(k: int) -> dict:
+    w = _WORK
+    return totals_placebo_draw(w["inp"], w["tune"], w["specs"], w["win_key"], w["best_base"], w["need"], SEED + 2000 + k)
+
+
+def placebo_study(inp: TuneInputs, d: pd.DataFrame, tune_seasons, specs: list, win_key: str, best_base_t: str, *, real_margin_gain: float, real_total_gains: dict,
+                  real_reselect: float, need: float, n_margin: int, n_total: int, workers: int = 1) -> dict:
+    """The tune-window placebos. Margin: B0 vs the constant on permuted labels. Totals: ONE rebuild of everything from each permuted history gives (i) the real T1 winner
+    against each baseline with the components held FIXED, and (ii) the same comparison with the configuration and the baseline RE-SELECTED inside the permutation, the null
+    that matches how the real winner was found. `workers` > 1 forks a pool; the permutations are independent and seeded, so the result does not depend on it."""
     pm = [margin_placebo_gain(inp.frame, d, tune_seasons, SEED + 1000 + k) for k in range(n_margin)]
-    pt = [totals_placebo_gain(inp, tune_seasons, win_spec, best_base_t, SEED + 2000 + k) for k in range(n_total)]
-    return {"n": n_margin, "n_total": n_total, "margin_B0_vs_Bm0": _placebo_summary(pm, real_margin_gain), "total_T1_vs_best_baseline": _placebo_summary(pt, real_total_gain)}
+    _WORK.update(inp=inp, tune=tune_seasons, specs=specs, win_key=win_key, best_base=best_base_t, need=need)
+    try:
+        if workers > 1:
+            import multiprocessing as mp
+            with mp.get_context("fork").Pool(int(workers)) as pool:
+                draws = pool.map(_totals_draw_k, range(n_total), chunksize=1)
+        else:
+            draws = [_totals_draw_k(k) for k in range(n_total)]
+    finally:
+        _WORK.clear()
+    out = {"n": n_margin, "n_total": n_total, "margin_B0_vs_Bm0": _placebo_summary(pm, real_margin_gain)}
+    for b, real in real_total_gains.items():
+        blk = _placebo_summary([x["fixed"][b] for x in draws], real)
+        if b == best_base_t:
+            blk["gate_pass_share"] = float(np.mean([x["fixed_gate"] for x in draws]))
+            out["total_T1_vs_best_baseline"] = blk
+        else:
+            out[f"total_T1_vs_{b}"] = blk
+    rs = _placebo_summary([x["reselect"] for x in draws], real_reselect)
+    rs["gate_pass_share"] = float(np.mean([x["reselect_gate"] for x in draws]))
+    rs["best_baseline_counts"] = {b: int(sum(x["reselect_base"] == b for x in draws)) for b in sorted({x["reselect_base"] for x in draws})}
+    out["total_reselect"] = rs
+    return out

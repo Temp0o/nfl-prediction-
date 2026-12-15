@@ -22,6 +22,7 @@ def register(sub) -> None:
                                           "The confirm window is never touched.")
     t.add_argument("--placebos", type=int, default=None, help="margin placebo permutations (default: config [placebo] margin_permutations)")
     t.add_argument("--placebos-total", type=int, default=None, help="totals placebo permutations (default: config [placebo] totals_permutations)")
+    t.add_argument("--workers", type=int, default=1, help="processes for the totals placebos (independent, seeded permutations: the result does not depend on it); set OPENBLAS_NUM_THREADS=1 when > 1")
     t.set_defaults(fn=cmd_tune_study)
 
 
@@ -78,6 +79,6 @@ def cmd_tune_study(a, cfg) -> int:
     from .evaluation import phase3_report as R
     from .features.config import load_phase2_config
     from .phase3_config import load_phase3_config
-    res = R.run_and_write(cfg, load_phase2_config(), load_phase3_config(), n_placebo=a.placebos, n_placebo_total=a.placebos_total)
+    res = R.run_and_write(cfg, load_phase2_config(), load_phase3_config(), n_placebo=a.placebos, n_placebo_total=a.placebos_total, workers=a.workers)
     print(f"tune study complete: report and results in {res['report_dir']} (run {res['run_id']}); the confirm window was not touched")
     return 0

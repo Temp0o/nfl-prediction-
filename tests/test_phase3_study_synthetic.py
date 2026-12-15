@@ -217,22 +217,26 @@ def test_a_nan_or_infinite_availability_time_is_refused_not_wrapped_around():
             P._known_ns(bad, "x")
 
 
-def test_the_margin_placebo_has_power_and_the_totals_placebo_is_wired_to_permuted_history(study):
+def test_the_margin_placebo_has_power_and_the_totals_placebos_are_wired_to_permuted_history(study):
     """Margin: B0 has planted skill and loses it on permuted labels. Totals: the placebo null is NOT zero (a strongly shrunk T1 beats a baseline that carries team
-    noise even on shuffled results, found by this very test), so the totals placebo is pinned by independent recomputation, not by a sign."""
+    noise even on shuffled results, found by this very test), so both totals placebos (components fixed, and configuration and baseline RE-SELECTED) are pinned by
+    independent recomputation from the permuted history, not by a sign."""
     env, inp, res = study
     pl = res["placebo"]
     m, t = pl["margin_B0_vs_Bm0"], pl["total_T1_vs_best_baseline"]
-    assert m["n"] == 3 and t["n"] == 3
+    assert m["n"] == 3 and t["n"] == 3 and pl["n_total"] == 3
     assert m["real_mse_gain"] > 1.0 and m["placebo_max"] < 0.5 * m["real_mse_gain"] and m["share_placebo_ge_real"] == 0.0
     assert m["real_mse_gain"] == pytest.approx(res["margin_B0_vs_Bm0"]["mse_gain"]) and t["real_mse_gain"] == pytest.approx(res["total_t1_vs_best_baseline"]["mse_gain"])
     assert m["placebo_max"] > m["placebo_mean"] and t["placebo_max"] > t["placebo_mean"]                         # the permutations differ from one another (a constant seed would make them equal)
-    # the totals placebo, recomputed here from the definition: permute the history's result pairs within season, rebuild BOTH heads and the outcomes from it
+    # the totals placebos, recomputed here from the definition: permute the history's result pairs within season, rebuild EVERY head and the outcomes from it
     from nflpred.evaluation import phase3_placebo as PL
     tune = res["tune_seasons"]
-    spec = next(sp for sp in P.t1_grid_specs(env.p3) if P.spec_key(sp) == res["total_head"])
+    specs = P.t1_grid_specs(env.p3)
+    win_key, best_b = res["t1_winner"]["key"], res["best_total_baseline"]
     tt = inp.targets[inp.targets["season"].isin(tune)].reset_index(drop=True)
-    gains = []
+    sea = tt["season"].to_numpy()
+    fixed = {b: [] for b in ("Bt0", "Bt1", "Bt2")}
+    resel, resel_base, resel_gate, fixed_gate = [], [], [], []
     for k in range(3):
         seed = P.SEED + 2000 + k
         h = inp.ctx.history.copy()
@@ -242,13 +246,57 @@ def test_the_margin_placebo_has_power_and_the_totals_placebo_is_wired_to_permute
         ctx = P.permuted_context(inp.ctx, seed)
         assert (ctx.history["score_available_at"].to_numpy() == inp.ctx.history["score_available_at"].to_numpy()).all()                       # times stay with the game slots
         obs = TP.points_observations(ctx, inp.tidx)
-        t1 = TP.expected_points_table(obs, spec, tt, inp.tidx)["total"].to_numpy()
-        bl = PB.baseline_table(ctx, tt)[res["best_total_baseline"]].to_numpy()
         y = perm.set_index("game_id").loc[tt["game_id"], "total"].to_numpy(dtype=float)
-        gains.append(float(np.mean((y - bl) ** 2 - (y - t1) ** 2)))
-        assert P.totals_placebo_gain(inp, tune, spec, res["best_total_baseline"], seed) == pytest.approx(gains[-1], rel=1e-9, abs=1e-9)
-    assert len(set(np.round(gains, 6))) == 3                                                                                                  # a different permutation each time
-    assert t["placebo_mean"] == pytest.approx(np.mean(gains)) and t["placebo_max"] == pytest.approx(max(gains)) and t["real_mse_gain"] != pytest.approx(t["placebo_mean"])
+        bl = PB.baseline_table(ctx, tt)
+        cfg = {P.spec_key(sp): TP.expected_points_table(obs, sp, tt, inp.tidx)["total"].to_numpy() for sp in specs}
+        cfg_mse = {kk: float(np.mean((y - v) ** 2)) for kk, v in cfg.items()}
+        base_mse = {b: float(np.mean((y - bl[b].to_numpy()) ** 2)) for b in fixed}
+        for b in fixed:
+            fixed[b].append(base_mse[b] - cfg_mse[win_key])
+        assert P.totals_placebo_gain(inp, tune, next(sp for sp in specs if P.spec_key(sp) == win_key), best_b, seed) == pytest.approx(base_mse[best_b] - cfg_mse[win_key], rel=1e-9, abs=1e-9)
+        rk, rb = min(cfg_mse, key=cfg_mse.get), min(base_mse, key=base_mse.get)
+        resel.append(base_mse[rb] - cfg_mse[rk])
+        resel_base.append(rb)
+
+        def passes(cand, bs):
+            diff = (y - bs) ** 2 - (y - cand) ** 2
+            return bool(diff.mean() > 0 and np.mean([diff[sea == s].mean() > 0 for s in tune]) >= 0.7)
+        fixed_gate.append(passes(cfg[win_key], bl[best_b].to_numpy()))
+        resel_gate.append(passes(cfg[rk], bl[rb].to_numpy()))
+    assert len(set(np.round(fixed[best_b], 6))) == 3 and len(set(np.round(resel, 6))) == 3                      # a different permutation each time
+    assert t["placebo_mean"] == pytest.approx(np.mean(fixed[best_b])) and t["placebo_max"] == pytest.approx(max(fixed[best_b])) and t["real_mse_gain"] != pytest.approx(t["placebo_mean"])
+    assert t["gate_pass_share"] == pytest.approx(np.mean(fixed_gate))
+    for b in ("Bt0", "Bt1", "Bt2"):
+        if b != best_b:
+            o = pl[f"total_T1_vs_{b}"]
+            assert o["placebo_mean"] == pytest.approx(np.mean(fixed[b])) and o["real_mse_gain"] == pytest.approx(res["total_t1_vs_baselines"][b]["mse_gain"])
+    rs = pl["total_reselect"]
+    assert rs["placebo_mean"] == pytest.approx(np.mean(resel)) and rs["placebo_max"] == pytest.approx(max(resel)) and rs["gate_pass_share"] == pytest.approx(np.mean(resel_gate))
+    assert rs["best_baseline_counts"] == {b: resel_base.count(b) for b in set(resel_base)}
+    assert rs["real_mse_gain"] == pytest.approx(res["total_baselines"][best_b]["rmse"] ** 2 - res["t1_winner"]["rmse"] ** 2)
+
+
+def test_the_placebo_study_does_not_depend_on_the_number_of_workers(study):
+    env, inp, res = study
+    specs = P.t1_grid_specs(env.p3)
+    kw = dict(real_margin_gain=1.0, real_total_gains={"Bt0": 0.5, "Bt1": 0.5, "Bt2": 0.5}, real_reselect=0.5, need=0.7, n_margin=1, n_total=3)
+    one = P.placebo_study(inp, res["per_game"], res["tune_seasons"], specs, res["t1_winner"]["key"], res["best_total_baseline"], workers=1, **kw)
+    two = P.placebo_study(inp, res["per_game"], res["tune_seasons"], specs, res["t1_winner"]["key"], res["best_total_baseline"], workers=2, **kw)
+
+    def flat(o, pre=""):
+        out = {}
+        for k, v in o.items():
+            out.update(flat(v, f"{pre}{k}.") if isinstance(v, dict) else {f"{pre}{k}": v})
+        return out
+    a, b = flat(one), flat(two)
+    assert a.keys() == b.keys()
+    for k in a:
+        if isinstance(a[k], float):
+            assert a[k] == pytest.approx(b[k], rel=1e-9, abs=1e-9), k
+        else:
+            assert a[k] == b[k], k
+    assert P._WORK == {}                                                                                      # the worker inputs are not left behind
+    assert one["total_reselect"]["n"] == 3
 
 
 def test_permuting_the_history_does_not_touch_the_real_context(study):
@@ -291,11 +339,14 @@ def test_the_report_renders_from_the_study_and_the_outputs_are_written(study, mo
     mk = R.market_benchmark(env.cfg, None, pg, res["distribution"]["win_probability"]["gaussian"], n_boot=50, level=0.95)
     meta = {"git_commit": None, "git_dirty": None, "config_hash": env.p3.hash(), "variants_total": 120, "caveats": R.CAVEATS, "temperature_band": (0.9, 1.1), "g3_cleared": False}
     md = R.render_tune_report(res, mk, meta)
-    for h in ("## 1. Margin", "## 2. Total", "## 3. Home and away", "## 4. Joint predictive distribution", "## 5. Win probability", "## 6. Market", "## 7. Shuffled-outcome placebo", "## 10.", "### PIT histograms", "### Against the baselines on equal terms"):
+    for h in ("## 1. Margin", "## 2. Total", "## 3. Home and away", "## 4. Joint predictive distribution", "## 5. Win probability", "## 6. Market", "## 7. Shuffled-outcome placebos", "## 10.", "### PIT histograms", "### Against the baselines on equal terms", "### 2a.", "### 2b.", "RE-SELECTED"):
         assert h in md
     assert "g3_cleared` is `False`" in md and "Sign convention" in md
     assert "**Home**:\n\n|" in md and "**Away**:\n\n|" in md                                      # the heading must not be glued onto the table header
-    assert "not a p-value" in md and "Design question for the owner" in md
+    assert "reference distributions and leak checks, not significance tests" in md and "J3 gate carries almost no information" in md
+    assert "met by the letter of the rule" in md or "T2 gate was not met" in md or "NOT MET" in md
+    assert "few hundredths" not in md and "explained by regularisation alone, never by team information" not in md      # the first version's overstatements are gone
+    assert "non-flat at 5%" in md and "Grid flatness" in md and "leave-one-season-out" in md and "forward-chained" in md
     out = R.write_outputs(env.cfg, res, md, mk, "synthetic_check")
     for f in ("tune_report.md", "tune_results.json", "tune_per_game.csv.gz"):
         assert (out / f).exists() and (out / f).stat().st_size > 100

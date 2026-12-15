@@ -314,3 +314,86 @@ def test_pit_summary_is_flat_for_uniform_values_and_flags_a_pile_up():
     assert len(flat["hist"]) == 10 and abs(sum(flat["hist"]) - 1.0) < 1e-12 and flat["max_abs_dev_se"] < 4.0
     pile = P.pit_summary(np.full(1000, 0.05))
     assert pile["hist"][0] == 1.0 and pile["max_abs_dev_se"] > 50.0
+
+
+def test_pit_summary_pins_the_chi_square_and_the_distance_of_an_EMPTY_bin_from_flat():
+    n = 9000
+    v = np.concatenate([np.full(1000, (k + 0.5) / 10.0) for k in range(9)])               # nine deciles hold 1000 each; the tenth is empty
+    r = P.pit_summary(v)
+    se = math.sqrt(0.1 * 0.9 / n)
+    assert r["hist"][9] == 0.0 and r["max_abs_dev_se"] == pytest.approx(0.1 / se)           # the largest miss is an EMPTY bin: a signed maximum would report 0.0111 / se
+    assert r["chi2"] == pytest.approx(1000.0) and r["chi2_df"] == 9 and r["chi2_crit_5pct"] == pytest.approx(16.919)
+    flat = P.pit_summary((np.arange(5000) + 0.5) / 5000.0)
+    assert flat["chi2"] == pytest.approx(0.0, abs=1e-9) and flat["max_abs_dev_se"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_j4_fails_on_the_upper_side_too_when_the_observed_covariance_is_far_below_the_implied_one(env):
+    t = synth_table(rho=0.2, seed=6)
+    df = t.df.copy()
+    scored = df["season"] >= 2009
+    df.loc[scored, "t"] = df.loc[scored, "mu_t"] + (df.loc[scored, "t"] - df.loc[scored, "mu_t"]) * 0.4      # scored totals far QUIETER than the pool says: observed cov(H, A) falls
+    low = study(S.ResidualTable(df), env)["j4"]
+    assert low["implied_cov_ha"] > low["ci_high"] and not low["inside"]
+
+
+def test_season_t_interval_is_the_student_t_interval_over_seasons():
+    per = dict(zip(range(2009, 2016), [7.69, 1.33, -0.43, 12.10, 1.21, 7.04, -1.77]))
+    r = P.season_t_interval(per)
+    v = np.array(list(per.values()))
+    half = 2.447 * v.std(ddof=1) / math.sqrt(7)
+    assert r["mean"] == pytest.approx(v.mean()) and r["ci_low"] == pytest.approx(v.mean() - half) and r["ci_high"] == pytest.approx(v.mean() + half) and r["n_seasons"] == 7
+    assert math.isnan(P.season_t_interval({2009: 1.0})["ci_low"]) and math.isnan(P.season_t_interval(dict.fromkeys(range(2000, 2020), 1.0))["ci_low"])    # outside the table: NaN, not a guess
+
+
+def test_paired_rmse_gain_reports_each_seasons_own_gain():
+    rng = np.random.default_rng(3)
+    season = np.repeat([2009, 2010, 2011], 30)
+    week = np.tile(np.arange(30), 3)
+    y = rng.normal(0, 10, 90)
+    base, cand = y + rng.normal(0, 3, 90), y + rng.normal(0, 2, 90)
+    g = P.paired_rmse_gain(y, base, cand, season, week, n_boot=50, level=0.95, seed=1)
+    for s in (2009, 2010, 2011):
+        m = season == s
+        assert g["per_season_mse_gain"][s] == pytest.approx(np.mean((y[m] - base[m]) ** 2 - (y[m] - cand[m]) ** 2))
+    assert np.mean(list(g["per_season_mse_gain"].values())) == pytest.approx(g["mse_gain"])           # equal-sized seasons: the mean of the seasons is the game-level mean
+    assert g["season_t_interval"]["n_seasons"] == 3
+
+
+def _brute_selection(y, season, cands, base, scheme, min_train=2):
+    seasons = sorted(set(season.tolist()))
+    keys = list(cands)
+    gains, picks = [], {}
+    for s in seasons:
+        train = (season != s) if scheme == "loso" else (season < s)
+        if len(set(season[train].tolist())) < (2 if scheme == "loso" else min_train):
+            continue
+        mse = {k: np.mean((y[train] - cands[k][train]) ** 2) for k in keys}
+        best = min(keys, key=lambda k: (round(float(mse[k]), 9), keys.index(k)))
+        picks[int(s)] = best
+        te = season == s
+        gains.append((y[te] - base[te]) ** 2 - (y[te] - cands[best][te]) ** 2)
+    return picks, float(np.concatenate(gains).mean()), [float(g.mean()) for g in gains]
+
+
+def test_selection_optimism_equals_a_brute_force_loop_and_a_truly_better_config_loses_nothing():
+    rng = np.random.default_rng(11)
+    season = np.repeat(np.arange(2009, 2016), 40)
+    week = np.tile(np.arange(40), 7)
+    y = rng.normal(45, 13, 280)
+    base = y + rng.normal(0, 4, 280)
+    cands = {f"c{i}": y + rng.normal(0, 4, 280) for i in range(6)}                          # six configurations with NO skill beyond the baseline's
+    r = P.selection_optimism(y, season, week, cands, {"b": base}, n_boot=50, level=0.95, seed=1)
+    for scheme in ("loso", "forward"):
+        picks, gain, per = _brute_selection(y, season, cands, base, scheme)
+        assert r[scheme]["picks"] == picks and r[scheme]["vs"]["b"]["selected_mse_gain"] == pytest.approx(gain)
+        assert r[scheme]["vs"]["b"]["season_share_improved"] == pytest.approx(np.mean([x > 0 for x in per]))
+    assert set(r["forward"]["picks"]) == set(range(2011, 2016)) and set(r["loso"]["picks"]) == set(range(2009, 2016))     # forward needs two earlier seasons
+    # picking among noise configurations on the SAME games can only look as good or better than picking on the other seasons (equal when every held-out season picks the in-sample winner)
+    assert r["loso"]["vs"]["b"]["in_sample_mse_gain_same_games"] >= r["loso"]["vs"]["b"]["selected_mse_gain"] - 1e-12
+    assert any(len(set(v["picks"].values())) > 1 for v in (r["loso"], r["forward"]))                # the scheme does re-select by season, so the brute-force equality above is not trivial
+    # one configuration that really is better in every season: it is picked everywhere, so nothing is lost to selection
+    cands["good"] = y + rng.normal(0, 1, 280)
+    r2 = P.selection_optimism(y, season, week, cands, {"b": base}, n_boot=50, level=0.95, seed=1)
+    assert set(r2["loso"]["picks"].values()) == {"good"} and r2["in_sample_pick"] == "good"
+    assert r2["loso"]["vs"]["b"]["selected_mse_gain"] == pytest.approx(r2["loso"]["vs"]["b"]["in_sample_mse_gain_same_games"])
+    assert r2["loso"]["vs"]["b"]["selected_mse_gain"] > 0

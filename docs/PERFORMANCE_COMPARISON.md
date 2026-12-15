@@ -18,6 +18,7 @@ Accuracy is straight-up winner accuracy. Log loss and Brier are for the home-win
 | Phase 3 joint model, margin head (pick = sign of the margin mean) | 66.0% (63.8-68.2) | 0.6216 (approximate) | 0.2165 | +0.2 pts (-0.3 to +0.7) | +0.0003 (-0.0009 to +0.0015) |
 | B0+F9 QB expected value (Phase 2 candidate, not kept) | 66.0% (63.8-68.2) | 0.6194 | 0.2155 | +0.2 pts (-0.6 to +0.9) | -0.0018 (-0.0034 to -0.0002) |
 | **B0+F1 score-margin ridge (the frozen shadow candidate)** | 65.6% (63.4-67.8) | **0.6184** | 0.2151 | -0.3 pts (-1.1 to +0.5) | **-0.0028 (-0.0050 to -0.0007)** |
+| R1 C1: B0+F1+F9 joint fit (pre-registered 2026-12-15; did NOT meet its rule) | 66.0% | 0.6172 | 0.2146 | +0.2 pts | -0.0040 (-0.0068 to -0.0013) |
 | **Market favourite (Vegas; benchmark only, closing line probably)** | **66.7%** | **0.6074** (1,852 games with a moneyline; B0 0.6209 on the same games) | 0.2101 | +0.8 pts (B0 minus market -0.8, CI -2.5 to +0.9; McNemar p 0.40) | about -0.0135 |
 
 Notes:
@@ -78,6 +79,7 @@ The legacy Elo-only model, the honest comparison point, was 64.3% on 2020-2026, 
 | The market's probabilities are better than B0's (log loss 0.6074 vs 0.6209) | **Verified on development data** |
 | F1 score-margin ridge improves log loss by about 0.003 | **Experimental**: individually significant on tune, not after the 10-comparison correction; frozen as the shadow model and judged only on post-freeze games |
 | F9 QB expected value improves log loss by about 0.002 | **Experimental**, same status; not carried forward |
+| F1 and F9 together (R1 C1) improve log loss by 0.004 over B0 | **Experimental, failed its pre-registered rule** against the frozen F1: -0.0012 (-0.0024 to +0.0000), Holm p 0.056, 6 of 7 seasons (`docs/research/PREREG_R1_COMBINED_2026-12-15.md`) |
 | Any model above beats B0 in accuracy | **Noise**: every accuracy difference is within ±1 point, and every interval contains 0 |
 | Any model reaches 65% on unseen games | **Not established**: no unseen sample has been scored |
 

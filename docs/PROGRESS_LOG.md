@@ -32,6 +32,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 - Backfilled W1-W3 (Phase 2 uses).
 - S5 tune authorisations: the first run, one interrupted re-run (container restart), and re-runs `4bda919c3dac` and `08073b1cfb46`. All are tune only.
 - Descriptive tune benchmarks (already-computed forecasts, no fitting, no selection): `71dd6637780b`, `d6783e674a95`, `75ab31e2714c` and `d36eb63ad5c3` (the before/after comparison).
+- R1 pre-registered tune experiment: `97b38c3b81dd` (2 new variants; cumulative 122).
 - No confirm, validation, contaminated or live use by Phase 3.
 - Variants counter: 120 (86 Phase 2 + 34 S5). Re-runs added 0.
 
@@ -56,6 +57,8 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | `8e10ba5` | Prospective test pins that the all-games primary carries no probability-based metric (2 mutants killed) |
 | `8b6883a` | Progress log: G3 closed out; agent B not spawned and why |
 | `5d56fe4` | Fixes from the review of the 65% code (rev6): one-sided alpha parameter, role check, retrospective never satisfies, pick'em agreement, t table; 10 mutants killed |
+| `97760bb` | Pre-registration R1 (F1+F9 combined; K = 2; rule fixed before the run) |
+| `5a75255` | R1 result (run `97b38c3b81dd`): neither candidate met the rule. C1 joint was -0.0012 vs the frozen F1, Holm p 0.056, 6/7 seasons, -0.0040 vs B0. Line stopped. Variants 122 |
 | `aaca33e` | Before/after comparison (`docs/PERFORMANCE_COMPARISON.md`, run `d36eb63ad5c3`); free data source assessment (`docs/research/DATA_SOURCES_ASSESSMENT_2026-12-15.md`) |
 
 ## Reviews
@@ -168,7 +171,7 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
   - The before/after comparison and the data-source assessment are done.
   - All commits are on `claude/serene-gauss-rviang`. `main` (`4388a70`) is untouched, and so are the ledgers (primary `2f273e22`, shadow `1ba23c22`).
 - **Tests:**
-  - 925 passed on `7976188`. A run on `aaca33e`, after the rev6 code fixes, is recorded under Next tasks when it finishes.
+  - 933 passed, 0 failed on `aaca33e`, which holds all package code (the later commits add only an experiment script and docs). Before that: 925 on `7976188`.
   - `baseline verify`: 28/28. The lockbox access log has 5 lines, unchanged.
 - **Performance (development data only; no unseen sample has been scored).** Tune 2009-2015, 1,866 games:
 
@@ -182,6 +185,7 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
 
   - Every accuracy difference is within noise.
   - The market's log-loss edge is real on these games.
+  - R1, pre-registered: B0+F1+F9 joint had log loss 0.6172, -0.0040 vs B0, but missed its rule against the frozen F1 (Holm p 0.056). Not proposed; the line is stopped.
 - **65%: not demonstrated, and no existing sample can demonstrate it** (`docs/EVALUATION_65_DESIGN.md`). It can be shown only by the pre-registered prospective evaluation from 2027, once the owner adopts it.
 - **Visual makeover: deferred**, because 65% is not demonstrated. There is no UI: this is a command-line tool and a library.
 - **Owner decisions pending:**

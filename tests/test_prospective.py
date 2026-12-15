@@ -60,7 +60,9 @@ def test_missing_entries_count_as_wrong_in_the_primary_figure_but_never_enter_lo
     cg = r["covered_games"]
     assert cg["n"] == int((covered & nt).sum()) and cg["label"] is None
     assert cg["accuracy"] > r["primary_all_games"]["accuracy"]                                   # the covered-only figure flatters; the primary does not
-    assert "logloss" not in r["primary_all_games"] and all("logloss" not in v for v in r["primary_all_games"]["by_season"].values())
+    prob_metrics = {"logloss", "brier", "calibration", "ece", "reliability", "by_confidence_band", "market", "comparisons"}
+    assert not prob_metrics & set(r["primary_all_games"])                                       # nothing computed from the invented 0/1 probabilities
+    assert all(not prob_metrics & set(v) for v in r["primary_all_games"]["by_season"].values())
     assert r["operationally_incomplete"] == (r["official_share"] < 0.9)
 
 

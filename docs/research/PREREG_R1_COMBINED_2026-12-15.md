@@ -46,3 +46,27 @@ Also run, as checks and not candidates:
 ## Script
 
 `experiments/phase3/r1/combined_groups.py` (written after this file and committed with its output).
+
+## Result (added after the run; run `97b38c3b81dd`, `experiments/phase3/r1/combined_groups.json`)
+
+- **Validity check passed.** B0, B0+F1 and B0+F9, re-walked from frames built only through 2015, reproduce the saved Phase 2 files to within 3e-16.
+- **Outcomes** (tune, 1,866 games; differences are candidate minus comparator; 95% cluster bootstrap):
+
+| model | log loss | accuracy | Brier | vs B0+F1 (frozen shadow) | seasons better than B0+F1 | one-sided p / Holm | vs B0 |
+|---|---|---|---|---|---|---|---|
+| B0 | 0.6213 | 65.9% | 0.2164 | +0.0028 (+0.0006 to +0.0049) | 1 of 7 | | 0 |
+| B0+F1 (comparator) | 0.6184 | 65.6% | 0.2151 | 0 | | | -0.0028 (-0.0050 to -0.0007) |
+| B0+F9 | 0.6194 | 66.0% | 0.2155 | +0.0010 (-0.0013 to +0.0034) | 2 of 7 | | -0.0018 (-0.0034 to -0.0003) |
+| **C1 joint B0+F1+F9** | **0.6172** | 66.0% | 0.2146 | **-0.0012 (-0.0024 to +0.0000)** | **6 of 7** | 0.028 / **0.056** | **-0.0040 (-0.0068 to -0.0013)** |
+| C2 logit blend | 0.6186 | 66.2% | 0.2152 | +0.0002 (-0.0010 to +0.0014) | 3 of 7 | 0.61 / 0.61 | -0.0027 (-0.0042 to -0.0012) |
+
+- **Decision under the pre-registered rule: neither candidate is promising.**
+  - C1 meets the season condition (6 of 7) but misses the Holm threshold: 0.056 against the required 0.05.
+  - C2 is no better than B0+F1.
+- As pre-registered, this line stops here. No further variant of C1 or C2 is run on tune.
+- **Reading (not a decision):**
+  - C1 is the lowest tune log loss of any model in this project: 0.0040 better than B0, and about 30% of B0's log-loss gap to the market (0.0135).
+  - It is still a tune-window result with selection optimism (F1 and F9 were picked on these games), and its edge over the already-frozen F1 is not established.
+  - Accuracy does not move: 66.0% against B0's 65.9%.
+  - The owner may still choose to register C1 as a 2027 prospective challenger, but the rule written before the run does not recommend it, and the lead does not override that rule.
+- **Variants:** 2 added (cumulative 122). Tune authorisation recorded in the window-use log; the lockbox access log is unchanged (5 lines).

@@ -2,12 +2,19 @@
 non-quarterback injury burden at the final cutoff add to the frozen shadow B0+F1? Family K = 1: candidate C = B0+F1+injury_burden.
 Comparator: B0+F1. Tune 2009-2015 only; frames are built through 2015, so no later season is loaded.
 
+Amendment A1 of the pre-registration (committed before authorisation, no outcome seen) adds: a tie tolerance (|season mean| < 1e-9 is a tie,
+never a win), rule (b) over 2011-2015 (C better in >= 4 of 5), a coverage guard checked before authorisation and on the walked frame, and an
+era diagnostic (per-fold coefficients of the value and missing-indicator columns; reported only, cannot change the decision).
+
 Validity checks, run BEFORE the tune window is authorised (a failure uses no window):
+  0. coverage guard on the feature (A1.3).
   1. per-game replay on the real reports: every report row of a 2009-2015 game that is known at or after that game's cutoff, or has no
      verifiable time, is added back with its content scrambled to the heaviest weight (Out, offensive line), together with a later
      at-cutoff copy of every usable row; the feature must not move. Negative control: the same scramble on rows known before the cutoff
      must move it.
   2. the Phase 2 harness (pit_check) on the real reports at three Saturdays T: invariance, replay (games after T deleted) and sensitivity.
+  3. every cutoff moved 54 hours earlier: the real rows known between the moved and the real cutoff, scrambled or deleted, must not move the
+     feature; the same scramble on rows known before the moved cutoff must.
 Then, after authorisation: B0 and B0+F1 walked from the same frames must reproduce the saved Phase 2 run files to 1e-9, else the run is void.
 Run: PYTHONPATH=. python experiments/phase3/r2/injury_burden.py
 """
@@ -48,6 +55,20 @@ LAST = 2015
 # Saturdays at noon UTC: that week's Wednesday-Friday reports are known before T and its Sunday games kick off after T, so the sensitivity
 # control has rows to scramble (on a Tuesday no report of an upcoming game exists yet and the control would be vacuous).
 REPLAY_T = ("2011-11-05 12:00", "2013-10-19 12:00", "2015-12-05 12:00")
+TIE_TOL = 1e-9
+RULE_B_SEASONS, RULE_B_MIN_WINS = (2011, 2012, 2013, 2014, 2015), 4
+COVERAGE_MIN = {2009: (0.0, 0.0), 2010: (0.95, 1.0)} | {s: (0.99, 1.0) for s in range(2011, 2016)}    # season -> (min, max) non-missing share
+
+
+def coverage(values: pd.DataFrame, season: pd.Series) -> dict:
+    """Non-missing share of each injury column per tune season. `values` and `season` share an index."""
+    return {int(s): {c: float(values.loc[season == s, c].notna().mean()) for c in COLUMNS} for s in sorted(COVERAGE_MIN)}
+
+
+def check_coverage(cov: dict, where: str) -> None:
+    bad = {s: v for s, v in cov.items() if not all(COVERAGE_MIN[s][0] <= x <= COVERAGE_MIN[s][1] for x in v.values())}
+    if bad:
+        raise SystemExit(f"VOID: injury coverage outside the pre-registered bounds ({where}): {bad}")
 
 
 def _ctx(dg, p2, cfg, injuries):
@@ -66,6 +87,9 @@ def replay_checks(cfg, p2, dg_all: pd.DataFrame, injuries: dict) -> dict:
     st, rows = st[st["game_id"].isin(keep)], rows[rows["game_id"].isin(keep)]
     base = injury_burden(_ctx(dg, p2, cfg, (st, rows)))
     out = {"n_games": int(len(base)), "n_sides_with_value": int(base.notna().sum().sum())}
+    season = dg.set_index("game_id")["season"].astype("int64").reindex(base.index)
+    out["coverage_all_games"] = coverage(base, season)
+    check_coverage(out["coverage_all_games"], "feature, all games, before authorisation")
 
     # 1. per-game: rows known at/after the game's own cutoff, or untimed, scrambled to the heaviest weight and added back
     raw = PregameData(cfg, load_data_cfg(cfg)).research_table("injury_report")
@@ -98,6 +122,47 @@ def replay_checks(cfg, p2, dg_all: pd.DataFrame, injuries: dict) -> dict:
         moved = pit_check.assert_harness_is_sensitive(dg, ["injury_burden"], "final", p2, cfg.asof, T, seed=i, injuries=(st, rows))
         harness[str(T.date())] = {"invariance_rows": n_inv, "replay_rows": n_rep, "sensitivity_moved": moved}
     out["harness"] = harness
+
+    # 3. every cutoff moved 54 hours earlier, on the real rows (which are known before the real cutoff)
+    H54 = pd.Timedelta(hours=54)
+    dg_e = dg.copy()
+    dg_e["cutoff_final_utc"] = dg_e["cutoff_final_utc"] - H54
+    early_base = injury_burden(_ctx(dg_e, p2, cfg, (st, rows)))
+    ce = dg_e[["game_id", "cutoff_final_utc"]].rename(columns={"cutoff_final_utc": "cut"})
+    r = rows.drop(columns=["cutoff_utc"], errors="ignore").merge(ce, on="game_id", validate="m:1")
+    after = (r["known_at"] >= r["cut"]).to_numpy()
+    r = r.drop(columns=["cut"])
+    scr = r.copy()
+    scr.loc[after, "report_status"], scr.loc[after, "position_group"] = "OUT", "OL"
+    unchanged_scr = _same(injury_burden(_ctx(dg_e, p2, cfg, (st, scr))), early_base)
+    unchanged_del = _same(injury_burden(_ctx(dg_e, p2, cfg, (st, r[~after]))), early_base)
+    neg = r.copy()
+    neg.loc[~after, "report_status"], neg.loc[~after, "position_group"] = "OUT", "OL"
+    moved_neg = not _same(injury_burden(_ctx(dg_e, p2, cfg, (st, neg))), early_base)
+    out["early_cutoff_54h"] = {"rows_between": int(after.sum()), "rows_before": int((~after).sum()), "scrambled_unchanged": unchanged_scr,
+                               "deleted_unchanged": unchanged_del, "negative_control_moved": moved_neg}
+    if not (unchanged_scr and unchanged_del and moved_neg and after.sum() > 0):
+        raise SystemExit(f"VOID: early-cutoff replay check failed: {out['early_cutoff_54h']}")
+    return out
+
+
+def era_diagnostic(df: pd.DataFrame, spec, walked: pd.DataFrame) -> dict:
+    """A1.4, reported only: refit C per fold exactly as the walk does (non-tie rows of earlier seasons), check the refit reproduces the walk's
+    predictions, and report the standardised coefficients of the value and missing-indicator columns. Uses no other model."""
+    d = df[df["tie"] == 0]
+    feats = list(spec.features)
+    out = {}
+    for s in sorted(walked["season"].unique()):
+        train, test = d[d["season"] < s], d[d["season"] == s]
+        m = spec.build()
+        m.fit(train[feats], train["home_win"])
+        w = walked[walked["season"] == s].set_index("game_id")["p"]
+        p = pd.Series(m.predict_proba(test[feats])[:, 1], index=test["game_id"].to_numpy()).reindex(w.index)
+        names = list(m[:-1].get_feature_names_out(feats))
+        coef = dict(zip(names, m[-1].coef_[0].tolist()))
+        out[int(s)] = {"reproduces_walk_max_abs_diff": float(np.max(np.abs(p.to_numpy() - w.to_numpy()))),
+                       "coef": {k: v for k, v in coef.items() if "inj_burden" in k}, "n_train_with_injury_values":
+                       int(train[list(COLUMNS)].notna().all(axis=1).sum())}
     return out
 
 
@@ -117,6 +182,9 @@ def main() -> dict:
     fn = P2S.make_frame_fn(cfg, p2, dg, tg, family, last_season=LAST, qb_game=qg, injuries=inj)
     df, fhash = fn("final", PHASE1_RULE)
     assert int(df["season"].max()) <= LAST
+    tune = df[(df["season"] >= 2009) & (df["tie"] == 0)].set_index("game_id")
+    cov_frame = coverage(tune[list(COLUMNS)], tune["season"].astype("int64"))
+    check_coverage(cov_frame, "walked frame, tune non-tie games")
     specs = {"B0": G.b0(), "B0+F1": G.with_groups("score_ridge"), CAND: G.with_groups("score_ridge", "injury_burden")}
     w = P2S.walk_models(df, specs, "tune", cfg, p2, "R2 (pre-registered) injury burden on the tune window", regression=False)
     preds = {k: v.sort_values("game_id").reset_index(drop=True) for k, v in w.cls.items()}
@@ -138,10 +206,8 @@ def main() -> dict:
     season = preds["B0"]["season"].to_numpy()
     groups = np.array([f"{a}-{b}" for a, b in zip(season, preds["B0"]["week"])])
     ll = {k: logloss_per_game(y, p) for k, p in probs.items()}
-    fr = df.set_index("game_id").loc[ids]
-    cover = {int(s): float(fr.loc[season == s, list(COLUMNS)].notna().all(axis=1).mean()) for s in sorted(set(season.tolist()))}
     out = {"run_id": run_id, "frame_hash": fhash, "n_games": int(len(y)), "reproduction_max_abs_diff": repro, "replay_checks": replay,
-           "share_of_games_with_both_sides_known": cover, "models": {}}
+           "coverage_walked_frame": cov_frame, "models": {}}
     for k, p in probs.items():
         cr = SU.model_pick_credit(y.astype(bool), p)
         vs_f1, vs_b0 = ll[k] - ll["B0+F1"], ll[k] - ll["B0"]
@@ -150,15 +216,21 @@ def main() -> dict:
              "calibration": calibration_slope_intercept(y, p),
              "minus_F1_logloss": mean_ci(vs_f1, groups, n_boot=N_BOOT, level=0.95, seed=SEED),
              "minus_B0_logloss": mean_ci(vs_b0, groups, n_boot=N_BOOT, level=0.95, seed=SEED + 1),
-             "minus_F1_per_season": per_season, "seasons_better_than_F1": int(sum(v < 0 for v in per_season.values()))}
+             "minus_F1_per_season": per_season}
         if k == CAND:
             boots = bootstrap_means(vs_f1, groups, N_BOOT, SEED)
-            m["season_share_better_than_F1"] = float(season_improvement_share(vs_f1, season))
+            m["season_wins"] = [s for s, v in per_season.items() if v < -TIE_TOL]
+            m["season_ties"] = [s for s, v in per_season.items() if abs(v) <= TIE_TOL]
+            m["season_losses"] = [s for s, v in per_season.items() if v > TIE_TOL]
+            m["rule_b_wins_2011_2015"] = int(sum(per_season[s] < -TIE_TOL for s in RULE_B_SEASONS))
+            m["season_share_better_than_F1_strict_reported_only"] = float(season_improvement_share(vs_f1, season))
             m["one_sided_p_vs_F1"] = float(np.mean(boots >= 0))
-            m["promising"] = bool(m["one_sided_p_vs_F1"] < 0.05 and m["seasons_better_than_F1"] >= 5)
+            m["promising"] = bool(m["one_sided_p_vs_F1"] < 0.05 and m["rule_b_wins_2011_2015"] >= RULE_B_MIN_WINS)
         out["models"][k] = m
     out["decision"] = {"promising": [CAND] if out["models"][CAND]["promising"] else [],
-                       "rule": "one-sided p of (C - B0+F1) < 0.05 AND C better than B0+F1 in >= 5 of 7 seasons (pre-registered, K = 1)"}
+                       "rule": "(a) one-sided p of (C - B0+F1) < 0.05 over all tune games AND (b) C better than B0+F1 (season mean < -1e-9) "
+                               "in >= 4 of the 5 seasons 2011-2015 (pre-registered K = 1; rule (b) and ties per amendment A1)"}
+    out["era_diagnostic_not_decisional"] = era_diagnostic(df, specs[CAND].classifier(), preds[CAND])
     before = P3S.total_variants(cfg)
     P3S.log_variants(cfg, {"kind": "r2_injury_burden", "stage": "r2", "n_variants": 1, "cumulative_before": before, "windows": ["tune"],
                            "note": "R2 pre-registered: B0+F1+injury_burden; B0 and B0+F1 re-walked only to check reproduction (0 new)",
@@ -176,5 +248,7 @@ if __name__ == "__main__":
     for k, m in o["models"].items():
         a, b = m["minus_F1_logloss"], m["minus_B0_logloss"]
         print(f"{k:24s} ll {m['logloss']:.4f} acc {m['accuracy']:.4f} | vs F1 {a['value']:+.4f} ({a['ci_low']:+.4f},{a['ci_high']:+.4f}) "
-              f"seasons {m['seasons_better_than_F1']} p1 {m.get('one_sided_p_vs_F1')} | vs B0 {b['value']:+.4f} ({b['ci_low']:+.4f},{b['ci_high']:+.4f})")
+              f"wins {m.get('season_wins')} ties {m.get('season_ties')} p1 {m.get('one_sided_p_vs_F1')} | vs B0 {b['value']:+.4f} ({b['ci_low']:+.4f},{b['ci_high']:+.4f})")
     print("decision", o["decision"])
+    for s, v in o["era_diagnostic_not_decisional"].items():
+        print("era diagnostic", s, v)

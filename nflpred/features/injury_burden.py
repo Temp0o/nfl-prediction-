@@ -49,7 +49,8 @@ def _burden_by_side(ctx: BuildContext) -> pd.DataFrame:
     r = r[r["known_at"].notna() & r["known_at_basis"].isin(ALLOWED_BASIS) & (r["known_at"] < r["cutoff_utc"])].copy()
     r["_sw"], r["_pw"] = _status_weight(r["report_status"]), _position_weight(r["position_group"])
     r["_w"] = r["_sw"] * r["_pw"]
-    # latest row per player; a tie on known_at is resolved order-independently (the smaller weight is kept)
+    # latest row per player; among rows given here, a tie on known_at keeps the smaller weight. On the real path `injuries_asof` has already
+    # kept one row per player (its own sort), so this rule is reached only by other callers; 2010-2015 has no such tie (review rev7).
     r = r.sort_values(["game_id", "team", "gsis_id", "known_at", "_w"], ascending=[True, True, True, True, False], kind="stable")
     r = r.drop_duplicates(["game_id", "team", "gsis_id"], keep="last")
     pos = r["position_group"].astype("string").str.strip().str.upper()

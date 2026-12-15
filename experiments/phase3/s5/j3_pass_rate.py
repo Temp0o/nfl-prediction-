@@ -2,7 +2,7 @@
 
 J3 passes when the dependence-preserving joint score beats the independent-marginals comparator as a point estimate. To first order the expected gain of
 using an estimated residual correlation c instead of 0, in a season whose residuals have correlation r, is proportional to c * (2r - c) (the second-order
-expansion of the bivariate-normal log score; the energy score has the same sign structure for small correlations). Here each replicate draws bivariate-normal
+expansion of the bivariate-normal log score). The real gate uses the energy score; that it has the same sign behaviour at small correlations is ASSUMED here, not shown. Here each replicate draws bivariate-normal
 residual pairs with true correlation rho for every season 2003-2015 (the real game counts), estimates c for each tune season S from the expanding pool
 2003..S-1 exactly as the study does, measures r on season S, and calls J3 a pass if sum_S n_S * c_S * (2 r_S - c_S) > 0.
 It is a MODEL of the gate's power, not a re-run of it. Run: PYTHONPATH=. python experiments/phase3/s5/j3_pass_rate.py

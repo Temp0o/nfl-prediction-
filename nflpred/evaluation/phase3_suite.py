@@ -687,25 +687,32 @@ def _placebo_summary(vals, real: float) -> dict:
 _WORK: dict = {}      # set by `placebo_study` before it forks its workers, so each worker reads the large inputs from the parent instead of receiving a copy per task
 
 
+def _pool_map(fn, items, workers: int, timeout_s: float) -> list:
+    """`fn` over `items`: in this process when workers <= 1, else in a forked pool that must finish within `timeout_s` seconds. A forked child of a
+    multi-threaded parent can deadlock (a BLAS thread pool, for example), so a hung pool raises multiprocessing.TimeoutError and is terminated instead of
+    waiting forever. Run with OPENBLAS_NUM_THREADS=1 (and OMP_NUM_THREADS=1) when workers > 1."""
+    items = list(items)
+    if workers <= 1:
+        return [fn(x) for x in items]
+    import multiprocessing as mp
+    with mp.get_context("fork").Pool(int(workers)) as pool:
+        return pool.map_async(fn, items, chunksize=1).get(timeout=timeout_s)
+
+
 def _totals_draw_k(k: int) -> dict:
     w = _WORK
     return totals_placebo_draw(w["inp"], w["tune"], w["specs"], w["win_key"], w["best_base"], w["need"], SEED + 2000 + k)
 
 
 def placebo_study(inp: TuneInputs, d: pd.DataFrame, tune_seasons, specs: list, win_key: str, best_base_t: str, *, real_margin_gain: float, real_total_gains: dict,
-                  real_reselect: float, need: float, n_margin: int, n_total: int, workers: int = 1) -> dict:
+                  real_reselect: float, need: float, n_margin: int, n_total: int, workers: int = 1, pool_timeout_s: float = 12 * 3600) -> dict:
     """The tune-window placebos. Margin: B0 vs the constant on permuted labels. Totals: ONE rebuild of everything from each permuted history gives (i) the real T1 winner
     against each baseline with the components held FIXED, and (ii) the same comparison with the configuration and the baseline RE-SELECTED inside the permutation, the null
     that matches how the real winner was found. `workers` > 1 forks a pool; the permutations are independent and seeded, so the result does not depend on it."""
     pm = [margin_placebo_gain(inp.frame, d, tune_seasons, SEED + 1000 + k) for k in range(n_margin)]
     _WORK.update(inp=inp, tune=tune_seasons, specs=specs, win_key=win_key, best_base=best_base_t, need=need)
     try:
-        if workers > 1:
-            import multiprocessing as mp
-            with mp.get_context("fork").Pool(int(workers)) as pool:
-                draws = pool.map(_totals_draw_k, range(n_total), chunksize=1)
-        else:
-            draws = [_totals_draw_k(k) for k in range(n_total)]
+        draws = _pool_map(_totals_draw_k, range(n_total), workers, pool_timeout_s)
     finally:
         _WORK.clear()
     out = {"n": n_margin, "n_total": n_total, "margin_B0_vs_Bm0": _placebo_summary(pm, real_margin_gain)}

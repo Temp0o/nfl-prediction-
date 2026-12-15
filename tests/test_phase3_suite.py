@@ -457,3 +457,17 @@ def test_the_placebo_summary_counts_a_tie_with_the_real_gain_as_reaching_it():
     s = P._placebo_summary([1.0, 2.0, 3.0, 3.0], 3.0)
     assert s["share_placebo_ge_real"] == 0.5 and s["placebo_max"] == 3.0 and s["n"] == 4 and s["placebo_mean"] == 2.25
     assert P._placebo_summary([1.0, 2.0], 2.0000001)["share_placebo_ge_real"] == 0.0
+
+
+def _sleepy(x):
+    import time
+    time.sleep(x)
+    return x
+
+
+def test_the_worker_pool_returns_in_order_and_a_hung_pool_times_out_instead_of_waiting_forever():
+    import multiprocessing as mp
+    assert P._pool_map(_sleepy, [0.0, 0.01, 0.0], 1, 1.0) == [0.0, 0.01, 0.0]
+    assert P._pool_map(_sleepy, [0.0, 0.01, 0.0], 2, 30.0) == [0.0, 0.01, 0.0]
+    with pytest.raises(mp.TimeoutError):
+        P._pool_map(_sleepy, [5.0, 5.0], 2, 0.5)

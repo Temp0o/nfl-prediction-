@@ -22,7 +22,7 @@ def register(sub) -> None:
                                           "The confirm window is never touched.")
     t.add_argument("--placebos", type=int, default=None, help="margin placebo permutations (default: config [placebo] margin_permutations)")
     t.add_argument("--placebos-total", type=int, default=None, help="totals placebo permutations (default: config [placebo] totals_permutations)")
-    t.add_argument("--workers", type=int, default=1, help="processes for the totals placebos (independent, seeded permutations: the result does not depend on it); set OPENBLAS_NUM_THREADS=1 when > 1")
+    t.add_argument("--workers", type=int, default=1, help="processes for the totals placebos (independent, seeded permutations: the result does not depend on it); set OPENBLAS_NUM_THREADS=1 when > 1; a pool that does not finish within 12 hours is stopped with an error")
     t.set_defaults(fn=cmd_tune_study)
     r = ps.add_parser("render-report", help="re-render the S5 tune report text from the saved tune_results.json: no scoring, no authorisation, reads nothing but the saved numbers")
     r.add_argument("--name", default="s5")

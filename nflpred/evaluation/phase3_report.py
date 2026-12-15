@@ -84,6 +84,8 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
         f"Variants counter (cumulative, Phase 2 + Phase 3): **{meta.get('variants_total')}**; this study scored {sum(res['variants_counted'].values())} (8 baselines, "
         f"{res['variants_counted']['t1_configs']} T1 configurations, 2 distribution families)"
         + ("; this is a re-run of the first S5 run with diagnostics added after the independent review, and the variants were counted once, at that first run.\n" if meta.get("variants_rerun") else ".\n"))
+    if meta.get("results_run_id"):
+        add(f"Numbers: run `{meta['results_run_id']}` (saved in `tune_results.json`); report text rendered by commit `{(meta.get('rendered_by_commit') or 'n/a')[:12]}`.\n")
     add(f"**This report is the input to G3. Nothing in the confirm window was scored by this study; `[gates] g3_cleared` is `{meta.get('g3_cleared')}` in the configuration this run read.** "
         "Sign convention for every paired comparison below: a positive gain means the first-named candidate has the LOWER mean squared error (or lower score) than the baseline it is compared with.\n")
 
@@ -132,8 +134,11 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     add("Mean squared-error gain of the T1 winner (positive = T1 closer), by tune season, with the Student-t interval over the seasons (the seasons as the units; the game-level CI above asks a different question):\n")
     add(table(rows, nd=2))
     fl = res["t1_grid_flatness"]
-    add(f"Grid flatness: the runner-up is {_f(fl['gap_to_second_rmse'], 4)} RMSE behind the winner; {fl['n_within_0p01_rmse']} of {fl['n_configs']} configurations are within 0.01 RMSE of the winner; "
-        f"{fl['n_beating_best_baseline']} of {fl['n_configs']} beat {res['best_total_baseline']}. The winner is therefore one of many nearly equivalent configurations, and the choice among them carries little information.\n")
+    near = fl["gap_to_second_rmse"] < 0.001
+    add(f"Grid flatness: the runner-up is {_f(fl['gap_to_second_rmse'], 4)} RMSE behind the winner; {fl['n_within_0p01_rmse']} of {fl['n_configs']} configurations (the winner included) are within 0.01 RMSE of it; "
+        f"{fl['n_beating_best_baseline']} of {fl['n_configs']} beat {res['best_total_baseline']}. "
+        + ("The winner and the runner-up are indistinguishable on tune, so the choice between them carries no information; " if near else "")
+        + f"{'most' if fl['n_beating_best_baseline'] > fl['n_configs'] // 2 else 'few'} of the grid beats the yardstick, so the gain over it does not hinge on one exact configuration, while how close the best configuration is to the next ones says how much the selection itself can be trusted.\n")
 
     add("### 2b. How much of the gain survives choosing the configuration on other seasons\n")
     so = res["selection_optimism"]
@@ -273,8 +278,10 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
         if not isinstance(v, dict):
             continue
         label = names.get(k) or (f"totals: winner vs {k.rsplit('_', 1)[-1]}, components fixed" if k.startswith("total_T1_vs_") else "totals: best of grid vs best baseline, RE-SELECTED in each permutation")
-        rows.append({"comparison": label, "real MSE gain": v["real_mse_gain"], "placebo mean": v["placebo_mean"], "placebo 95th pct": v["placebo_p95"], "placebo max": v["placebo_max"],
-                     "share of placebos >= real": v["share_placebo_ge_real"], "share passing the T2 gate": v.get("gate_pass_share")})
+        r = v["real_mse_gain"]
+        where = "above every placebo" if r > v["placebo_max"] else ("above the 95th percentile" if r > v["placebo_p95"] else "inside the placebo range")
+        rows.append({"comparison": label, "real MSE gain": r, "placebo mean": v["placebo_mean"], "placebo 95th pct": v["placebo_p95"], "placebo max": v["placebo_max"],
+                     "share of placebos >= real": v["share_placebo_ge_real"], "real gain is": where, "share passing the T2 gate": v.get("gate_pass_share")})
     add(table(rows, nd=3))
     rs = pl["total_reselect"]
     add(f"Under re-selection the best total baseline was {', '.join(f'{b} in {n}' for b, n in rs['best_baseline_counts'].items())} of {pl['n_total']} permutations. "
@@ -298,16 +305,20 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     add("Whether to open the confirm window (`g3_cleared = true`), after which each of the six K3 comparisons may be scored once. The T1 winner configuration is committed in `config/phase3.toml` before that. "
         "Three items below are design questions this study surfaced; the pre-declared rules were NOT changed by it.\n")
     if gate["met"]:
-        add(f"**1. The T2 gate was met by the letter only.** {imp_n} of {n_seas} seasons improved against a requirement of {need_n}; the per-season gains (2a), the season-held-out selection (2b) and the re-selection placebo (section 7) "
-            "are the evidence on how much that is worth. Under the plan the drives table (S6) follows only if T2's gate is met; whether to proceed on this evidence is the owner's call.\n")
+        so_b = so["loso"]["vs"][res["best_total_baseline"]]
+        rsl = pl["total_reselect"]
+        add(f"**1. The T2 gate was met by the letter only.** {imp_n} of {n_seas} seasons improved against a requirement of {need_n}, with {spare} to spare. The same configuration chosen without the scored season "
+            f"(leave-one-season-out, 2b) gains {_f(so_b['selected_mse_gain'], 2)} over {res['best_total_baseline']} (95% CI {_f(so_b['ci_low'], 2)} to {_f(so_b['ci_high'], 2)}; {_f(100 * so_b['season_share_improved'], 0)}% of seasons) "
+            f"against {_f(res['total_t1_vs_best_baseline']['mse_gain'], 2)} in sample. Against shuffled results, the best of the grid beat the best baseline by at least the real gain in {_f(100 * rsl['share_placebo_ge_real'], 1)}% of "
+            f"{pl['n_total']} permutations and the gate was met in {_f(100 * rsl['gate_pass_share'], 1)}% of them. Under the plan the drives table (S6) follows only if T2's gate is met; whether to proceed on this evidence is the owner's call.\n")
     else:
         add("**1. The T2 gate was not met**: T2 is dropped as pre-declared.\n")
     gj1 = all(v["pooled_ok"] and v["seasons_ok"] for w in ("home", "away") for v in d["j1"]["gaussian"][w].values())
     ej1 = all(v["pooled_ok"] and v["seasons_ok"] for w in ("home", "away") for v in d["j1"]["empirical"][w].values())
     if not gj1:
-        add(f"**2. The default family fails J1 on tune, and the adoption rule cannot replace it.** Under the pre-declared rules home/away intervals and joint probabilities are released only if J1-J4 pass; the Gaussian family "
+        add(f"**2. The default family fails J1 on tune{', and the adoption rule does not replace it' if not ad['meets_gain'] else ''}.** Under the pre-declared rules home/away intervals and joint probabilities are released only if J1-J4 pass; the Gaussian family "
             f"{'fails' if not gj1 else 'passes'} J1 here and the empirical family {'passes' if ej1 else 'also fails'}. The empirical family is adopted only for a >= {_f(100 * ad_rel(res), 1)}% energy-score reduction on tune AND confirm "
-            f"(tune: {_f(100 * ev['relative_energy_reduction'], 2)}%), so unless confirm changes the picture H/A/joint outputs stay withheld for the default family. Whether the adoption rule should also weigh coverage "
+            f"(tune: {_f(100 * ev['relative_energy_reduction'], 2)}%), so unless confirm changes the picture H/A/joint outputs stay withheld for the default family{'' if not ad['meets_gain'] else ' (the tune reading alone would meet the gain leg)'}. Whether the adoption rule should also weigh coverage "
             "and PIT calibration, not the energy score alone, is a design question; it must be answered before confirm is scored, not after.\n")
     add("**3. The J3 gate carries almost no information at this size of dependence.** "
         f"J3 asks that the dependence-preserving joint score be no worse, as a POINT ESTIMATE, than the independent-marginals comparator. The measured corr(r_M, r_T) is {_f(dep['corr_pearson']['value'], 3)}, "
@@ -317,7 +328,7 @@ def render_tune_report(res: dict, mk: dict | None, meta: dict) -> str:
     return "\n".join(L)
 
 
-def write_outputs(cfg: Config, res: dict, md: str, mk: dict | None, name: str = "s5") -> Path:
+def write_outputs(cfg: Config, res: dict, md: str, mk: dict | None, name: str = "s5", meta: dict | None = None) -> Path:
     out = cfg.paths.experiments / "phase3" / name
     out.mkdir(parents=True, exist_ok=True)
     (out / "tune_report.md").write_text(md)
@@ -327,7 +338,8 @@ def write_outputs(cfg: Config, res: dict, md: str, mk: dict | None, name: str = 
     dist.pop("base", None)
     dist["win_probability"] = {f: {k: v for k, v in w.items() if k not in ("p", "y", "non_tie", "game_id")} for f, w in dist["win_probability"].items()}
     slim["distribution"] = dist
-    (out / "tune_results.json").write_text(json.dumps(P.json_ready({"results": slim, "market": mk}), indent=1, sort_keys=True))
+    keep = {k: v for k, v in (meta or {}).items() if k != "caveats"}                 # the caveat list is code (CAVEATS), re-read at render time
+    (out / "tune_results.json").write_text(json.dumps(P.json_ready({"results": slim, "market": mk, "meta": keep}), indent=1))      # insertion order kept: the report's table order depends on it
     res["per_game"].drop(columns=[c for c in ("Bm0",) if False]).to_csv(out / "tune_per_game.csv.gz", index=False)
     return out
 
@@ -365,9 +377,26 @@ def run_and_write(cfg: Config, p2, p3, *, n_placebo: int | None = None, n_placeb
     g = git_info(cfg.paths.root)
     meta = {"git_commit": g["commit"], "git_dirty": g["dirty"], "config_hash": p3.hash(), "variants_total": prior + n_var, "variants_rerun": already, "caveats": CAVEATS,
             "temperature_band": p3.raw["calibration"]["temperature_allowed_if_slope_outside"], "g3_cleared": p3.raw["gates"]["g3_cleared"]}
-    md = render_tune_report(res, mk, meta)
-    out = write_outputs(cfg, res, md, mk, out_name)
     run_id = uuid.uuid4().hex[:12]
+    meta.update(results_run_id=run_id, rendered_by_commit=g["commit"])
+    md = render_tune_report(res, mk, meta)
+    out = write_outputs(cfg, res, md, mk, out_name, meta)
     S.record_completed(cfg, p3, window="tune", comparison=None, run_id=run_id)
     res["market"], res["report_dir"], res["run_id"] = mk, out, run_id
     return res
+
+
+def render_saved(cfg: Config, name: str = "s5", rendered_by_commit: str | None = None) -> Path:
+    """Re-render `tune_report.md` from the SAVED `tune_results.json` of a finished run: no scoring, no window authorisation, nothing is read but the saved numbers. Used when only the
+    report's text changes. The provenance of the numbers (run id, commit, config hash) comes from the saved `meta`; the commit that rendered the text is recorded beside it."""
+    from ..provenance import git_info
+    out = cfg.paths.experiments / "phase3" / name
+    saved = json.loads((out / "tune_results.json").read_text())
+    if not saved.get("meta"):
+        raise ValueError(f"{out / 'tune_results.json'} has no saved meta; it was written before the render-only path existed")
+    meta = {**saved["meta"], "caveats": CAVEATS, "rendered_by_commit": rendered_by_commit or git_info(cfg.paths.root)["commit"]}
+    md = render_tune_report(saved["results"], saved["market"], meta)
+    (out / "tune_report.md").write_text(md)
+    saved["meta"] = {k: v for k, v in meta.items() if k != "caveats"}
+    (out / "tune_results.json").write_text(json.dumps(saved, indent=1))
+    return out

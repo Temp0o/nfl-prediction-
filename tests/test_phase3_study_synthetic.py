@@ -347,7 +347,13 @@ def test_the_report_renders_from_the_study_and_the_outputs_are_written(study, mo
     assert "met by the letter of the rule" in md or "T2 gate was not met" in md or "NOT MET" in md
     assert "few hundredths" not in md and "explained by regularisation alone, never by team information" not in md      # the first version's overstatements are gone
     assert "non-flat at 5%" in md and "Grid flatness" in md and "leave-one-season-out" in md and "forward-chained" in md
-    out = R.write_outputs(env.cfg, res, md, mk, "synthetic_check")
+    meta["results_run_id"], meta["rendered_by_commit"] = "abc123def456", "0" * 40
+    md = R.render_tune_report(res, mk, meta)
+    out = R.write_outputs(env.cfg, res, md, mk, "synthetic_check", meta)
+    # the render-only path reproduces the report from the saved numbers alone, table order included (no scoring, no authorisation)
+    n_log = len(S.read_log(env.log_path))
+    assert R.render_saved(env.cfg, "synthetic_check", rendered_by_commit="0" * 40) == out and (out / "tune_report.md").read_text() == md
+    assert len(S.read_log(env.log_path)) == n_log
     for f in ("tune_report.md", "tune_results.json", "tune_per_game.csv.gz"):
         assert (out / f).exists() and (out / f).stat().st_size > 100
     j = json.loads((out / "tune_results.json").read_text())

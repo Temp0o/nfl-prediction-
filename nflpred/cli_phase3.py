@@ -24,6 +24,9 @@ def register(sub) -> None:
     t.add_argument("--placebos-total", type=int, default=None, help="totals placebo permutations (default: config [placebo] totals_permutations)")
     t.add_argument("--workers", type=int, default=1, help="processes for the totals placebos (independent, seeded permutations: the result does not depend on it); set OPENBLAS_NUM_THREADS=1 when > 1")
     t.set_defaults(fn=cmd_tune_study)
+    r = ps.add_parser("render-report", help="re-render the S5 tune report text from the saved tune_results.json: no scoring, no authorisation, reads nothing but the saved numbers")
+    r.add_argument("--name", default="s5")
+    r.set_defaults(fn=cmd_render_report)
 
 
 def _setup(a, cfg):
@@ -81,4 +84,11 @@ def cmd_tune_study(a, cfg) -> int:
     from .phase3_config import load_phase3_config
     res = R.run_and_write(cfg, load_phase2_config(), load_phase3_config(), n_placebo=a.placebos, n_placebo_total=a.placebos_total, workers=a.workers)
     print(f"tune study complete: report and results in {res['report_dir']} (run {res['run_id']}); the confirm window was not touched")
+    return 0
+
+
+def cmd_render_report(a, cfg) -> int:
+    from .evaluation import phase3_report as R
+    out = R.render_saved(cfg, a.name)
+    print(f"re-rendered {out / 'tune_report.md'} from the saved results")
     return 0

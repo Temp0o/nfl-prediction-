@@ -71,6 +71,8 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 | `30d8c7b` | R2 amendment A1 before authorisation: tie tolerance, rule (b) over 2011-2015, coverage guard, era diagnostic |
 | `4782c05` | rev7 fixes in the runner; data-marked real-data tests for the feature |
 | `afc1c7b` | R2 result (run `f022801fd561`): not promising; line stopped; variants 123 |
+| `22741e4`, `ac59014`, `4bc954e`, `7caa956` | Progress log and comparison after R2; R3 not run; one-page owner decision sheet (`docs/OWNER_DECISIONS.md`); 980 passed |
+| `c50fd50` | 65% evaluation code: fixes from the fresh re-review rev8 (5 must-fix, 6 should-fix), 16 new tests, 16 of 17 mutants killed |
 
 ## Reviews
 
@@ -91,6 +93,35 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
   - Acceptance points 1-5 hold. 22 mutants were killed and 6 survived.
   - All three should-fixes and the minor items are applied in `5d56fe4`. The 6 survivors and 4 mutants of the new code are now killed (lead's own mutation run).
   - The fixes themselves were not re-reviewed.
+- **Review rev8 (fresh context; re-review of the rev6 fixes to `straight_up.py` and `prospective.py` against the 65% design): ACCEPT-WITH-FIXES.**
+  - Correct:
+    - Clopper-Pearson matches scipy to within 1.1e-11, and every design threshold is reproduced;
+    - label boundaries;
+    - ties;
+    - selection order;
+    - missing games counted as wrong;
+    - S1-S3 are in the code.
+  - MUST-FIX, all fixed in `c50fd50`, none reachable by any existing caller:
+    - M1: a NaN or NA margin was scored as an away win.
+    - M2: `prospective_report` defaulted to alpha 0.05. It now needs `look` 1 or 2 (alpha 0.02 or 0.03), or None for "accumulating, no claim".
+    - M3: the headline hard-coded "65%".
+    - M4: the reporting level moved the REFUTED boundary.
+    - M5: a shadow model could carry a satisfying label, and "operationally incomplete" never reached the label.
+  - SHOULD-FIX, fixed:
+    - subset claim flag;
+    - naive timestamps refused;
+    - strict role check;
+    - retrospective wording;
+    - exact level rendered;
+    - duplicate games refused;
+    - surviving-mutant test gaps.
+  - Left as minor, documented:
+    - the market comparison counts moneyline-only games (the tune benchmark used spread games);
+    - the always-home McNemar is two-sided (the design says one-sided);
+    - the market difference uses a bootstrap interval, not Newcombe;
+    - calibration has no intervals;
+    - the "teams changed" exception is left to the caller.
+  - The rev8 fixes were checked by the lead's mutation run (16 of 17 killed; the survivor is an equivalent second check). They were not re-reviewed.
 - **Review rev7 (fresh context; `injury_burden` against PREREG R2, point-in-time focus): ACCEPT-WITH-FIXES.**
   - No leak. An independent re-implementation from the pre-registration text matched the feature on 4,515 of 4,515 games.
   - Other confirmations:
@@ -177,6 +208,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 | B: model R&D, R2 feature (DONE: `c85880d`, cherry-picked after inspection) | own worktree | `injury_burden` group to PREREG R2, synthetic tests incl. replay; no real data, no window | branch `r2-injury-burden` |
 | E3: review rev7 (DONE: ACCEPT-WITH-FIXES, all handled before the run) | Opus, fresh, own worktree | `injury_burden` against PREREG R2; leaks, coverage, mutants | `scratchpad/rev7/report.md` |
+| E4: review rev8 (DONE: ACCEPT-WITH-FIXES, fixed in `c50fd50`) | fresh, own worktree | re-review of the rev6 fixes to the 65% evaluation code against the design | `scratchpad/rev8/report.md` |
 
 - **B (model R&D) was not spawned before the owner's directive of 2026-12-15; after it, B wrote the R2 feature.** There is no authorised unseen data to judge a challenger on. Phase 2 found nothing that beats B0. The statistical advisor recommended pausing accuracy-motivated R&D on the reused tune window, where more selection adds optimism, not evidence. A challenger can be judged only after it is registered before a future season (design decision 8).
 
@@ -216,7 +248,7 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
 
 - **Milestones:**
   - Phase 3 G3 is closed out and waits for the owner: `g3_cleared = false`.
-  - The 65% evaluation code is reviewed and fixed.
+  - The 65% evaluation code is reviewed and fixed twice (rev6, then a fresh re-review rev8 whose five must-fixes are fixed).
   - The before/after comparison and the data-source assessment are done.
   - R1 (F1+F9 combined) and R2 (non-QB injury burden) were each pre-registered, reviewed and run once. Both are null.
   - All commits are on `claude/serene-gauss-rviang`. `main` (`4388a70`) is untouched, and so are the ledgers (primary `2f273e22`, shadow `1ba23c22`). The lockbox log has 5 lines.
@@ -250,4 +282,5 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
 - **Open minor risks:**
   - B5: `render-report` has no results hash.
   - Phase 2's `authorize_window` can still mint confirm, validation and live tokens (G3 decision 5).
-  - The rev6 fixes to `straight_up.py` and `prospective.py` were not re-reviewed (rev7 covered only the injury feature).
+  - The rev8 fixes to `straight_up.py` and `prospective.py` were checked by mutation testing, not by a further independent review.
+  - rev8 minors, all documented: the market comparison includes moneyline-only games; the always-home McNemar is two-sided; there is no Newcombe interval; calibration has no intervals.

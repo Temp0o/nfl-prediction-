@@ -62,10 +62,11 @@ Also run, as checks and not candidates:
 
 - **Decision under the pre-registered rule: neither candidate is promising.**
   - C1 meets the season condition (6 of 7) but misses the Holm threshold: 0.056 against the required 0.05.
+  - That verdict is within resampling noise of the threshold. At 4,000 resamples a one-sided p near 0.028 has a Monte Carlo standard error of about 0.003. It was deliberately NOT re-run with more resamples or another seed: that would be the forking path the pre-registration exists to block.
   - C2 is no better than B0+F1.
 - As pre-registered, this line stops here. No further variant of C1 or C2 is run on tune.
 - **Reading (not a decision):**
-  - C1 is the lowest tune log loss of any model in this project: 0.0040 better than B0, and about 30% of B0's log-loss gap to the market (0.0135).
+  - C1 is the lowest tune log loss of any model in this project: 0.0040 better than B0, whose gap to the market is about 0.0135. The two differences are on slightly different game sets (1,866 and 1,852), so no exact share is given.
   - It is still a tune-window result with selection optimism (F1 and F9 were picked on these games), and its edge over the already-frozen F1 is not established.
   - Accuracy does not move: 66.0% against B0's 65.9%.
   - The owner may still choose to register C1 as a 2027 prospective challenger, but the rule written before the run does not recommend it, and the lead does not override that rule.

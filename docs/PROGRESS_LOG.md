@@ -151,17 +151,28 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 Agent outputs are data for the lead. Each is integrated into the repo only after the lead has read it.
 
-## Next tasks (updated after the team's reports)
+## Next tasks (updated after R1)
 
-1. Close G3: DONE.
-   - Full suite from `1f76da3`: 921 passed, 0 failed. `prospective.py` plus architecture: 22 passed. Confirming full run on `7976188` (all code of this stretch): 925 passed, 0 failed.
-   - `baseline verify`: 28/28. `lockbox_access.jsonl`: still 5 lines. Ledgers re-hashed after both runs: unchanged.
-   - Third review recorded in the G3 report.
-2. Hand the owner the decisions:
-   - G3 report decisions 1-6;
-   - `docs/EVALUATION_65_DESIGN.md` section 5, decisions 1-10: model choice, claim labels, primary tier, the validation exception, prospective design, fallback entries, the rest of 2026, challengers, R&D pause, capture cadence.
-3. Following the advisor: no accuracy-motivated R&D on the reused tune window. If R&D resumes, judge it on log loss, register any challenger before a future season, and count every variant.
-4. Timestamped QB and injury capture: DONE as a plan only, added as decision 10 of `docs/EVALUATION_65_DESIGN.md` section 5. The capture code already exists (injury `first_seen_live` data ledger, timestamped depth charts from 2025). Only the refresh cadence is open: manual, or the D14 runner once approved.
+1. **Owner decisions are the main blocker for credible progress:**
+   - G3 decisions 1-6;
+   - design section 5 decisions 1-10;
+   - the shadow challenger slot (F1 or C1).
+
+   No improvement can be validated before an unseen sample is scored: confirm is closed, validation needs registered candidates, and 2026 is informational.
+2. **Cap on remaining tune selection (written before R2):** at most TWO more pre-registered tune families after R1 (R2, R3). Each has K of 1 or 2, uses log loss, is compared with the incumbent shadow, and states its stopping rule in advance. After that, the tune window is treated as spent for selection, and new ideas wait for prospective data.
+3. **R2 (next):**
+   - the information no Phase 2 group used, non-QB injury burden from the timestamped injury reports (2010-2024 `source_timestamp`; 2009 untimed means unknown);
+   - added to the incumbent B0+F1 and compared with it;
+   - pre-registration before code;
+   - the feature code written by agent B in a worktree, with a point-in-time replay test and an independent review before the real run;
+   - the lead runs the real walk.
+4. **Fill-in work (no protected data, no owner decision):**
+   - B5: hash the results into the render metadata;
+   - B10: worker-pool thread setting and timeout;
+   - tie the real-data T2 gate to `t2_gate_passes`.
+
+   The golden test must stay byte-identical.
+5. **Timestamped QB and injury capture:** the code exists, and the cadence is the owner's decision 10.
 
 ## Handoff (kept current; read this first if the session ended)
 
@@ -190,7 +201,11 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
 - **Visual makeover: deferred**, because 65% is not demonstrated. There is no UI: this is a command-line tool and a library.
 - **Owner decisions pending:**
   - G3 report decisions 1-6;
-  - evaluation design section 5 decisions 1-10.
+  - evaluation design section 5 decisions 1-10;
+  - the one shadow challenger slot: keep F1 (B0+F1, frozen) or replace it with R1's C1 (B0+F1+F9).
+    - On tune, C1 is -0.0040 vs B0 and F1 is -0.0028, but C1 is not distinguished from F1, and its pre-registered rule did not recommend it.
+    - Either way there is one challenger: a second would dilute the Holm correction.
+    - F1 stays shadow-only, as the owner decided; the lead changes nothing here.
 - **Open minor risks:**
   - B5: render-report has no results hash.
   - B10: worker-pool hygiene.

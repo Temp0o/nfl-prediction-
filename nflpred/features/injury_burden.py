@@ -42,7 +42,10 @@ def _burden_by_side(ctx: BuildContext) -> pd.DataFrame:
     if not need <= set(rows.columns):
         raise ValueError(f"injury rows lack columns {sorted(need - set(rows.columns))}")
     cut = ctx.targets[["game_id", "cutoff_utc"]]
-    r = rows.merge(ok, on=["game_id", "team"], how="inner").merge(cut, on="game_id", how="inner", validate="m:1")
+    # The target game's own cutoff is the only one used. Rows from `injuries_asof` already carry a `cutoff_utc` column; it is dropped so
+    # that a merge cannot rename both columns, and so that a row's own copy can never loosen the rule.
+    r = rows.drop(columns=["cutoff_utc"], errors="ignore").merge(ok, on=["game_id", "team"], how="inner") \
+            .merge(cut, on="game_id", how="inner", validate="m:1")
     r = r[r["known_at"].notna() & r["known_at_basis"].isin(ALLOWED_BASIS) & (r["known_at"] < r["cutoff_utc"])].copy()
     r["_sw"], r["_pw"] = _status_weight(r["report_status"]), _position_weight(r["position_group"])
     r["_w"] = r["_sw"] * r["_pw"]

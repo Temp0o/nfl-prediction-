@@ -190,3 +190,17 @@ def test_frame_build_has_the_group_columns_and_matches_the_group_function():
     f = pit.build_frame(ctx, ["injury_burden"])
     pd.testing.assert_frame_equal(f.df[["inj_burden_home", "inj_burden_away"]].reset_index(drop=True), ib.injury_burden(ctx).reset_index(drop=True))
     assert f.groups == {"injury_burden": "1"}
+
+
+def test_rows_shaped_like_injuries_asof_output_with_their_own_cutoff_column_use_the_target_cutoff():
+    """Real `injuries_asof` rows carry a `cutoff_utc` column. It must not break the merge, and a row's own (later) copy must not let a
+    report known after the target game's cutoff through."""
+    rows = [row(G1, "KC", "a", "OL", "OUT"), row(G1, "KC", "b", "DL", "OUT", known=T0 + H)]
+    plain = burden(rows)
+    df = pd.DataFrame(rows, columns=COLS)
+    df["cutoff_utc"] = T0 + 10 * H                       # a looser cutoff on the rows themselves: ignored
+    ctx = make_ctx(rows)
+    shaped = pit.BuildContext(targets=ctx.targets, history=ctx.history, cutoff="final", rule=ctx.rule, p2=ctx.p2, asof=ctx.asof,
+                              injuries=(ctx.injuries[0], df))
+    out = ib.injury_burden(shaped)
+    assert out.loc[G1, "inj_burden_home"] == plain[0] == 1.0

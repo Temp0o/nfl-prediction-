@@ -371,3 +371,19 @@ Reading:
 8. **Challengers.** None is scored for the target unless it is frozen and registered first. Holm applies across candidates, and
    B0 remains the headline. *Recommend: adopt.*
 9. **R&D.** *Recommend: pause accuracy-motivated R&D on tune* and prioritise 2027 coverage and prospective QB and injury data capture.
+10. **Capture cadence for QB and injury data (added by the lead after checking the code; plan only).** The capture mechanism
+    already exists, so the open question is how often it runs.
+    - Injury rows: each `python -m nflpred data update` records every injury row version it has not seen before, with our own
+      `first_seen_at` time, in an append-only data ledger (`nflpred/data/tables/injuries.py`, basis `first_seen_live`). That time
+      is an upper bound on when the row was published, so features built on it cannot leak; they can only be late.
+    - Depth charts from 2025 carry the source's own snapshot timestamps and are usable while the depth-chart validation passes
+      (`docs/DATA_SOURCES.md`).
+    - What is missing is regular refreshes. A row version that appears and is replaced between two refreshes is never seen, and
+      a late change is only seen at the next refresh.
+    - Options:
+      (a) manual cadence: the owner runs `data update` (refresh only, no issuance) at least daily from Wednesday to Sunday
+          during the season, and again inside each pre-kickoff window;
+      (b) the same cadence run by the D14 runner, once the automation review approves it;
+      (c) no regular cadence (capture happens only when a person happens to run a refresh).
+    - *Recommend: (a) until (b) is approved.* Neither changes the model. A QB- or injury-aware challenger can be judged only
+      prospectively, after it is registered before a season (decision 8).

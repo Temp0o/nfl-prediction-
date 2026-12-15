@@ -124,12 +124,12 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
 
 ## Next tasks (updated after the team's reports)
 
-1. Close G3:
-   - full suite on `1f76da3`+ (the first attempt was cut off at about 89% by its own 25-minute limit under CPU contention; no failure seen);
-   - `baseline verify` (28/28);
-   - the fresh re-review's verdict, recorded in the G3 report only if it finished.
+1. Close G3: DONE.
+   - Full suite from `1f76da3`: 921 passed, 0 failed. `prospective.py` plus architecture: 22 passed. A confirming full run on the final HEAD is noted below if it finished.
+   - `baseline verify`: 28/28. `lockbox_access.jsonl`: still 5 lines. Ledgers re-hashed after both runs: unchanged.
+   - Third review recorded in the G3 report.
 2. Hand the owner the decisions:
    - G3 report decisions 1-6;
-   - `docs/EVALUATION_65_DESIGN.md` section 5, decisions 1-9: model choice, claim labels, primary tier, the validation exception, prospective design, fallback entries, the rest of 2026, challengers, R&D pause.
+   - `docs/EVALUATION_65_DESIGN.md` section 5, decisions 1-10: model choice, claim labels, primary tier, the validation exception, prospective design, fallback entries, the rest of 2026, challengers, R&D pause, capture cadence.
 3. Following the advisor: no accuracy-motivated R&D on the reused tune window. If R&D resumes, judge it on log loss, register any challenger before a future season, and count every variant.
-4. Prepare, for owner approval, a plan for timestamped QB and injury capture going forward. Running it unattended needs the automation review (D14), so this is a plan only.
+4. Timestamped QB and injury capture: DONE as a plan only, added as decision 10 of `docs/EVALUATION_65_DESIGN.md` section 5. The capture code already exists (injury `first_seen_live` data ledger, timestamped depth charts from 2025). Only the refresh cadence is open: manual, or the D14 runner once approved.

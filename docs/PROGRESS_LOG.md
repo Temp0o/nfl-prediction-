@@ -193,6 +193,19 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
   - Minor disclosures: estimated-availability point estimates in history, schedule fields at final state, and no tuning record for B0's constants.
 - **Research:** the market's long-run straight-up rate is about 66-67%. nfelo claims 66.6% since 2009, -0.16 against the closing line. No public model reliably beats the closing line. Web access was restricted, so much of it is UNVERIFIED.
 
+## Round 3 (2026-12-16): continuous development under the owner's new directive
+
+The owner's directive of 2026-12-16 continues development with a team of agents. It also binds that no protected window and no spent tune data are used for further model selection. Every agent below works read-only on real data, authorises no window and writes no ledger. The developer works in its own worktree and evaluates on synthetic data only.
+
+| Agent | Model | Assignment | Deliverable | Status |
+|---|---|---|---|---|
+| A4 statistical advisor | Opus | Minimum detectable effects (confirm, 2005-08 backcast, 2027-28, Look 2); whether any challenger is worth a slot; evaluation route; architecture critique; at most two challengers with a-priori settings | `scratchpad/a4_stats/memo.md` | running |
+| A5 code and data auditor | Opus | B0's six inputs recomputed from raw data across eras and edge cases; schedule fields kept in their final state; Elo chain; live serving path | `scratchpad/a5_audit/report.md` | running |
+| A2 methods research | Sonnet | Methods with out-of-sample evidence (nfelo, 538 QB-Elo, Glickman-Stern, hierarchical, player value, preseason priors), given the list already tried | `scratchpad/a2_research/report.md` | running |
+| A3 data audit | Sonnet | Weaknesses in the existing tables, timestamps and coverage, readiness for 2027, unused columns | `scratchpad/a3_data/report.md` | running |
+| A1 model development | Opus, own worktree | Synthetic-league testbed that compares rating update rules, with literature constants and no real outcomes | branch `a1-synth-league` (local) | running |
+| A6 QA | Sonnet | Every headline number reproduced from saved files; coverage gaps in the 65% code | `scratchpad/a6_qa/report.md` | running |
+
 ## Agent assignments (spawned after edf7016; all finished)
 
 | Workstream | Model | Assignment | Deliverable |

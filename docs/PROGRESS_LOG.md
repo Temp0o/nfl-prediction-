@@ -149,7 +149,7 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 ## The 65% straight-up target: honest status
 
-- B0's walk-forward winner accuracy on the tune window is 66.0% (1,866 non-tie games). This is development data that has been looked at and tuned on many times. It is NOT an unseen-sample result and cannot be claimed against the target.
+- B0's walk-forward winner accuracy on the tune window is 65.9% for the B0 classifier (1,229 of 1,866 non-tie games) and 66.0% for the joint model's margin-head pick built on B0's features (1,232 of 1,866); the benchmark JSON below labels the margin-head pick "B0". This is development data that has been looked at and tuned on many times. It is NOT an unseen-sample result and cannot be claimed against the target.
 - **Headroom on tune (descriptive benchmark, run `71dd6637780b`, `experiments/phase3/benchmarks/straight_up_tune.json`):**
   - Accuracy over 1,866 non-tie games:
     - market favourite 66.7% (Wilson 95% 64.5-68.8)

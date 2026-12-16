@@ -10,19 +10,21 @@ Accuracy is straight-up winner accuracy. Log loss and Brier are for the home-win
 
 | model | accuracy (exact 95% CI) | log loss | Brier | accuracy vs B0 | log loss vs B0 |
 |---|---|---|---|---|---|
-| Always home | 57.0% | 0.6835 | n/a | -8.9 pts | +0.0622 |
+| Always home (probability = the training seasons' home-win rate, walk-forward) | 57.0% | 0.6835 | n/a | -8.9 pts | +0.0622 |
 | Legacy v0 Elo (original model's Elo spec; its flags used the ACTUAL starter) | 66.4% | 0.6211 | n/a | +0.5 pts (no paired CI) | -0.0001 (-0.0034 to +0.0032) |
 | Legacy v0 Elo+QB (ACTUAL starter: an oracle no pregame model can have) | 66.2% | 0.6179 | n/a | +0.4 pts | -0.0033 (-0.0080 to +0.0014) |
 | Legacy v0-honest Elo+QB (carry-forward starter) | 65.9% | 0.6194 | n/a | +0.1 pts | -0.0018 (-0.0051 to +0.0013) |
 | **B0 classifier (frozen baseline)** | **65.9% (63.7-68.0)** | **0.6213** | 0.2164 | 0 | 0 |
-| Phase 3 joint model, margin head (pick = sign of the margin mean) | 66.0% (63.8-68.2) | 0.6216 (approximate) | 0.2165 | +0.2 pts (-0.3 to +0.7) | +0.0003 (-0.0009 to +0.0015) |
+| Phase 3 joint model, margin head (pick = sign of the margin mean) | 66.0% (63.8-68.2) | 0.6216 (approximate) | 0.2165 | +0.2 pts (-0.3 to +0.6) | +0.0003 (-0.0009 to +0.0015) |
 | B0+F9 QB expected value (Phase 2 candidate, not kept) | 66.0% (63.8-68.2) | 0.6194 | 0.2155 | +0.2 pts (-0.6 to +0.9) | -0.0018 (-0.0034 to -0.0002) |
 | **B0+F1 score-margin ridge (the frozen shadow candidate)** | 65.6% (63.4-67.8) | **0.6184** | 0.2151 | -0.3 pts (-1.1 to +0.5) | **-0.0028 (-0.0050 to -0.0007)** |
 | R1 C1: B0+F1+F9 joint fit (pre-registered 2026-12-15; did NOT meet its rule) | 66.0% | 0.6172 | 0.2146 | +0.2 pts | -0.0040 (-0.0068 to -0.0013) |
 | R2 C: B0+F1+non-QB injury burden (pre-registered 2026-12-15; did NOT meet its rule) | 65.9% | 0.6173 | 0.2147 | +0.1 pts | -0.0039 (-0.0082 to +0.0005) |
-| **Market favourite (Vegas; benchmark only, closing line probably)** | **66.7%** | **0.6074** (1,852 games with a moneyline; B0 0.6209 on the same games) | 0.2101 | +0.8 pts (B0 minus market -0.8, CI -2.5 to +0.9; McNemar p 0.40) | about -0.0135 |
+| **Market favourite (Vegas; benchmark only, closing line probably)** | **66.7%** | **0.6074** (1,852 games with a moneyline; B0 0.6209 on the same games) | 0.2101 | +0.8 pts (B0 minus market -0.8, CI -2.5 to +0.9; McNemar p 0.40) | about -0.0136 (same 1,852 games) |
 
 Notes:
+- Two B0 accuracy figures appear in the project's documents for the same 1,866 games: 65.9% (1,229 right) is the B0 **classifier** (logistic regression, the frozen baseline); 66.0% (1,232 right) is the Phase 3 joint model's **margin head** pick (sign of the margin mean, built on B0's features). Both are exact. This table's B0 row is the classifier.
+- An independent QA pass (round 3, agent A6) recomputed 224 of 234 numeric claims in this document, the README, the progress log, the R1 and R2 results and the G3 headline from the saved per-game files and matched them to the printed precision. It corrected two printed values here (the margin head's upper interval end, +0.7 to +0.6; the market difference, -0.0135 to -0.0136). The always-home log loss (0.6835) and every market and legacy figure exist only as saved summaries (JSON or the Phase 2 screening table), with no per-game file.
 - The legacy rows are Phase 2's walk-forward re-implementation of the original model's Elo specifications on the same games (`experiments/phase2/screening.md`, "Reference benchmarks"). Their per-game files were not kept, so they have no paired accuracy interval.
 - The margin head's log loss is approximate: its probability comes from a normal approximation.
 - F1 and F9 are only individually significant in log loss. With the ten Phase 2 comparisons accounted for, neither passed the pre-declared screen (simultaneous upper bounds +0.0002 and +0.0004).

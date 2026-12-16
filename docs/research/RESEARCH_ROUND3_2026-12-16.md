@@ -85,3 +85,4 @@ Expected effect: Kalman TRAIN RMSE gain 0.045 points (13.775 -> 13.730) even wit
 
 ## 6. Recommendation
 
+Do not expect a new model family to close the 0.014 gap. If one registered test is run, run Spec A (cheap, different mechanism: probability calibration under rating uncertainty). Spec B only as a second, low-priority group. The prospective capture recommended in earlier rounds stays the higher-value work.

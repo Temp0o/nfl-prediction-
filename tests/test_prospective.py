@@ -188,3 +188,36 @@ def test_a_rescheduled_tie_is_not_counted_among_kickoff_changes():
     entries = [_pred(g, "official", "2027-09-12T15:00:00Z", KO, 0.6) for g in ("a", "b")]
     r = PR.prospective_report(entries, games, allow_provisional_fallback=False, primary_tier=True, look=None, n_boot=20)
     assert r["n_kickoff_changed"] == 1
+
+
+# ---- hardening ----
+
+def test_malformed_official_entries_raise_value_error():
+    games = pd.DataFrame({"game_id": ["a"], "kickoff_utc": [KO]})
+    for bad in (None, float("nan")):
+        with pytest.raises(ValueError, match="probability"):
+            PR.select_entries([_pred("a", "official", "2027-09-12T15:00:00Z", KO, bad)], games, allow_provisional_fallback=False)
+    e = _pred("a", "official", "2027-09-12T15:00:00Z", KO, 0.6)
+    del e["prediction"]["issued_at"]
+    with pytest.raises(ValueError, match="issued_at"):
+        PR.select_entries([e], games, allow_provisional_fallback=False)
+
+
+def test_an_empty_games_frame_is_refused():
+    empty = pd.DataFrame({"game_id": [], "kickoff_utc": []})
+    with pytest.raises(ValueError, match="no games"):
+        PR.select_entries([], empty, allow_provisional_fallback=False)
+    with pytest.raises(ValueError, match="no games"):
+        PR.prospective_report([], empty, allow_provisional_fallback=False, primary_tier=True, look=1)
+
+
+def test_retracted_unknown_and_ahead_entries_are_not_eligible():
+    games = pd.DataFrame({"game_id": ["a", "b", "c", "d", "e"], "kickoff_utc": [KO] * 5})
+    early = "2027-09-12T10:00:00Z"
+    entries = [_pred("a", "retracted", early, KO, 0.9), _pred("zzz", "official", early, KO, 0.9),
+               _pred("b", "provisional", early, KO, 0.9, gah=None), _pred("c", "provisional", early, KO, 0.9, gah=False, gaa=False)]
+    d = _pred("d", "provisional", early, KO, 0.9)
+    del d["prediction"]["games_ahead_home"]
+    sel = PR.select_entries(entries + [d, _pred("e", "provisional", early, KO, 0.7, gah=0.0, gaa=0.0)], games, allow_provisional_fallback=True).set_index("game_id")
+    assert sel.loc[["a", "b", "c", "d"], "source"].eq(PR.MISSING).all()
+    assert sel.loc["e", "source"] == PR.FALLBACK and len(sel) == 5                    # unknown id ignored; numeric 0.0 is eligible

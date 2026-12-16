@@ -32,11 +32,18 @@ def _ts(x) -> pd.Timestamp:
     return t.tz_convert("UTC")
 
 
+def _is_zero(x) -> bool:
+    """True only for a numeric zero: None, a missing field and booleans (False == 0 in Python) do not make a provisional entry eligible."""
+    return x is not None and not isinstance(x, (bool, np.bool_)) and x == 0
+
+
 def select_entries(entries: list[dict], games: pd.DataFrame, *, allow_provisional_fallback: bool, role: str = "primary") -> pd.DataFrame:
     """One row per game in `games` (columns game_id, kickoff_utc): source, p_home_win, prediction_id, issued_at, and whether the chosen entry was made for
     a different kickoff than the one played (a rescheduled game; it stays in the sample and is counted). Every entry must belong to `role` (the design
     scores the primary role only); an entry of another role is refused, never silently mixed in. A chosen entry without a usable probability raises
     later in the summary: a malformed official entry is an error to fix, not a game to drop."""
+    if len(games) == 0:
+        raise ValueError("no games: the prospective sample is empty")
     if games["game_id"].duplicated().any():
         raise ValueError("games lists a game more than once: each game is counted once")
     by_game: dict[str, list[dict]] = {}
@@ -49,15 +56,22 @@ def select_entries(entries: list[dict], games: pd.DataFrame, *, allow_provisiona
     rows = []
     for g in games.itertuples(index=False):
         ko = _ts(g.kickoff_utc)
+        for p in by_game.get(g.game_id, []):
+            if p.get("issued_at") is None:
+                raise ValueError(f"entry for game {g.game_id!r} has no issued_at: an entry without an issue time cannot be placed before kickoff")
         cands = [p for p in by_game.get(g.game_id, []) if _ts(p["issued_at"]) < ko]
         off = [p for p in cands if p.get("status") == "official"]
         chosen, src = None, MISSING
         if off:
             chosen, src = max(off, key=lambda p: _ts(p["issued_at"])), OFFICIAL      # the ledger allows at most one; max() is only defensive
         elif allow_provisional_fallback:
-            prov = [p for p in cands if p.get("status") == "provisional" and p.get("games_ahead_home") == 0 and p.get("games_ahead_away") == 0]
+            prov = [p for p in cands if p.get("status") == "provisional" and _is_zero(p.get("games_ahead_home")) and _is_zero(p.get("games_ahead_away"))]
             if prov:
                 chosen, src = max(prov, key=lambda p: _ts(p["issued_at"])), FALLBACK
+        if chosen is not None:
+            pv = chosen.get("p_home_win")
+            if pv is None or isinstance(pv, bool) or not np.isfinite(float(pv)):
+                raise ValueError(f"entry {chosen.get('prediction_id')!r} for game {g.game_id!r} has no usable probability (p_home_win={pv!r})")
         rows.append({"game_id": g.game_id, "source": src, "p_home_win": float(chosen["p_home_win"]) if chosen else np.nan,
                      "prediction_id": chosen.get("prediction_id") if chosen else None, "issued_at": chosen.get("issued_at") if chosen else None,
                      "kickoff_changed": bool(chosen is not None and _ts(chosen["kickoff_utc"]) != ko)})
@@ -73,6 +87,8 @@ def prospective_report(entries: list[dict], games: pd.DataFrame, *, allow_provis
     `look` is required: 1 or 2 (design 2.9; one-sided alpha 0.02 or 0.03), or None for the annual descriptive table, which is labelled
     'accumulating, no claim'. Only a primary-role, primary-tier figure at a look can satisfy the requirement; a shadow model never does. If official
     coverage is below 90% the label says 'operationally incomplete' (design 2.2)."""
+    if len(games) == 0:
+        raise ValueError("no games: the prospective sample is empty")
     if look is not None and look not in LOOK_ALPHA:
         raise ValueError(f"look must be 1, 2 or None, not {look!r}")
     alpha_one_sided = LOOK_ALPHA.get(look, 0.05)

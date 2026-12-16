@@ -246,3 +246,46 @@ def test_the_season_t_interval_uses_the_t_quantile_for_the_number_of_seasons_bey
     v = np.array([r["by_season"][q]["accuracy"] for q in r["by_season"]])
     half = (t["ci_high"] - t["ci_low"]) / 2
     assert t["n_seasons"] == 20 and half == pytest.approx(2.093 * v.std(ddof=1) / np.sqrt(20), rel=1e-3)     # t(0.975, 19) = 2.093
+
+
+# ---- hardening: half-credit McNemar, input validation, edge cases ----
+
+def test_mcnemar_leaves_half_credit_pairs_out_of_the_discordant_counts():
+    r = SU.mcnemar_exact([1, .5, .5, 0], [0, 0, 1, .5])
+    assert (r["a_only_right"], r["b_only_right"], r["p_two_sided"]) == (1, 0, 1.0)
+    assert r["n_half_credit_pairs_excluded"] == 3
+    assert SU.mcnemar_exact([.5] * 3, [.5] * 3) == {"a_only_right": 0, "b_only_right": 0, "p_two_sided": 1.0, "n_half_credit_pairs_excluded": 0}
+
+
+def test_market_pick_credit_half_credit_grid_and_refusals():
+    out = SU.market_pick_credit([True, False, True, True, False], [np.nan, np.nan, 0.5, np.nan, np.nan], [0, 0, np.nan, np.nan, np.nan])
+    assert out[:3].tolist() == [0.5, 0.5, 0.5] and np.isnan(out[3:]).all()           # spread 0 + NaN moneyline; NaN spread + exact 0.5; both NaN
+    with pytest.raises(ValueError, match="probability"):
+        SU.market_pick_credit([True], [1.5], [np.nan])
+    with pytest.raises(ValueError, match="probability"):
+        SU.market_pick_credit([True], [-0.1])
+    with pytest.raises(ValueError, match="length"):
+        SU.market_pick_credit([True, False], [0.6], None)
+    with pytest.raises(ValueError, match="length"):
+        SU.market_pick_credit([True, False], [0.6, 0.4], [3.0])
+
+
+def _args(n=10):
+    return dict(margin=[7, 7, -3, -3, 5, 5, 5, 5, -1, -1][:n], p_home=[.5, .9, .5, .2, .6, .6, .7, .4, .4, .6][:n], season=[2020] * n, week=list(range(n)), tier="retrospective")
+
+
+@pytest.mark.parametrize("kw,match", [({"market_p_home": [0.5] * 5}, "length"), ({"market_spread": [1.0] * 11}, "length"), ({"n_boot": 0}, "n_boot"),
+                                      ({"target": 1.5}, "target"), ({"target": 0}, "target"), ({"level": 1.5}, "level"), ({"level": 0}, "level"),
+                                      ({"alpha_one_sided": 0}, "alpha")])
+def test_summary_refuses_bad_arguments(kw, match):
+    with pytest.raises(ValueError, match=match):
+        SU.straight_up_summary(**_args(), n_boot=kw.pop("n_boot", 50), **kw)
+
+
+def test_summary_p_exactly_one_half_picks_home_and_spread_only_market_works():
+    r = SU.straight_up_summary(**_args(), n_boot=50, market_spread=[3.0, 3.0, -2.0, -2.0, 1.0, 1.0, 1.0, 1.0, -1.0, -1.0])
+    assert r["n_exact_half_probability"] == 2 and r["n"] == 10 and r["correct"] == 7
+    assert r["market"]["logloss"] is None and r["market"]["n_with_probability"] == 0
+    assert r["comparisons"]["market_favourite"]["n"] == 10
+    assert "n_half_credit_pairs_excluded" in r["comparisons"]["market_favourite"]["mcnemar"]
+    SU.render_markdown("t", r)

@@ -104,6 +104,10 @@ def market_pick_credit(home_won, p_home, spread=None) -> np.ndarray:
     hw = np.asarray(home_won, dtype=bool)
     p = np.asarray(p_home, dtype=float)
     sp = np.full(len(hw), np.nan) if spread is None else np.asarray(spread, dtype=float)
+    if p.shape != hw.shape or sp.shape != hw.shape:
+        raise ValueError(f"home_won, p_home and spread must have the same length (got {hw.shape}, {p.shape}, {sp.shape})")
+    if np.any(~np.isnan(p) & ((p < 0) | (p > 1))):
+        raise ValueError("a moneyline probability must be in [0, 1] (or NaN where absent)")
     fav = np.where(sp > 0, 1.0, np.where(sp < 0, 0.0, np.where(np.isfinite(p) & (p != 0.5), (p > 0.5).astype(float), np.nan)))
     out = np.where(np.isnan(fav), 0.5, (fav == hw).astype(float))
     has_any = np.isfinite(sp) | np.isfinite(p)
@@ -111,16 +115,20 @@ def market_pick_credit(home_won, p_home, spread=None) -> np.ndarray:
 
 
 def mcnemar_exact(a_right, b_right) -> dict:
-    """Exact two-sided McNemar test on the discordant games (a half-credit game is discordant only against a full 0 or 1 on the other side)."""
+    """Exact two-sided McNemar test on the discordant games. McNemar is defined on binary outcomes, so only (1, 0) and (0, 1) pairs are discordant:
+    a pair with a half-credit side that differs from the other side is left out of the discordant counts (and reported in `n_half_credit_pairs_excluded`).
+    The paired accuracy difference elsewhere in the report still counts those games at half weight."""
     a, b = np.asarray(a_right, dtype=float), np.asarray(b_right, dtype=float)
     n01 = int(np.sum((a == 1) & (b == 0)))
     n10 = int(np.sum((a == 0) & (b == 1)))
     n = n01 + n10
+    n_half = int(np.sum(((a == 0.5) | (b == 0.5)) & (a != b)))
     if n == 0:
-        return {"a_only_right": 0, "b_only_right": 0, "p_two_sided": 1.0}
+        return {"a_only_right": 0, "b_only_right": 0, "p_two_sided": 1.0, "n_half_credit_pairs_excluded": n_half}
     k = min(n01, n10)
     tail = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
-    return {"a_only_right": n01, "b_only_right": n10, "p_two_sided": float(min(1.0, 2 * tail))}
+    return {"a_only_right": n01, "b_only_right": n10, "p_two_sided": float(min(1.0, 2 * tail)),
+            "n_half_credit_pairs_excluded": n_half}
 
 
 def label(acc: float, cp_lower_one_sided: float, boot_lower_one_sided: float, cp_upper_two_sided: float, target: float, tier: str, primary: bool) -> str | None:
@@ -162,6 +170,12 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
     candidates, design 2.8). The output keys keep the names `*_one_sided_95_lower`; `alpha_one_sided` in the output says which level they hold.
     The label's REFUTED boundary always uses the exact two-sided 95% upper bound (design 2.7), whatever the reporting `level`.
     A margin that is not a finite number (an unplayed game, a missing result) is an error, never a decided game."""
+    if not (0 < target < 1):
+        raise ValueError(f"target must be in (0, 1), not {target!r}")
+    if int(n_boot) < 1:
+        raise ValueError(f"n_boot must be at least 1, not {n_boot!r}")
+    if not (0 < level < 1):
+        raise ValueError(f"level must be in (0, 1), not {level!r}")
     m = _floats(margin)
     p = _floats(p_home)
     if not np.isfinite(m).all():
@@ -170,6 +184,9 @@ def straight_up_summary(margin, p_home, season, week, *, tier: str, primary_tier
     po = np.zeros(len(m), bool) if is_playoff is None else np.asarray(is_playoff, dtype=bool)
     if not (len(m) == len(p) == len(s) == len(w) == len(po)):
         raise ValueError("margin, p_home, season, week and is_playoff must be aligned")
+    for nm, arr in (("market_p_home", market_p_home), ("market_spread", market_spread)):
+        if arr is not None and len(np.asarray(arr)) != len(m):
+            raise ValueError(f"{nm} must have the same length as margin ({len(np.asarray(arr))} vs {len(m)})")
     keep = m != 0
     n_ties = int((~keep).sum())
     mk_p = None if market_p_home is None else np.asarray(market_p_home, dtype=float)[keep]

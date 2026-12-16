@@ -21,14 +21,27 @@ PLAYOFF_GAMES = 13                   # 6 wild card + 4 divisional + 2 conference
 REGULAR_SEASON_WEEKS = 18
 
 
+def _prob(name: str, v: float) -> None:
+    if not 0 < v < 1:
+        raise ValueError(f"{name} must be in (0, 1), not {v!r}")
+
+
 def implied_sd(ci_low: float, ci_high: float, n: int, level: float = 0.95) -> float:
     """Per-game sd implied by a symmetric interval on a mean of n games."""
+    _prob("level", level)
+    if n < 1:
+        raise ValueError(f"n must be at least 1, not {n!r}")
+    if not ci_low < ci_high:
+        raise ValueError(f"interval bounds must be ordered (ci_low < ci_high), got [{ci_low}, {ci_high}]")
     z = _N.inv_cdf(0.5 + level / 2)
     return (ci_high - ci_low) / (2 * z) * math.sqrt(n)
 
 
 def power(n: float, delta: float, sd: float = PLANNING_SD, alpha: float = 0.05) -> float:
     """One-sided power to detect a mean difference of `delta` (sign ignored) with n paired games."""
+    _prob("alpha", alpha)
+    if not sd > 0:
+        raise ValueError(f"sd must be positive, not {sd!r}")
     if n <= 0:
         return 0.0
     return _N.cdf(abs(delta) * math.sqrt(n) / sd - _N.inv_cdf(1 - alpha))
@@ -36,6 +49,12 @@ def power(n: float, delta: float, sd: float = PLANNING_SD, alpha: float = 0.05) 
 
 def n_for_power(delta: float, sd: float = PLANNING_SD, target: float = 0.80, alpha: float = 0.05) -> float:
     """Games needed for `target` power. Scales with 1 / delta^2: half the effect needs four times the games."""
+    _prob("alpha", alpha)
+    _prob("target", target)
+    if not sd > 0:
+        raise ValueError(f"sd must be positive, not {sd!r}")
+    if delta == 0:
+        raise ValueError("delta must be non-zero: no number of games detects a zero effect")
     return ((_N.inv_cdf(1 - alpha) + _N.inv_cdf(target)) * sd / abs(delta)) ** 2
 
 
@@ -43,6 +62,8 @@ def accrual(remaining_2026_regular: int, coverage: float = 1.0, *, first_full_se
             per_regular: int = REGULAR_SEASON_GAMES, per_playoff: int = PLAYOFF_GAMES) -> list[dict]:
     """Cumulative number of OFFICIAL shadow-paired games after each stage, if a fraction `coverage` of all remaining games gets an official entry
     for both models. Stages: end of the 2026 regular season, end of 2026 playoffs, then regular season and playoffs of each later season."""
+    if not 0 <= coverage <= 1:
+        raise ValueError(f"coverage must be in [0, 1], not {coverage!r}")
     rows, cum = [], 0.0
     cum += remaining_2026_regular * coverage
     rows.append({"stage": "2026 regular season ends", "cumulative": cum})

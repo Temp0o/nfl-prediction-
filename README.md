@@ -187,7 +187,7 @@ predict season S the model is trained only on earlier seasons.
 | Vegas spread favorite | 66.3% | 66.7% |
 | **Model with spread** (Elo + QB + spread) | 66.3% | **67.1%** |
 
-- The model is well calibrated: games it rates 80%+ are won ~82% of the time.
+- The model is well calibrated: games it rates 80%+ are won ~82% of the time. (Legacy figure from the original pipeline's reports; no saved per-game file reproduces it, per the 2026-12-16 QA recomputation. The legacy holdout overlaps the protected 2020-2023 seasons, so it is not recomputed.)
 - The edge over Vegas (+0.4 pts, about 8 games out of 1,880) is **not statistically
   significant**. Realistically the model matches the betting market. NFL outcomes have a
   hard ceiling near 67-70% because single games are noisy; "always correct" is not possible.

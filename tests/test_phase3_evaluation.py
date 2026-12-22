@@ -12,6 +12,15 @@ from nflpred.evaluation.calibration import gaussian_crps_per_game
 from nflpred.models import joint as J
 
 
+def _data_built() -> bool:
+    from nflpred.config import load_config
+    from nflpred.data.settings import load_data_cfg
+    return (load_data_cfg(load_config()).core_dir / "dim_game.csv.gz").exists()
+
+
+needs_data = pytest.mark.skipif(not _data_built(), reason="Phase 1 data not built")
+
+
 def gauss_pool(n=4000, seed=0, rho=0.2, sd=(13.0, 13.5), loc=(0.0, 0.0)):
     rng = np.random.default_rng(seed)
     cov = np.array([[sd[0] ** 2, rho * sd[0] * sd[1]], [rho * sd[0] * sd[1], sd[1] ** 2]])
@@ -234,6 +243,8 @@ def test_devig_moneyline_arithmetic():
     assert np.isnan(market.devig_home_win(np.array([np.nan]), np.array([130.0]))[0])
 
 
+@needs_data
+@pytest.mark.data
 def test_the_spread_sign_convention_positive_means_home_favoured_on_a_warmup_season():
     """Checked on 1999, a season that is only ever a warm-up (never scored), against its realised margins: a positive spread must go with positive margins."""
     from nflpred.config import load_config
@@ -251,6 +262,8 @@ def test_the_spread_sign_convention_positive_means_home_favoured_on_a_warmup_sea
     assert len(j) > 200 and np.corrcoef(j["spread_line"], j["home_score"] - j["away_score"])[0, 1] > 0.3
 
 
+@needs_data
+@pytest.mark.data
 def test_the_moneyline_orientation_agrees_with_the_spread_sign_on_warmup_seasons():
     """2006-2008 are only ever warm-up seasons, and this uses no outcome: the home team is the favourite (a more negative price) exactly when the spread says home favoured."""
     from nflpred.config import load_config

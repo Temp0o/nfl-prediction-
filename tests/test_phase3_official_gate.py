@@ -36,6 +36,9 @@ def _trained_too_late(art):
     return dataclasses.replace(bad, model_id=bad.expected_id())
 
 
+_EARLY_K = K - 240 * MIN                  # 14:00 UTC = 09:00 US Eastern on the same Sunday
+_EARLY_CUT = _EARLY_K - 90 * MIN
+
 # One violation per rule, each built from the all-satisfied baseline (`extract()` / `issue()`) by changing exactly what that rule is about.
 # `run` returns an Outcome, or raises LeakageError for an impossible combination.
 CONTROLS = {
@@ -52,6 +55,8 @@ CONTROLS = {
     "O11": lambda a: E.build_prediction(_late_artifact(a), extract(), issue(issued=CUT + 5 * MIN)),
     "O12": lambda a: E.build_prediction(_trained_too_late(a), extract(), issue()),
     "O13": lambda a: E.build_prediction(a, extract(n_est=2, avail=availability(2, max_ub=E.iso((CUT + MIN).to_pydatetime()))), issue()),
+    "O14": lambda a: E.build_prediction(a, extract(_EARLY_CUT, kickoff=_EARLY_K),                                       # 09:00 ET at a home stadium
+                                        issue(issued=_EARLY_CUT + 5 * MIN, created=_EARLY_CUT + 2 * MIN, horizon=_EARLY_CUT + MIN)),
 }
 STATUS_RULES = [r for r in rules.RULES if r.kind == "status"]
 

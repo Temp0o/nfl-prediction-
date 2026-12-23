@@ -12,7 +12,7 @@ from nflpred.features import provenance as prov
 from nflpred.features.config import load_phase2_config
 from nflpred.predictions import engine as E
 from nflpred.predictions.guard import InputGuard, MissingInputError, UnseenTeamError
-from nflpred.predictions.status import StatusInputs, choose_as_of, decide_status, final_cutoff
+from nflpred.predictions.status import StatusInputs, choose_as_of, decide_status, final_cutoff, plausible_kickoff
 from nflpred.predictions.types import ContractError, OfficialPrediction, require_official
 from nflpred.serving.extract import build_extracts
 from test_phase2_pit import league
@@ -327,3 +327,31 @@ def test_extracts_from_a_real_asof_context_flow_through_the_engine(league_dg):
     nw = build_extracts(ctx, art.features, prov.schedule_witness(dg, None, list(ctx.targets["game_id"])))
     o = E.build_prediction(art, nw[g["game_id"]], dataclasses.replace(iss, witness_snapshot_id=None))
     assert o.status == "provisional" and o.reasons == ("schedule_not_witnessed",)
+
+
+# ------------------------------------------------------------------ O14: the kickoff time
+@pytest.mark.parametrize("stadium,kickoff,ok", [
+    ("PHI00", "2026-12-13T18:00:00Z", True),       # 13:00 ET at home
+    ("PHI00", "2026-12-13T14:30:00Z", False),      # 09:30 ET at a home stadium: the international-game venue error
+    ("LON02", "2026-10-11T13:30:00Z", True),       # 09:30 ET in London
+    ("LON00", "2018-10-15T01:30:00Z", False),      # 21:30 ET listed for a London game: the 12-hour source error
+    ("GER00", "2026-11-15T14:30:00Z", True),
+    ("MEX00", "2026-11-23T01:15:00Z", True),       # Monday night in Mexico City is a normal evening kickoff
+    ("SAO00", "2026-09-06T00:15:00Z", True),       # 20:15 ET Friday
+    (None, "2026-12-13T18:00:00Z", True),
+    ("NYG00", "2004-10-04T13:00:00Z", False),      # Monday 09:00 ET: really 21:00
+])
+def test_the_kickoff_plausibility_rule(stadium, kickoff, ok):
+    assert plausible_kickoff(pd.Timestamp(kickoff).to_pydatetime(), stadium) is ok
+
+
+def test_an_implausible_kickoff_cannot_be_official(art):
+    early = K - 240 * MIN                                          # 09:00 ET
+    cut = early - 90 * MIN
+    i = issue(issued=cut + 5 * MIN, created=cut + 2 * MIN, horizon=cut + MIN)
+    o = E.build_prediction(art, extract(cut, kickoff=early), i)
+    assert o.status == "provisional" and "kickoff_time_implausible" in o.reasons and not o.prediction.is_official
+    london = extract(cut, kickoff=early)
+    london["schedule"] = {"stadium_id": "LON02"}                   # negative control: the same time is normal in London
+    assert E.build_prediction(art, london, i).status == "official"
+

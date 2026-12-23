@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from ..data.asof import LeakageError
 from .types import iso, utc
@@ -25,6 +26,19 @@ from .types import iso, utc
 # The closed set of availability bases that may support an official prediction (docs/PHASE3_PLAN.md section 9.1, P2). `initial_load_backfill` and `none`
 # are deliberately absent, and so is anything unrecognised. features/provenance.py keeps the same set (`ALLOWED_OFFICIAL`); a test pins the two together.
 OFFICIAL_BASES = frozenset({"rule_event_lag", "rule_event_lag_estimated", "source_timestamp", "observed_live", "schedule_witnessed"})
+
+# Venue ids (the first three letters of `stadium_id`) where games are played in Europe: they kick off in the US morning.
+EUROPEAN_VENUES = frozenset({"LON", "MUN", "PAR", "MAD", "FRA", "GER", "BER", "DUB"})
+_EASTERN = ZoneInfo("America/New_York")
+
+
+def plausible_kickoff(kickoff_utc: datetime, stadium_id: str | None) -> bool:
+    """Can a game at this venue really kick off at this time? 06:00-16:00 US Eastern in Europe, 12:00-24:00 everywhere else. The source schedule
+    has carried 12-hour errors, and international games stored with a home stadium; on all games 1999-2026 this flags exactly those (audit S1, S3)."""
+    hour = utc(kickoff_utc).astimezone(_EASTERN).hour
+    if str(stadium_id or "")[:3] in EUROPEAN_VENUES:
+        return 6 <= hour < 16
+    return 12 <= hour < 24
 
 
 @dataclass(frozen=True)
@@ -43,6 +57,7 @@ class StatusInputs:
     artifact_created_at: datetime
     artifact_max_train_known_at: datetime
     horizon_verified: bool = True        # the data horizon is the earliest per-source verification time (version 2 horizon file), not the latest fetch
+    kickoff_plausible: bool = True       # `plausible_kickoff`: a wrong kickoff time would let an entry be written after the real one
 
 
 @dataclass(frozen=True)
@@ -97,6 +112,8 @@ def decide_status(x: StatusInputs) -> StatusDecision:
         reasons.append("provenance_not_established")
     if not x.guard_ok:
         reasons.append("input_guard_failed")
+    if not x.kickoff_plausible:
+        reasons.append("kickoff_time_implausible")
     if utc(x.artifact_created_at) > issued:
         reasons.append("model_artifact_created_after_issue")
     if utc(x.artifact_max_train_known_at) >= as_of:

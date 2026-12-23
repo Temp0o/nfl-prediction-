@@ -131,6 +131,12 @@ RULES: tuple[Rule, ...] = (
           X + "test_a_record_counted_as_unbounded_withholds_even_if_the_stored_latest_bound_looks_fine",
           X + "test_an_estimated_source_whose_bound_is_not_yet_before_as_of_is_counted_unbounded_and_the_prediction_is_withheld",
           X + "test_the_withholding_applies_to_provisional_predictions_too", X + "test_rating_inputs_that_are_estimated_are_identified_and_bounded")),
+    Rule("O14", "status", "round-3 code audit S1/S3 (2026-12-16); added 2026-12-23",
+         "The scheduled kickoff is plausible for its venue: 06:00-16:00 US Eastern at a European venue, 12:00-24:00 everywhere else. The source schedule has "
+         "carried 12-hour errors and international games stored with a home stadium; a wrong kickoff time would let an entry be written after the real one.",
+         "kickoff_time_implausible", PROVISIONAL,
+         ("nflpred/predictions/status.py::plausible_kickoff", "nflpred/predictions/status.py::decide_status"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_an_implausible_kickoff_cannot_be_official")),
     # ------------------------------------------------------------------ the model (section 5 condition 9; training window)
     Rule("O11", "status", "section 5 condition 9",
          "The model artifact was created at or before issued_at.",

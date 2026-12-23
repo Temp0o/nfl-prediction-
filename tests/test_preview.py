@@ -119,6 +119,21 @@ def test_asking_for_a_finished_week_or_an_empty_schedule_is_an_error(cfg, art, d
         rows_at(cfg, art, dg, last)
 
 
+def test_it_flags_a_wrong_looking_kickoff_and_a_neutral_game_at_a_home_stadium(cfg, art, dg):
+    now = mid(dg)
+    d = truncate_at(dg, now)
+    games = d[(d["season"] == 2023) & (d["week"] == 6)]["game_id"].tolist()
+    early, neutral = games[0], games[1]
+    d.loc[d["game_id"] == early, "kickoff_utc"] = pd.Timestamp(d.loc[d["game_id"] == early, "kickoff_utc"].iloc[0]) - pd.Timedelta(hours=4)   # 09:00 ET
+    d.loc[d["game_id"] == neutral, "neutral_site"] = True
+    rows = {r["game_id"]: r for r in pv.preview_rows(cfg, art, d, None, now=now, week=6)}
+    assert not rows[early]["kickoff_plausible"] and rows[neutral]["kickoff_plausible"]
+    assert rows[neutral]["neutral_at_home_of"] == [rows[neutral]["home"]] and rows[early]["neutral_at_home_of"] == []
+    text = pv.render(list(rows.values()), model_id="m", model_name="B0", as_of=now, warnings=[])
+    assert "CHECK: kickoff time or venue looks wrong" in text and f"it is {rows[neutral]['home']}'s own stadium" in text
+    assert all(r["kickoff_plausible"] and not r["neutral_at_home_of"] for g, r in rows.items() if g not in (early, neutral))
+
+
 def test_the_table_always_says_it_records_nothing_and_shows_warnings(cfg, art, dg):
     now = mid(dg)
     text = pv.render(rows_at(cfg, art, dg, now), model_id="mdl-x", model_name="B0", as_of=now, warnings=["the last data validation FAILED"])

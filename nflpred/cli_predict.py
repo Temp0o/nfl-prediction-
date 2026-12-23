@@ -7,6 +7,10 @@ from __future__ import annotations
 import json
 
 
+# Every weekday an NFL game has been played on: Friday, Saturday and Wednesday games (holidays, late season) need arming like any other.
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
 def register(sub) -> None:
     p = sub.add_parser("predict", help="Phase 3 ledgers: register models, issue entries, audit, show (official issuance is held until G2)")
     ps = p.add_subparsers(dest="predict_cmd", required=True)
@@ -39,7 +43,7 @@ def register(sub) -> None:
     ar = ps.add_parser("arm-slate", help="declare, before its first window opens, that official entries are expected for a slate (or --disarm it) (D15)")
     ar.add_argument("--snapshot", required=True, help="the snapshot whose schedule lists the slate's games")
     ar.add_argument("--week", type=int, required=True)
-    ar.add_argument("--slate", choices=("thursday", "sunday", "monday"), required=True, help="the games whose US-Eastern kickoff day is this")
+    ar.add_argument("--slate", choices=WEEKDAYS, required=True, help="the games whose US-Eastern kickoff day is this")
     ar.add_argument("--disarm", action="store_true", help="withdraw the expectation (only strictly before the slate's first final cutoff; allowed while official issuance is held, whereas arming is not)")
     ar.add_argument("--dry-run", action="store_true", help="list the games and what would be recorded; write nothing")
     ar.set_defaults(fn=cmd_arm_slate)
@@ -57,7 +61,7 @@ def register(sub) -> None:
     e = ps.add_parser("eligibility", help="READ-ONLY dry run: which upcoming games are official-eligible and why not; builds in memory, writes nothing")
     e.add_argument("--snapshot", required=True)
     e.add_argument("--week", type=int, help="default: the next week with unplayed games")
-    e.add_argument("--slate", choices=("all", "thursday", "sunday", "monday"), default="all", help="only games whose US-Eastern kickoff day is this")
+    e.add_argument("--slate", choices=("all", *WEEKDAYS), default="all", help="only games whose US-Eastern kickoff day is this")
     e.add_argument("--simulate-window", action="store_true",
                    help="also run the named window scenarios: SIMULATIONS that claim sweep/snapshot/issue times relative to each cutoff (not predictions)")
     e.set_defaults(fn=cmd_eligibility)

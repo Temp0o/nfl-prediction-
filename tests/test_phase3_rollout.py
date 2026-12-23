@@ -702,3 +702,14 @@ def test_audit_role_reads_a_ledger_with_a_marker_arming_and_closure_without_chok
     led2, _ = make(tmp_path, art, enabled=True, name="unk.jsonl")
     led2._append({"kind": "mystery", "ledger_version": 1})
     assert any("unknown entry kind" in m for m in _audit(led2.path, art, tmp_path))             # control: an entry kind nobody defined is reported, not skipped
+
+
+@pytest.mark.parametrize("day", ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"])
+def test_a_slate_of_any_weekday_can_be_armed(day):
+    import argparse
+
+    from nflpred import cli_predict as cli
+    p = argparse.ArgumentParser()
+    cli.register(p.add_subparsers())
+    assert p.parse_args(["predict", "arm-slate", "--snapshot", "s", "--week", "16", "--slate", day]).slate == day
+    assert p.parse_args(["predict", "eligibility", "--snapshot", "s", "--slate", day]).slate == day

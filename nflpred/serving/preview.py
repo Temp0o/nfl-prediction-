@@ -143,6 +143,6 @@ def render(rows: list[dict], *, model_id: str, model_name: str, as_of: datetime,
             lines.append(f"{r['kickoff_eastern']:<20} {r['away']:>4} @ {r['home']:<4} {'-':>8}  {'-':<9} {'-':>11}  withheld: {r['why']}")
             continue
         lines.append(f"{r['kickoff_eastern']:<20} {r['away']:>4} @ {r['home']:<4} {r['p_home_win']:>7.0%}   "
-                     f"{r['pick'] + ' ' + format(r['pick_probability'], '.0%'):<9} {r['margin_home']:>+10.1f}   {_marks(r)}".rstrip())
+                     f"{r['pick'] + ' ' + format(r['pick_probability'], '.0%'):<9} {round(r['margin_home'], 1) + 0.0:>+10.1f}   {_marks(r)}".rstrip())
     lines += ["", "Home margin is the expected home score minus away score. A pick is the side with more than 50%; a probability near 50% is a toss-up."]
     return "\n".join(lines)

@@ -1,0 +1,112 @@
+# Operator guide
+
+How to run the system week to week. It is a command-line tool: there is no web page or app.
+
+## What you get
+
+| Output | Command | Recorded? | Use it for |
+|---|---|---|---|
+| **Preview** | `scripts/picks.sh` | No | Seeing the picks. Nothing about it can be cited as a track record |
+| **Provisional entry** | `predict issue` | Yes, in the ledger, labelled provisional | A record of what was said, not scored as official |
+| **Official entry** | `predict issue` inside a game's window, once switched on | Yes, permanently, one per game per model | The only record an accuracy claim can rest on. **Switched off today** (owner decision C1) |
+
+The picks come from the frozen model B0 (team strength ratings plus schedule facts). On the 2009-2015 development seasons it picked the
+winner in 65.9% of games; the market favourite picked 66.7% and always picking the home team 57.0%. Those are development numbers, not a
+track record. It does not know about injuries, a backup quarterback or the weather.
+
+## Set up once
+
+Needs Python 3.11 or newer, git and about 1 GB of free disk.
+
+```bash
+pip install -e ".[dev]"
+python -m nflpred data update       # downloads the free nflverse files (about 770 MB the first time)
+python -m nflpred data build        # makes the tables
+python -m nflpred data validate     # must end with "0 ERROR"
+python -m pytest -m "not data" -q   # quick checks
+```
+
+On a fresh clone, with a fast connection, the three data steps took under 3 minutes. The models already registered for 2026 are in
+`experiments/models/`, so there is nothing to train.
+
+## Every week: the picks
+
+```bash
+scripts/picks.sh                 # refresh, rebuild, validate, show the next week's picks
+scripts/picks.sh --week 17       # a particular week
+scripts/picks.sh --all           # every game still to be played
+scripts/picks.sh --json          # for another program
+```
+
+`python -m nflpred predict preview` shows the same table from the data already on disk, without downloading.
+
+Read the notes beside a game:
+
+| Note | Meaning |
+|---|---|
+| projection | A team plays again before this game, so its rating is not final |
+| STALE / missing results | A finished game has no result in your data: refresh before trusting the pick |
+| neutral site, own stadium | Listed as neutral although one team plays there; home advantage is not counted |
+| CHECK: kickoff time or venue | The source schedule looks wrong. Such a game can never be official |
+
+**Run it at least once a week, between the Monday game and the Thursday game.** If a team plays twice between two refreshes, the data
+check `prior_results_available_before_final_cutoff` fails and stays failed, and no snapshot (so no ledger entry) can be made. The preview
+still works and says so. This is a known limitation awaiting an owner decision (`docs/OWNER_DECISIONS.md`, item F1).
+
+## Every week: the ledger record (optional while official issuance is off)
+
+```bash
+python -m nflpred data update && python -m nflpred data build && python -m nflpred data validate
+python -m nflpred predict window-snapshot                      # prints a snapshot id
+python -m nflpred predict eligibility --snapshot <id>          # read-only: what would be official, and why not
+python -m nflpred predict issue --snapshot <id> --dry-run      # writes nothing
+python -m nflpred predict issue --snapshot <id>                # writes the entries
+python -m nflpred predict audit                                # must end with "0 error(s)"
+git add experiments/ledger experiments/snapshots experiments/serving && git commit -m "Ledger: week N" && git push
+```
+
+The commit matters: the audit can only detect deleted ledger lines by comparing with a committed copy. `issue` refuses to run when code
+files have uncommitted changes. `predict show` prints the recorded predictions; `predict rules` prints every condition for official status.
+
+## Official issuance (only after the owner decides C1)
+
+Nothing below has been run. Official entries are permanent, so rehearse first with `predict eligibility --simulate-window`.
+
+1. Set `official_enabled = true` in `config/serving.toml`, commit it, then run `python -m nflpred predict start-rollout` once.
+2. Before each slate's first window: `python -m nflpred predict arm-slate --snapshot <id> --week N --slate <weekday>`, once for each weekday that has games
+   (`sunday`, `monday`, `thursday`, and also `friday`, `saturday` or `wednesday` around holidays and late in the season).
+3. Keep an earlier snapshot of the same week (the weekly run above): the schedule must have been recorded before the window opened.
+4. In each game's window, the 90 minutes before kickoff: `data update`, `data build`, `data validate`, `predict window-snapshot`,
+   `predict issue --snapshot <id> --scope next`, `predict audit`, commit and push. The data steps took about 3 minutes on a fresh download.
+5. After the games: `predict close-windows --snapshot <id>` records any expected window that was missed. A missed entry is never filled in.
+
+A game on a weekday you did not arm cannot be official. Unattended automation is designed (`docs/PHASE3_AUTOMATION.md`) and not built.
+
+## Each new season
+
+Do this after the Super Bowl, and not before: the previous season's model stays in use for its playoffs.
+
+```bash
+python -m nflpred data update && python -m nflpred data build && python -m nflpred data validate
+python -m nflpred predict window-snapshot
+python -m nflpred phase3 fit-live --snapshot <id> --target-season 2027                              # prints the model id
+python -m nflpred phase3 fit-live --snapshot <id> --target-season 2027 --model B0+F1_score_ridge    # the shadow model
+git add experiments && git commit -m "Models for 2027"
+python -m nflpred predict register --role primary --model <B0 id>
+python -m nflpred predict register --role shadow --model <shadow id>
+git add experiments/ledger && git commit -m "Register 2027 models" && git push
+```
+
+A model can be registered once per season and is fixed for that season. A model left over from last season can never write an official
+entry, and `preview` refuses to use it for the new season.
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `validate` reports an ERROR | Read the line. For `prior_results_available_before_final_cutoff` see the weekly refresh note above; for anything else do not issue, and keep the report folder it names |
+| `preview` says the model is fitted to serve another season | Do "Each new season" |
+| `preview` or `issue` says no model is registered | Register one (last block above) |
+| `issue` says the working tree has uncommitted code changes | Commit or undo the code change first |
+| `audit` reports an error | Stop issuing. Do not edit ledger files by hand; restore them from git and investigate |
+| "no space left" | `python -m nflpred data prune-superseded --keep 2` (dry run; add `--yes` to delete old raw copies) |

@@ -296,19 +296,24 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
 
 ## Handoff (kept current; read this first if the session ended)
 
-- **Milestones:**
-  - Phase 3 G3 is closed out and waits for the owner: `g3_cleared = false`.
-  - The 65% evaluation code is reviewed and fixed twice (rev6, then a fresh re-review rev8 whose five must-fixes are fixed).
-  - The before/after comparison and the data-source assessment are done.
-  - R1 (F1+F9 combined) and R2 (non-QB injury burden) were each pre-registered, reviewed and run once. Both are null.
-  - All commits are on `claude/serene-gauss-rviang`. `main` (`4388a70`) is untouched, and so are the ledgers (primary `2f273e22`, shadow `1ba23c22`). The lockbox log has 5 lines.
-- **Tests:**
-  - 996 passed, 0 failed on `c50fd50`, the last commit that changes code or tests; later commits are documentation only. Earlier counts:
-    - 980 on `afc1c7b`, including the 4 real-data injury tests;
-    - 976 on `2720578`.
-  - `baseline verify` 28/28 (bitwise) on `1c620c4`.
-  - After that, one data-marked test was added: `tests/test_prospective_real_ledger.py`, 2 passed. It runs the 65% selector on the real primary and shadow ledgers, read-only. Results: 79 provisional entries each; 15 eligible fallbacks found, exactly the 0/0 entries issued before kickoff; ledger hashes unchanged.
-  - The remote holds only `main` and `claude/serene-gauss-rviang`.
+State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a70`) is untouched.
+
+- **Usable now:** `scripts/picks.sh` prints this week's picks (read-only). Steps for the ledger, a new season and recovery are in
+  `docs/OPERATOR_GUIDE.md`. Official issuance, arming, rollout and automation are off.
+- **Accuracy: no change is demonstrated.** B0 still makes the picks. QB+ (C1 with a depth-chart starter override and a recency home-advantage
+  intercept) is built and passes its outcome-free check, is not registered, and can only be judged from 2027
+  (`docs/research/PREREG_QBPLUS_DRAFT_2026-12-23.md`).
+- **Commits of 2026-12-23 after `84455d2`:** `f84f348` (first review's fixes), `998bcbc` and `13d9cd9` (QB+), `f161953` (second review's
+  fixes), `501195d` (the check rerun), then documentation only.
+- **Tests on `501195d`,** run in three groups:
+  - main checkout: 1082 passed, 2 failed, 0 skipped. Both failures are the F1 data state (below);
+  - clean copy of the data: 1082 passed, 1 failed, 1 skipped (a legacy feature file that is not there). The failure was tables built with
+    newer package versions than the tests ran with; after rebuilding them with the locked versions that test file passes (11/11). The whole
+    suite was not run again after the rebuild;
+  - `baseline verify` 28/28 (locked versions; 20/28 with scikit-learn 1.10, legacy boosting variants only); `predict audit` 0 errors;
+    ledgers unchanged (primary `2f273e22`, shadow `1ba23c22`).
+- **Reviews:** two independent reviews (Sonnet, own worktrees) of `939b84a..84455d2` and `84455d2..13d9cd9`, each with two must-fix findings,
+  all fixed. The fixes to the second review (`f161953`) have not been independently reviewed.
 - **Performance (development data only; no unseen sample has been scored).** Tune 2009-2015, 1,866 games:
 
   | model | accuracy | log loss |
@@ -326,15 +331,14 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
   - R2: -0.0011 (-0.0049 to +0.0026), p 0.29.
   - Neither is proposed.
 - **65%: not demonstrated, and no existing sample can demonstrate it** (`docs/EVALUATION_65_DESIGN.md`). It can be shown only by the pre-registered prospective evaluation from 2027, once the owner adopts it.
-- **Visual makeover: deferred**, because 65% is not demonstrated. There is no UI: this is a command-line tool and a library.
-- **Owner decisions pending** (all collected on one page, with recommendations, in `docs/OWNER_DECISIONS.md`):
-  - G3 report decisions 1-6;
-  - evaluation design section 5 decisions 1-10;
-  - the one shadow challenger slot: keep F1 (B0+F1, frozen) or replace it with R1's C1 (B0+F1+F9).
-    - On tune, C1 is -0.0040 vs B0 and F1 is -0.0028, but C1 is not distinguished from F1, and its pre-registered rule did not recommend it.
-    - Either way there is one challenger. F1 stays shadow-only, as the owner decided; the lead changes nothing here.
-- **Open minor risks:**
-  - B5: `render-report` has no results hash.
-  - Phase 2's `authorize_window` can still mint confirm, validation and live tokens (G3 decision 5).
-  - The rev8 fixes to `straight_up.py` and `prospective.py` were checked by mutation testing, not by a further independent review.
-  - rev8 minors, all documented: the market comparison includes moneyline-only games; the always-home McNemar is two-sided; there is no Newcombe interval; calibration has no intervals.
+- **65%: not demonstrated, and no existing sample can demonstrate it** (`docs/EVALUATION_65_DESIGN.md`).
+- **Limitations:**
+  - F1: the main data folder fails validation since a skipped refresh, so no ledger entry can be made from it until it is rebuilt (guide) or
+    the Phase 1 check is fixed (owner);
+  - no weekly capture is running, so this season's injury timing is being lost;
+  - eligibility rules are not versioned in the ledger (F6);
+  - scikit-learn 1.14 will remove the `C` setting that B0 is fitted with: stay on the locked versions;
+  - QB+ has no serving path yet.
+- **Next, by value:** fix F1; start regular captures (C3); if E4 approves QB+, build its shadow serving before 2027 week 1; F5 and F6 before
+  official issuance.
+- **Owner decisions** are on one page with recommendations, `docs/OWNER_DECISIONS.md`. The ones that matter soonest: F1, C3, E4, C1, F4.

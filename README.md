@@ -9,7 +9,7 @@
 ## Get this week's picks
 
 ```bash
-pip install -e ".[dev]"     # Python 3.11 or newer
+pip install -r requirements-lock.txt && pip install -e . --no-deps   # verified on Python 3.13
 scripts/picks.sh            # downloads the data (about 770 MB the first time), then prints the picks
 ```
 
@@ -60,7 +60,7 @@ data/               NOT in git: raw downloads, derived tables, snapshot blobs, r
 ## Quick start (new package)
 
 ```bash
-pip install pandas numpy scikit-learn pytest      # or: pip install -e ".[dev]"
+pip install -r requirements-lock.txt && pip install -e . --no-deps   # newer versions do not reproduce every baseline number
 python -m pytest                                  # unit tests (no data needed)
 
 # v0 baseline: needs the frozen v0 snapshot in the local store. If missing, rebuild it from git history:

@@ -22,12 +22,16 @@ Needs git, about 1 GB of free disk and Python 3.11 or newer (3.13 for the locked
 ledger entries were made from. Back that folder up once you start issuing.
 
 ```bash
-pip install -r requirements-lock.txt && pip install -e . --no-deps   # the verified versions; or `pip install -e ".[dev]"` for the newest
+pip install -r requirements-lock.txt && pip install -e . --no-deps   # the verified versions: use these
 python -m nflpred data update       # downloads the free nflverse files (about 770 MB the first time)
 python -m nflpred data build        # makes the tables
 python -m nflpred data validate     # must end with "0 ERROR"
 python -m pytest -m "not data" -q   # quick checks
 ```
+
+**Stay on the locked versions.** With newer ones (pandas 3.1, numpy 2.5.5, scikit-learn 1.10) the ledger audit still passed, but 8 of the 28
+legacy baseline results no longer reproduced exactly (not B0), and rebuilt tables differed in the last digit. scikit-learn 1.10 also warns
+that the setting B0 is fitted with will be removed in 1.14. If you do change versions, run `python -m nflpred data build --full` once.
 
 On a fresh clone, with a fast connection, the three data steps took under 3 minutes. The models already registered for 2026 are in
 `experiments/models/`, so there is nothing to train.

@@ -9,6 +9,7 @@
 ## Get this week's picks
 
 ```bash
+git checkout claude/serene-gauss-rviang      # until this work is merged into main
 pip install -r requirements-lock.txt && pip install -e . --no-deps   # verified on Python 3.13
 scripts/picks.sh            # downloads the data (about 770 MB the first time), then prints the picks
 ```

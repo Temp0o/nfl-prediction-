@@ -331,7 +331,6 @@ State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a
   - R2: -0.0011 (-0.0049 to +0.0026), p 0.29.
   - Neither is proposed.
 - **65%: not demonstrated, and no existing sample can demonstrate it** (`docs/EVALUATION_65_DESIGN.md`). It can be shown only by the pre-registered prospective evaluation from 2027, once the owner adopts it.
-- **65%: not demonstrated, and no existing sample can demonstrate it** (`docs/EVALUATION_65_DESIGN.md`).
 - **Limitations:**
   - F1: the main data folder fails validation since a skipped refresh, so no ledger entry can be made from it until it is rebuilt (guide) or
     the Phase 1 check is fixed (owner);
@@ -339,6 +338,12 @@ State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a
   - eligibility rules are not versioned in the ledger (F6);
   - scikit-learn 1.14 will remove the `C` setting that B0 is fitted with: stay on the locked versions;
   - QB+ has no serving path yet.
+- **Open minor risks (older, still open):**
+  - B5: `render-report` has no results hash.
+  - Phase 2's `authorize_window` can still mint confirm, validation and live tokens (G3 decision 5).
+  - The rev8 fixes to `straight_up.py` and `prospective.py` were checked by mutation testing, not by a further independent review.
+  - rev8 minors, all documented: the market comparison includes moneyline-only games; the always-home McNemar is two-sided; there is no
+    Newcombe interval; calibration has no intervals.
 - **Next, by value:** fix F1; start regular captures (C3); if E4 approves QB+, build its shadow serving before 2027 week 1; F5 and F6 before
   official issuance.
 - **Owner decisions** are on one page with recommendations, `docs/OWNER_DECISIONS.md`. The ones that matter soonest: F1, C3, E4, C1, F4.

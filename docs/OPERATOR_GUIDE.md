@@ -16,7 +16,11 @@ track record. It does not know about injuries, a backup quarterback or the weath
 
 ## Set up once
 
-Needs git, about 1 GB of free disk and Python 3.11 or newer (3.13 for the locked versions below).
+Needs git, about 1 GB of free disk and Python 3.13. All of this is on a development branch, not yet on `main`:
+
+```bash
+git clone -b claude/serene-gauss-rviang https://github.com/Temp0o/nfl-prediction-.git && cd nfl-prediction-
+```
 
 **Use a machine that keeps its disk.** Everything under `data/` stays out of git, including `data/store`, the frozen copies of the data that
 ledger entries were made from. Back that folder up once you start issuing.

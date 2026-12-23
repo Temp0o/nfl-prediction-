@@ -76,6 +76,12 @@ Full reasoning: `docs/research/STATS_MEMO_ROUND3_2026-12-16.md`.
 | F6 | **Eligibility rules are not versioned in the ledger.** The audit rebuilds old entries with today's rules, so changing a rule (for example adding a European city to O14) can make it report old entries as not rebuilding | Before C1: store a rules version with each entry. Until then, change no rule once official entries exist | Same review |
 | F7 | `arm-slate` arms every game of the weekday, including one that can never be official (kickoff listed too late), which is then recorded as a missed window | Leave: the narrowed O14 makes this rare | Same review |
 
+## G. A market-based pick (added 2026-12-23)
+
+| # | Decision | Lead's recommendation | Source |
+|---|---|---|---|
+| G1 | **Show a second, clearly labelled pick taken from the betting line** (the favourite, no fitted blend) beside B0's. It needs your permission: market data is currently kept out of predictions. It is the market's accuracy, not the model's, and would not count toward 65% | Your call. It is the only way to a higher winner percentage today: the favourite won 66.7% against B0's 65.9% on 2009-2015 (a gap within noise), probably from closing lines, so picks made earlier in the week may do a little worse | `docs/PERFORMANCE_COMPARISON.md` |
+
 **What the lead will not do without these decisions:**
 - score confirm or validation;
 - change a gate or rule;

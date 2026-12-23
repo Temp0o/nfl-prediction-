@@ -1,10 +1,19 @@
 # NFL Game Prediction
 
-> **Status (2026-12-15):** the project is being rebuilt as a package (`nflpred/`) following [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status (2026-12-23):** the project is being rebuilt as a package (`nflpred/`) following [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 > Phases 0 (evaluation harness), 1 (data layer) and 2 (features and ratings) are complete. Phase 3 (joint margin/total model, prospective ledger) has
 > finished its tune-window study and is waiting at the owner's gate G3 ([docs/PHASE3_G3_REPORT.md](docs/PHASE3_G3_REPORT.md)). The original pipeline in
 > `src/` is the frozen **v0 baseline** and still works exactly as documented in the "Legacy v0 pipeline" section below. There is no user interface:
-> this is a command-line tool and a library.
+> this is a command-line tool and a library. **To use it, read [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).**
+
+## Get this week's picks
+
+```bash
+pip install -e ".[dev]"     # Python 3.11 or newer
+scripts/picks.sh            # downloads the data (about 770 MB the first time), then prints the picks
+```
+
+The picks are a read-only preview: nothing is recorded, and they are not a track record. Official issuance is switched off.
 
 ## Where things stand
 
@@ -88,8 +97,8 @@ table and is unreachable from the independent pipeline.
 
 ## Legacy v0 pipeline (frozen)
 
-Predict the outcome of NFL games from historical results. This repo currently covers
-**data collection and cleaning**; feature engineering and modelling are the next steps.
+The original pipeline, kept unchanged as the v0 baseline. It predicts NFL games from historical results. Its model with the betting
+spread is not independent of the market.
 
 Data comes from the public [nflverse](https://github.com/nflverse) project:
 game results/schedules (1999–present), per-game team stats (1999+), and injury reports (2009+).

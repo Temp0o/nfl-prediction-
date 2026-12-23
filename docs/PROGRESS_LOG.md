@@ -199,12 +199,33 @@ The owner's directive of 2026-12-16 continues development with a team of agents.
 
 | Agent | Model | Assignment | Deliverable | Status |
 |---|---|---|---|---|
-| A4 statistical advisor | Opus | Minimum detectable effects (confirm, 2005-08 backcast, 2027-28, Look 2); whether any challenger is worth a slot; evaluation route; architecture critique; at most two challengers with a-priori settings | `scratchpad/a4_stats/memo.md` | running |
-| A5 code and data auditor | Opus | B0's six inputs recomputed from raw data across eras and edge cases; schedule fields kept in their final state; Elo chain; live serving path | `scratchpad/a5_audit/report.md` | running |
-| A2 methods research | Sonnet | Methods with out-of-sample evidence (nfelo, 538 QB-Elo, Glickman-Stern, hierarchical, player value, preseason priors), given the list already tried | `scratchpad/a2_research/report.md` | running |
-| A3 data audit | Sonnet | Weaknesses in the existing tables, timestamps and coverage, readiness for 2027, unused columns | `scratchpad/a3_data/report.md` | running |
-| A1 model development | Opus, own worktree | Synthetic-league testbed that compares rating update rules, with literature constants and no real outcomes | branch `a1-synth-league` (local) | running |
-| A6 QA | Sonnet | Every headline number reproduced from saved files; coverage gaps in the 65% code | `scratchpad/a6_qa/report.md` | running |
+| A4 statistical advisor | Opus | Minimum detectable effects (confirm, 2005-08 backcast, 2027-28, Look 2); whether any challenger is worth a slot; evaluation route; architecture critique; at most two challengers with a-priori settings | `scratchpad/a4_stats/memo.md` | done: `docs/research/STATS_MEMO_ROUND3_2026-12-16.md` |
+| A5 code and data auditor | Opus | B0's six inputs recomputed from raw data across eras and edge cases; schedule fields kept in their final state; Elo chain; live serving path | `scratchpad/a5_audit/report.md` | done, no must-fix: `docs/research/CODE_AUDIT_ROUND3_2026-12-16.md` |
+| A2 methods research | Sonnet | Methods with out-of-sample evidence (nfelo, 538 QB-Elo, Glickman-Stern, hierarchical, player value, preseason priors), given the list already tried | `scratchpad/a2_research/report.md` | done: `docs/research/RESEARCH_ROUND3_2026-12-16.md` |
+| A3 data audit | Sonnet | Weaknesses in the existing tables, timestamps and coverage, readiness for 2027, unused columns | `scratchpad/a3_data/report.md` | done: `docs/research/DATA_AUDIT_ROUND3_2026-12-16.md` |
+| A1 model development | Opus, own worktree | Synthetic-league testbed that compares rating update rules, with literature constants and no real outcomes | branch `a1-synth-league` (local) | **stopped by the usage limit, unfinished, not merged** |
+| A6 QA | Sonnet | Every headline number reproduced from saved files; coverage gaps in the 65% code | `scratchpad/a6_qa/report.md` | done: corrections in `e73f184`, hardening in `939b84a` |
+
+**Round 3 outcome: no accuracy change.** B0 is unchanged. No method found in research beats it without market data, and every candidate on file moves
+predictions too little to be told apart from B0 on any window before 2032 (A4). The one channel with real potential is pregame quarterback availability,
+testable only from 2027.
+
+## Making it usable (2026-12-23)
+
+Owner directive: continue until it is production ready and fully usable. No model was fitted, tuned or scored; no window was opened; the ledgers are unchanged.
+
+| Commit | What |
+|---|---|
+| `34338ed` | A fresh clone without data no longer fails two tests; `numpy` added to requirements |
+| `ffc3e29` | `predict preview`: read-only picks from the registered model |
+| `ed667ec` | Official-eligibility rule O14 (implausible kickoff time); preview flags it and neutral games at a home stadium |
+| `591eb5e` | Rule O15: a model may write official entries only for the season it was fitted for |
+| `59489d9` | `fit-live` requires `--target-season` and refuses before the previous season's Super Bowl |
+| `b1b5ce5` | Every weekday's games can be armed (Friday, Saturday, Wednesday could not be); `docs/OPERATOR_GUIDE.md`; `scripts/picks.sh` |
+
+- **Checked from a fresh clone:** download, build, validate (0 errors), snapshot, window snapshot, eligibility, issue dry run, `scripts/picks.sh`.
+- **Open blocker:** `docs/OWNER_DECISIONS.md` F1 (a skipped week of refreshes breaks validation for good). It needs a change to Phase 1 code, so the lead has not made it.
+- **Still off:** official issuance, arming, rollout, automation.
 
 ## Agent assignments (spawned after edf7016; all finished)
 

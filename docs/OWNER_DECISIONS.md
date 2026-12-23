@@ -2,7 +2,7 @@
 
 Kept current by the lead. Every item below blocks credible progress: without these decisions no unseen sample can be scored, so no model change can be shown to help and the 65% target cannot be tested. Full text and reasoning are in the linked sections; this page only collects them. Nothing here has been decided or acted on.
 
-**Order that unblocks the most:** A (how a claim is judged), then B (confirm), then C (prospective 2027), then the rest.
+**Order that unblocks the most:** F1 (keeps the system usable), A (how a claim is judged), then B (confirm), then C (prospective 2027), then the rest.
 
 ## A. How any accuracy claim is judged (decide before anything is scored)
 
@@ -40,9 +40,43 @@ Kept current by the lead. Every item below blocks credible progress: without the
 | D2 | The single shadow challenger slot: keep F1 (B0+F1, frozen) or switch to R1's C1 (B0+F1+F9) | Keep F1 unless you prefer C1's slightly lower tune log loss (-0.0012 vs F1, not distinguishable). There is one slot either way | `docs/PROGRESS_LOG.md`, `docs/research/PREREG_R1_COMBINED_2026-12-15.md` |
 | D3 | Accuracy-motivated R&D on tune | Already at its end. R1 and R2 were null, R3 was not run, and the tune window is recorded as spent for selection | Design 5.9, `docs/PROGRESS_LOG.md` |
 
+## E. How new challengers can be judged (statistical advisor A4, 2026-12-16)
+
+**Background.** How much noise a comparison carries depends on how far a challenger's predictions move away from B0's.
+- Every candidate on file moves them too little, or in the wrong places, to be detected on any window available before 2032. The realistic gains are:
+  - F1: about 0.0015 log loss;
+  - F1+F9: about 0.002;
+  - all about 0.1 to 0.25 accuracy points.
+- Only pregame quarterback availability could matter, and it can be tested fairly only from 2027, with timely data capture.
+- Each 1% of games without an official or fallback entry costs about 0.65 points of measured accuracy. That is more than any model change on offer.
+
+| # | Decision | Advisor's recommendation | Cost if you choose otherwise |
+|---|---|---|---|
+| E1 | Route for new challengers: (a) waive "warm-up never scored" and use 2005-08 once; (b) add up to two frozen challengers to the confirm family before `g3_cleared`; (c) neither, and challengers wait for 2027 | **(c).** If you want one retrospective look, choose (b) with one challenger, in its own family, reported as an estimate | (a): a waiver for about 38% power. It cannot test QB or injury challengers (no timed reports before 2010), it trains on 6 seasons, and it measures an older era. (b): 10-50% power, and every credible challenger is pre-exposed there (W1 margin ratings, W2 starter model, public knowledge of the drop in home advantage) |
+| E2 | Primary metric for challenger vs B0 | Margin CRPS, with log loss no worse. Worth about 1.3-1.6 times the games. Fix it before any shadow result is read. The ledger already stores the margin mean and sd for both roles, so no schema change is needed | Keeping log loss alone means Look-2 power stays about 0.4-0.55 |
+| E3 | Multiplicity across challengers | One challenger in the one shadow slot (K = 1). If you later add a second shadow role (new code), test in a fixed sequence, strongest prior first | Holm over two needs about 27% more games |
+| E4 | What goes into the shadow slot before 2027 week 1 (extends D2) | "QB+" replaces F1: the frozen B0+F1+F9 (C1; it did not meet R1's rule, so this is your call, not a promotion), with timely QB inputs through F9's existing column and an intercept-only home-advantage offset (half-life 4 seasons, fixed without data). Before registering, check without outcomes that the timely-QB part moves predictions at all (σ against C1 ≥ about 0.02) | Keeping F1 forgoes the only channel with real potential. Keeping both needs a new ledger role |
+| E5 | (Optional) Which model is published versus what is claimed | You may pre-declare that the published model switches at Look-2 if the challenger's point estimates are better on both metrics, while claim labels keep the strict rule. The stake is at most 0.2-0.3 accuracy points | Under the strict rule alone, no realistic challenger is ever adopted |
+
+Nothing here touches confirm, validation or the ledgers. Every figure comes from saved tune noise estimates, numbers already published, and synthetic arithmetic (`scratchpad/a4_stats/`).
+
+Full reasoning: `docs/research/STATS_MEMO_ROUND3_2026-12-16.md`.
+
+## F. Production use (added 2026-12-23)
+
+**F1 is the one that can stop the system working.** The rest are smaller.
+
+| # | Decision | Lead's recommendation | Source |
+|---|---|---|---|
+| F1 | **A skipped week of refreshes breaks the data validation for good.** A result first seen after the team's next game is stamped with the late time (correct), and the check `prior_results_available_before_final_cutoff` then raises an ERROR that never clears, so no snapshot and no ledger entry can be made. Seen on 2026-12-23: 30 team-games after a gap of about two weeks. (a) In `nflpred/data/validate.py` (Phase 1 code, which needs your approval to change), report gaps caused only by a late refresh (`observed_ingest`) as a WARN and keep the ERROR for every other gap; (b) keep the check, refresh every week without fail, and accept a fresh data directory after a miss; (c) something else | (a). The predictions already ignore a result they did not have at the time, so the check's job (catching a wrong availability rule) is unchanged | Found 2026-12-23; report `data/v1/reports/20261223T000145Z` |
+| F2 | A result first seen while its game is still being played is dated to the final play, a moment nobody saw the complete data. Fix in Phase 1 code: take "first seen" from the first refresh whose play count equals the final count | Approve with F1. No effect on B0 values today | Audit S2, `docs/research/CODE_AUDIT_ROUND3_2026-12-16.md` |
+| F3 | The source schedule has had wrong kickoff times and venues. The prediction side now refuses official status for an implausible time (rule O14). Also correct or reject them in the data layer (Phase 1 code) | Optional. The serving guard covers the live risk | Audit S1, S3 |
+
+The weekday limit that stopped Friday, Saturday and Wednesday games from ever being armed is fixed (2026-12-23); C1's "arm every slate" is now possible.
+
 **What the lead will not do without these decisions:**
 - score confirm or validation;
-- change a gate or rule;
+- change a gate, or loosen any rule or check (stricter eligibility rules O14 and O15 were added on 2026-12-23);
 - enable official issuance;
 - arm a slate;
 - start automation;

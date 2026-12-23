@@ -139,7 +139,7 @@ def cmd_issue(a, cfg) -> int:
             print(f"[{role}] {r.model_id}: FAILED — {r.error}")
             continue
         n_off = sum(s == "official" for _, s, _ in r.written)
-        print(f"[{role}] {r.model_id}: wrote {len(r.written)} ({n_off} official, {len(r.written) - n_off} provisional); already recorded {len(r.already_recorded)}; "
+        print(f"[{role}] {r.model_id}: {'would write' if a.dry_run else 'wrote'} {len(r.written)} ({n_off} official, {len(r.written) - n_off} provisional); already recorded {len(r.already_recorded)}; "
               f"held official {len(r.held_official)}; withheld {len(r.withheld)}; started {len(r.started)}; skipped by scope {r.skipped_scope}; {r.seconds:.1f}s")
         for gid, why in r.withheld[:5]:
             print(f"    withheld {gid}: {why}")

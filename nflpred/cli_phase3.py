@@ -9,7 +9,7 @@ def register(sub) -> None:
     ps = p.add_subparsers(dest="phase3_cmd", required=True)
     f = ps.add_parser("fit-live", help="fit the frozen B0 pair once on seasons < target season and save the artifact (fitting only; nothing is scored)")
     f.add_argument("--snapshot", required=True)
-    f.add_argument("--target-season", type=int, default=2026)
+    f.add_argument("--target-season", type=int, required=True, help="the season the model will serve; it is fitted on the seasons before it")
     f.add_argument("--model", choices=("B0", "B0+F1_score_ridge"), default="B0",
                    help="which frozen specification to fit: the official baseline B0 (default) or the frozen shadow B0+F1_score_ridge")
     f.add_argument("--dry-run", action="store_true", help="fit and print the parameter hash without saving or requiring a clean tree")
@@ -39,9 +39,23 @@ def _setup(a, cfg):
     return store, run, load_phase3_config(), cfg.paths.experiments / "models"
 
 
+def season_not_finished(dim_game, season: int) -> str | None:
+    """None if `season` is complete (its Super Bowl has a result), else why not. A model fitted before then would silently miss the rest of the season."""
+    sb = dim_game[(dim_game["season"] == season) & (dim_game["game_type"] == "SB")]
+    if len(sb) and sb["home_score"].notna().all():
+        return None
+    return f"season {season} is not complete in this snapshot (no Super Bowl result)"
+
+
 def cmd_fit_live(a, cfg) -> int:
     from .serving import registry, runner
     store, run, p3, models = _setup(a, cfg)
+    unfinished = season_not_finished(run.dim_game, a.target_season - 1)
+    if unfinished and not a.dry_run:
+        print(f"refused: {unfinished}: refresh the data after the Super Bowl, make a new snapshot and fit again")
+        return 1
+    if unfinished:
+        print(f"warning: {unfinished}; a real fit would be refused")
     commit = runner.code_commit(cfg, require_clean=not a.dry_run)
     if a.model == "B0":
         art = runner.fit_live_artifact(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)

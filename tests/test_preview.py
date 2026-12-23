@@ -159,3 +159,13 @@ def test_the_cli_command_changes_no_file(capsys):
     assert code in (0, 1)                                   # 1 once the season this model serves is over
     assert "PREVIEW ONLY" in out or code == 1
     assert _state(cfg.paths.experiments, REAL.core_dir) == before
+
+
+# ------------------------------------------------------------------ fitting next season's model
+def test_fit_live_refuses_until_the_previous_season_is_complete():
+    from nflpred.cli_phase3 import season_not_finished
+    d = pd.DataFrame({"season": [2025, 2025, 2026], "game_type": ["REG", "SB", "REG"], "home_score": [20.0, 27.0, 13.0]})
+    assert season_not_finished(d, 2025) is None
+    assert "no Super Bowl result" in season_not_finished(d, 2026)                       # playoffs not yet listed
+    d = pd.concat([d, pd.DataFrame({"season": [2026], "game_type": ["SB"], "home_score": [float("nan")]})])
+    assert season_not_finished(d, 2026) is not None                                      # listed, not yet played

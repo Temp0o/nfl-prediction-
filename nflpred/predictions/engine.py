@@ -17,7 +17,7 @@ from typing import Mapping
 from ..data.asof import LeakageError
 from .artifact import ArtifactError, ModelArtifact, RawPrediction
 from .guard import EstimatedAvailabilityError, InputGuard, MissingInputError
-from .status import OFFICIAL_BASES, StatusInputs, decide_status, plausible_kickoff
+from .status import OFFICIAL_BASES, StatusInputs, decide_status, kickoff_listed_late
 from .types import ContractError, OfficialPrediction, canonical_json, iso, utc
 
 EXTRACT_VERSION = 2                     # version 2 adds the `availability` block (decision D12); version 1 entries stay readable and are never official
@@ -173,7 +173,7 @@ def build_prediction(artifact: ModelArtifact, extract: Mapping, issue: IssueCont
         kickoff_utc=kickoff, final_minutes_before_kickoff=issue.final_minutes_before_kickoff, games_ahead_home=int(games_ahead["home"]),
         games_ahead_away=int(games_ahead["away"]), schedule_witnessed=bool(extract["schedule_witnessed"]), provenance_ok=provenance_ok,
         guard_ok=guard_ok, artifact_created_at=artifact.created_at, artifact_max_train_known_at=artifact.max_train_known_at,
-        horizon_verified=issue.horizon_verified, kickoff_plausible=plausible_kickoff(kickoff, extract["schedule"].get("stadium_id")),
+        horizon_verified=issue.horizon_verified, kickoff_late=kickoff_listed_late(kickoff, extract["schedule"].get("stadium_id")),
         model_serves_season=int(extract["schedule"].get("season", str(extract["game_id"])[:4])) == int(artifact.train["target_season"])))
     if withheld is not None:
         return Outcome(gid, "withheld", (withheld,), None)

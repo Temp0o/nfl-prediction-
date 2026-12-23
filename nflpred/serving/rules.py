@@ -132,11 +132,11 @@ RULES: tuple[Rule, ...] = (
           X + "test_an_estimated_source_whose_bound_is_not_yet_before_as_of_is_counted_unbounded_and_the_prediction_is_withheld",
           X + "test_the_withholding_applies_to_provisional_predictions_too", X + "test_rating_inputs_that_are_estimated_are_identified_and_bounded")),
     Rule("O14", "status", "round-3 code audit S1/S3 (2026-12-16); added 2026-12-23",
-         "The scheduled kickoff is plausible for its venue: 06:00-16:00 US Eastern at a European venue, 12:00-24:00 everywhere else. The source schedule has "
-         "carried 12-hour errors and international games stored with a home stadium; a wrong kickoff time would let an entry be written after the real one.",
-         "kickoff_time_implausible", PROVISIONAL,
-         ("nflpred/predictions/status.py::plausible_kickoff", "nflpred/predictions/status.py::decide_status"),
-         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_an_implausible_kickoff_cannot_be_official")),
+         "A game at a European venue is not listed at or after 16:00 US Eastern. The source schedule has listed London games 12 hours late, which would let an "
+         "entry be written after the real kickoff. Not caught: a late time on a game the source stores with a home stadium.",
+         "kickoff_listed_too_late", PROVISIONAL,
+         ("nflpred/predictions/status.py::kickoff_listed_late", "nflpred/predictions/status.py::decide_status"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_a_london_game_listed_in_the_evening_cannot_be_official")),
     # ------------------------------------------------------------------ the model (section 5 condition 9; training window)
     Rule("O15", "status", "PHASE3_PLAN live-model rule (one fit per season on the seasons before it); added 2026-12-23",
          "The game's season is the model's target season. Without this a model left registered from last season could write official entries, which can never "

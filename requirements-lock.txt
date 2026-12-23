@@ -1,0 +1,12 @@
+# The exact library versions the full test suite and the frozen v0 baseline were verified with, on Python 3.13.
+# requirements.txt states the minimums; use this file when results must match.
+pandas==3.0.5
+numpy==2.5.3
+scikit-learn==1.9.1
+scipy==1.18.1
+joblib==1.6.0
+threadpoolctl==3.8.0
+narwhals==2.31.0
+python-dateutil==2.9.0.post0
+six==1.17.0
+pytest==9.1.1

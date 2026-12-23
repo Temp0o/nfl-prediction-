@@ -129,6 +129,7 @@ def test_it_flags_a_wrong_looking_kickoff_and_a_neutral_game_at_a_home_stadium(c
     rows = {r["game_id"]: r for r in pv.preview_rows(cfg, art, d, None, now=now, week=6)}
     assert not rows[early]["kickoff_plausible"] and rows[neutral]["kickoff_plausible"]
     assert rows[neutral]["neutral_at_home_of"] == [rows[neutral]["home"]] and rows[early]["neutral_at_home_of"] == []
+    assert not rows[early]["kickoff_listed_late"]                    # early is only a prompt to check; it does not block official status
     text = pv.render(list(rows.values()), model_id="m", model_name="B0", as_of=now, warnings=[])
     assert "CHECK: kickoff time or venue looks wrong" in text and f"it is {rows[neutral]['home']}'s own stadium" in text
     assert all(r["kickoff_plausible"] and not r["neutral_at_home_of"] for g, r in rows.items() if g not in (early, neutral))
@@ -169,3 +170,25 @@ def test_fit_live_refuses_until_the_previous_season_is_complete():
     assert "no Super Bowl result" in season_not_finished(d, 2026)                       # playoffs not yet listed
     d = pd.concat([d, pd.DataFrame({"season": [2026], "game_type": ["SB"], "home_score": [float("nan")]})])
     assert season_not_finished(d, 2026) is not None                                      # listed, not yet played
+
+
+def test_fit_live_refuses_when_a_result_is_newer_than_the_horizon(monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    from nflpred import cli_phase3
+    from nflpred.data.asof import LeakageError
+    from nflpred.serving import runner
+
+    done = pd.DataFrame({"season": [2025], "game_type": ["SB"], "home_score": [21.0]})
+    monkeypatch.setattr(cli_phase3, "_setup", lambda a, cfg: (None, SimpleNamespace(dim_game=done), None, None))
+    monkeypatch.setattr(runner, "code_commit", lambda cfg, require_clean: "abc")
+
+    def too_new(*args, **kwargs):
+        raise LeakageError("a training row's result was known at X, not strictly before as_of Y")
+
+    monkeypatch.setattr(runner, "fit_live_artifact", too_new)
+    a = SimpleNamespace(target_season=2026, model="B0", dry_run=True)
+    assert cli_phase3.cmd_fit_live(a, None) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("refused:") and "data update" in out
+

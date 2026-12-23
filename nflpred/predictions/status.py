@@ -33,12 +33,18 @@ _EASTERN = ZoneInfo("America/New_York")
 
 
 def plausible_kickoff(kickoff_utc: datetime, stadium_id: str | None) -> bool:
-    """Can a game at this venue really kick off at this time? 06:00-16:00 US Eastern in Europe, 12:00-24:00 everywhere else. The source schedule
-    has carried 12-hour errors, and international games stored with a home stadium; on all games 1999-2026 this flags exactly those (audit S1, S3)."""
+    """Does this time look right for this venue? 06:00-16:00 US Eastern in Europe, 12:00-24:00 everywhere else. A prompt to check, used by the
+    preview only: it also flags correct 09:30 kickoffs of international games that the source stores with a home stadium."""
     hour = utc(kickoff_utc).astimezone(_EASTERN).hour
     if str(stadium_id or "")[:3] in EUROPEAN_VENUES:
         return 6 <= hour < 16
     return 12 <= hour < 24
+
+
+def kickoff_listed_late(kickoff_utc: datetime, stadium_id: str | None) -> bool:
+    """Is the listed kickoff certainly later than the real one: a European venue at or after 16:00 US Eastern (the source has listed London games
+    12 hours late)? Only a time listed too LATE lets an entry be written after the game has started, so only this one blocks official status."""
+    return str(stadium_id or "")[:3] in EUROPEAN_VENUES and utc(kickoff_utc).astimezone(_EASTERN).hour >= 16
 
 
 @dataclass(frozen=True)
@@ -57,7 +63,7 @@ class StatusInputs:
     artifact_created_at: datetime
     artifact_max_train_known_at: datetime
     horizon_verified: bool = True        # the data horizon is the earliest per-source verification time (version 2 horizon file), not the latest fetch
-    kickoff_plausible: bool = True       # `plausible_kickoff`: a wrong kickoff time would let an entry be written after the real one
+    kickoff_late: bool = False           # `kickoff_listed_late`: the real kickoff is earlier, so an entry could be written after it
     model_serves_season: bool = True     # the game's season is the one the model was fitted for (its target_season)
 
 
@@ -113,8 +119,8 @@ def decide_status(x: StatusInputs) -> StatusDecision:
         reasons.append("provenance_not_established")
     if not x.guard_ok:
         reasons.append("input_guard_failed")
-    if not x.kickoff_plausible:
-        reasons.append("kickoff_time_implausible")
+    if x.kickoff_late:
+        reasons.append("kickoff_listed_too_late")
     if not x.model_serves_season:
         reasons.append("model_not_fitted_for_this_season")
     if utc(x.artifact_created_at) > issued:

@@ -48,20 +48,23 @@ def season_not_finished(dim_game, season: int) -> str | None:
 
 
 def cmd_fit_live(a, cfg) -> int:
+    from .data.asof import LeakageError
     from .serving import registry, runner
     store, run, p3, models = _setup(a, cfg)
     unfinished = season_not_finished(run.dim_game, a.target_season - 1)
-    if unfinished and not a.dry_run:
+    if unfinished:                                    # a dry run too: the fit cannot succeed on a season that is still being played
         print(f"refused: {unfinished}: refresh the data after the Super Bowl, make a new snapshot and fit again")
         return 1
-    if unfinished:
-        print(f"warning: {unfinished}; a real fit would be refused")
     commit = runner.code_commit(cfg, require_clean=not a.dry_run)
-    if a.model == "B0":
-        art = runner.fit_live_artifact(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)
-    else:
-        from .serving import shadow_f1
-        art = shadow_f1.fit_live_f1(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)
+    try:
+        if a.model == "B0":
+            art = runner.fit_live_artifact(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)
+        else:
+            from .serving import shadow_f1
+            art = shadow_f1.fit_live_f1(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)
+    except LeakageError as e:                          # typically: the last games were first seen by this very refresh, or are under 36 h old
+        print(f"refused: {e}. Run `data update` again (two days after the Super Bowl at the earliest), rebuild, make a new snapshot and fit again")
+        return 1
     print(f"model {art.model_id}  params {art.params_hash()}  seasons {art.train['first_season']}-{art.train['last_season']} "
           f"(n clf {art.train['n_classifier']}, n margin {art.train['n_margin']})  max training result known {art.train['max_known_at']}")
     print(f"modelled-missing features: {list(art.modelled_missing)}  margin sigma {art.margin['sigma']:.4f}")

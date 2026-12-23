@@ -216,14 +216,23 @@ Owner directive: continue until it is production ready and fully usable. No mode
 
 | Commit | What |
 |---|---|
-| `34338ed` | A fresh clone without data no longer fails two tests; `numpy` added to requirements |
+| `34338ed` | A fresh clone without data no longer fails two tests. It also added `numpy` to `requirements.txt`, a frozen file, which broke the golden-hash test until reverted (below) |
 | `ffc3e29` | `predict preview`: read-only picks from the registered model |
-| `ed667ec` | Official-eligibility rule O14 (implausible kickoff time); preview flags it and neutral games at a home stadium |
+| `ed667ec` | Official-eligibility rule O14 (kickoff time; narrowed the same day, see below); preview flags suspect times and neutral games at a home stadium |
 | `591eb5e` | Rule O15: a model may write official entries only for the season it was fitted for |
 | `59489d9` | `fit-live` requires `--target-season` and refuses before the previous season's Super Bowl |
 | `b1b5ce5` | Every weekday's games can be armed (Friday, Saturday, Wednesday could not be); `docs/OPERATOR_GUIDE.md`; `scripts/picks.sh` |
 
+- **Corrected the same day:** the first O14 would have blocked correct 09:30 ET international games that the source stores with a home
+  stadium (7 in 2025-2026). It now blocks only a London-type game listed late, the one direction that lets an entry in after kickoff. Added
+  `requirements-lock.txt` and a tested recovery for the validation blocker.
 - **Checked from a fresh clone:** download, build, validate (0 errors), snapshot, window snapshot, eligibility, issue dry run, `scripts/picks.sh`.
+- **Full suite on `84455d2` (2026-12-23): 5 failed, 1054 passed.** One was the `numpy` line (now reverted). Two were tests that broke on any
+  data refresh (pinned counts, snapshot against live tables; now fixed, same pinned counts). Two are the F1 data state on the main checkout
+  and stay failing there until that data folder is rebuilt. `baseline verify` 28/28.
+- **Independent review of `939b84a..84455d2`:** two must-fix (the line above; `issue` missing results downloaded by the same refresh, fixed in
+  the guide by running `data update` twice), and smaller items (guide commands, `picks.sh`, a `fit-live` traceback; fixed; F5-F7 open).
+  The fixes made after that review have not been independently reviewed.
 - **Open blocker:** `docs/OWNER_DECISIONS.md` F1 (a skipped week of refreshes breaks validation for good). It needs a change to Phase 1 code, so the lead has not made it.
 - **Still off:** official issuance, arming, rollout, automation.
 

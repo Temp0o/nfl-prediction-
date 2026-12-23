@@ -120,7 +120,10 @@ needs_data = pytest.mark.skipif(not (REAL.core_dir / "dim_game.csv.gz").exists()
 @needs_data
 @pytest.mark.data
 def test_real_data_reproduces_the_plan_measurements(cfg, p2):
-    rep = av.gap_report(PregameData(cfg, REAL).table("dim_game"), cfg.asof, p2)
+    dg = PregameData(cfg, REAL).table("dim_game").copy()
+    # measured when the data ran through 2026 week 13: later games count as unplayed, so a routine refresh cannot move the numbers
+    dg.loc[(dg["season"] > 2026) | ((dg["season"] == 2026) & (dg["week"] > 13)), "is_played"] = False
+    rep = av.gap_report(dg, cfg.asof, p2)
     assert (rep["early_all"]["gap"], rep["early_all"]["n"]) == (2757, 14906)
     assert rep["final_all"]["gap"] == 0
     assert (rep["forced"], rep["rule_induced"]) == (11, 2746)

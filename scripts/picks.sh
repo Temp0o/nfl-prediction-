@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 py="${PYTHON:-python3}"
-"$py" -m nflpred data update >&2
+"$py" -m nflpred data update >&2 || echo "data update failed: the preview below uses the data already on disk" >&2
 "$py" -m nflpred data build >&2
 "$py" -m nflpred data validate >&2 || echo "validation reported errors: the preview below says which" >&2
 "$py" -m nflpred predict preview "$@"

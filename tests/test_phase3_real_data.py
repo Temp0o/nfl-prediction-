@@ -60,9 +60,14 @@ def test_snapshot_info_states_creation_and_data_horizon(run):
     assert i.raw_fetch_kinds == {"initial_load": 116} and i.n_raw_files == 116
 
 
-def test_tables_are_read_from_the_snapshot_blobs(run, store):
-    from nflpred.data.pregame import PregameData
-    assert run.dim_game.equals(PregameData(load_config(), REAL).table("dim_game"))
+def test_tables_are_read_from_the_snapshot_blobs(run, store, tmp_path):
+    from nflpred.data.schema import read_table
+    from nflpred.data.tables.games import DIM_GAME
+    blob = tmp_path / "dim_game.csv.gz"
+    blob.write_bytes(store.path(SNAP, "core/dim_game.csv.gz").read_bytes())
+    assert run.dim_game.equals(read_table(blob, DIM_GAME))
+    now = run.dim_game[run.dim_game["season"] == 2026]                  # the snapshot's state, however often the data is refreshed later
+    assert (len(run.dim_game), int(now["is_played"].sum()), int(now.loc[now["is_played"], "week"].max())) == (7548, 193, 13)
     assert store.verify(SNAP) == []
 
 

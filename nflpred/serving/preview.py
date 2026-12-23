@@ -21,7 +21,7 @@ from ..features.availability import PHASE1_RULE
 from ..features.config import load_phase2_config
 from ..predictions.artifact import ModelArtifact
 from ..predictions.engine import check_inputs, predict_from_extract
-from ..predictions.status import plausible_kickoff
+from ..predictions.status import kickoff_listed_late, plausible_kickoff
 from ..predictions.types import utc
 from .extract import build_extracts
 
@@ -94,6 +94,7 @@ def preview_rows(cfg: Config, art: ModelArtifact, dim_game: pd.DataFrame, team_g
         row = {"game_id": g.game_id, "season": int(g.season), "week": int(g.week), "home": str(g.home_team), "away": str(g.away_team),
                "kickoff_utc": ko.strftime("%Y-%m-%dT%H:%M:%SZ"), "kickoff_eastern": ko.tz_convert(EASTERN).strftime("%a %m-%d %H:%M"),
                "neutral_site": neutral, "neutral_at_home_of": at_home, "kickoff_plausible": plausible_kickoff(ko.to_pydatetime(), venue),
+               "kickoff_listed_late": kickoff_listed_late(ko.to_pydatetime(), venue),
                "missing_results": missing,
                "games_ahead": ex["games_ahead"], "elo_stale": {s: int(ex["elo"][s]["stale"]) for s in ("home", "away")},
                "status": "ok", "why": None, "p_home_win": None, "pick": None, "pick_probability": None, "margin_home": None, "margin_sd": None,
@@ -111,8 +112,10 @@ def preview_rows(cfg: Config, art: ModelArtifact, dim_game: pd.DataFrame, team_g
 
 def _marks(r: dict) -> str:
     out = []
-    if not r["kickoff_plausible"]:
-        out.append("CHECK: kickoff time or venue looks wrong (this game could not be official)")
+    if r["kickoff_listed_late"]:
+        out.append("CHECK: kickoff looks listed too late (this game cannot be official)")
+    elif not r["kickoff_plausible"]:
+        out.append("CHECK: kickoff time or venue looks wrong")
     if r["neutral_at_home_of"]:
         out.append(f"neutral site, but it is {r['neutral_at_home_of'][0]}'s own stadium: home advantage is not counted")
     elif r["neutral_site"]:

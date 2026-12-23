@@ -24,7 +24,7 @@ An **expected production window** exists only when all of these hold: the owner 
 
 ## 1. Principles
 
-1. **The runner adds execution, never authority.** What may become official is decided in exactly two places that the runner cannot change: the status rules (`decide_status`, rules O1-O13) and the ledger's write rules (W1-W8). The switch that allows official entries (`official_enabled`) is a committed owner decision. The runner reads it; it has no code path that edits it, and the runner's account has no write access to `config/`.
+1. **The runner adds execution, never authority.** What may become official is decided in exactly two places that the runner cannot change: the status rules (`decide_status`, rules O1-O15) and the ledger's write rules (W1-W8). The switch that allows official entries (`official_enabled`) is a committed owner decision. The runner reads it; it has no code path that edits it, and the runner's account has no write access to `config/`.
 2. **Fail closed.** Any doubt (clock, data, validation, code version, audit, disk, lock) means: do not issue. An un-issued window costs one game's official entry; a wrong official entry spoils the evidence. A missed window is recorded (D13), never repaired.
 3. **Silence is a failure.** Notifications can fail too, so a missing "all is well" signal (a heartbeat the server cannot fake from a dead machine) is itself an alert.
 4. **Every step is idempotent and restartable.** A crash, reboot or double start repeats work harmlessly: the ledger de-duplicates by (game, snapshot, as-of, model), closures are idempotent, snapshots are content-addressed plus stamped.
@@ -69,7 +69,7 @@ Two facts that shape the design:
  └──────────────────────────────────────────────────────────────────────────────────────┘
         │ calls the existing commands as subprocesses, in order, with timeouts
         ▼
-   data update → data build → data validate → predict window-snapshot → predict issue → audit → (git commit + push of ledger files)
+   data update → data update → data build → data validate → predict window-snapshot → predict issue → audit → (git commit + push of ledger files)
 ```
 
 Why a **per-minute stateless tick** and not a long-running daemon or a timer per game:

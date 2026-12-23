@@ -40,12 +40,12 @@ def extract(as_of=CUT, **kw):
 
 @pytest.fixture(scope="module")
 def art():
-    return fit(synth())
+    return fit(synth(), target=2026)                          # serves the season of the games in these tests
 
 
 @pytest.fixture(scope="module")
 def shadow_art():
-    return fit(synth(), name="B0+F1_score_ridge")
+    return fit(synth(), target=2026, name="B0+F1_score_ridge")
 
 
 def pred_for(art, ex, issued, *, created=None, horizon=None, role="primary", witness="snap-witness", verified=True):
@@ -255,7 +255,7 @@ def test_registration_rules(tmp_path, art, shadow_art):
     wide = lg.Ledger(tmp_path / "w.jsonl", lg.LedgerPolicy("shadow", (PRIMARY + SHADOW), True, 120, 90), clock)
     with pytest.raises(lg.LedgerError, match="holds two roles|other role"):
         wide.register(art, sha, other_ledger_model_ids={r["model_id"]})
-    other = fit(synth(seed=1))                                                       # a different B0 fit for the same target season
+    other = fit(synth(seed=1), target=2026)                                                     # a different B0 fit for the same target season
     with pytest.raises(lg.LedgerError, match="fixed all season"):
         pri.register(other, sha)
     with pytest.raises(lg.LedgerError, match="not registered"):

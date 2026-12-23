@@ -58,6 +58,7 @@ class StatusInputs:
     artifact_max_train_known_at: datetime
     horizon_verified: bool = True        # the data horizon is the earliest per-source verification time (version 2 horizon file), not the latest fetch
     kickoff_plausible: bool = True       # `plausible_kickoff`: a wrong kickoff time would let an entry be written after the real one
+    model_serves_season: bool = True     # the game's season is the one the model was fitted for (its target_season)
 
 
 @dataclass(frozen=True)
@@ -114,6 +115,8 @@ def decide_status(x: StatusInputs) -> StatusDecision:
         reasons.append("input_guard_failed")
     if not x.kickoff_plausible:
         reasons.append("kickoff_time_implausible")
+    if not x.model_serves_season:
+        reasons.append("model_not_fitted_for_this_season")
     if utc(x.artifact_created_at) > issued:
         reasons.append("model_artifact_created_after_issue")
     if utc(x.artifact_max_train_known_at) >= as_of:

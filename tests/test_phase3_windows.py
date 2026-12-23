@@ -24,7 +24,7 @@ GAME = "2026_15_DET_KC"
 
 @pytest.fixture(scope="module")
 def art():
-    return fit(synth())
+    return fit(synth(), target=2026)                          # serves the season of the games in these tests
 
 
 def close(led, clock, at=K + 3 * MIN, **kw):

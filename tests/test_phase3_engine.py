@@ -26,7 +26,7 @@ FEATS = {"elo_diff": 31.5, "rest_diff": 0.0, "neutral_site": 0.0, "is_playoff": 
 
 @pytest.fixture(scope="module")
 def art():
-    return fit(synth())
+    return fit(synth(), target=2026)                          # serves the season of the games in these tests
 
 
 def availability(n_est=0, *, max_ub="2004-10-01T00:00:00.000000Z", unbounded=0):
@@ -297,7 +297,7 @@ def league_dg(tmp_path_factory):
 
 
 def test_extracts_from_a_real_asof_context_flow_through_the_engine(league_dg):
-    art = fit(synth(), created_at=pd.Timestamp("2023-01-01T00:00:00Z"), as_of_fit=pd.Timestamp("2023-01-02T00:00:00Z"))   # an artifact that existed in 2023
+    art = fit(synth(), target=2023, created_at=pd.Timestamp("2023-01-01T00:00:00Z"), as_of_fit=pd.Timestamp("2023-01-02T00:00:00Z"))   # an artifact that existed in 2023
     cfg, p2 = load_config(), load_phase2_config()
     dg = league_dg
     g = dg[(dg["season"] == 2023) & (dg["week"] == 5)].sort_values("kickoff_utc").iloc[0]
@@ -355,3 +355,11 @@ def test_an_implausible_kickoff_cannot_be_official(art):
     london["schedule"] = {"stadium_id": "LON02"}                   # negative control: the same time is normal in London
     assert E.build_prediction(art, london, i).status == "official"
 
+
+
+# ------------------------------------------------------------------ O15: the model's season
+def test_a_model_from_another_season_cannot_be_official(art):
+    stale = fit(synth(), target=2025)                              # last season's model, still registered
+    o = E.build_prediction(stale, extract(), issue())
+    assert o.status == "provisional" and "model_not_fitted_for_this_season" in o.reasons and not o.prediction.is_official
+    assert E.build_prediction(art, extract(), issue()).status == "official"                  # negative control: the 2026 model

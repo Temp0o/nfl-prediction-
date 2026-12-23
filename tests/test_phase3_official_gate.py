@@ -23,7 +23,7 @@ from test_phase3_ledger import VERIFIED, extract, make, policy, pred_for
 
 @pytest.fixture(scope="module")
 def art():
-    return fit(synth())
+    return fit(synth(), target=2026)                          # serves the season of the games in these tests
 
 
 def _late_artifact(art):
@@ -57,6 +57,7 @@ CONTROLS = {
     "O13": lambda a: E.build_prediction(a, extract(n_est=2, avail=availability(2, max_ub=E.iso((CUT + MIN).to_pydatetime()))), issue()),
     "O14": lambda a: E.build_prediction(a, extract(_EARLY_CUT, kickoff=_EARLY_K),                                       # 09:00 ET at a home stadium
                                         issue(issued=_EARLY_CUT + 5 * MIN, created=_EARLY_CUT + 2 * MIN, horizon=_EARLY_CUT + MIN)),
+    "O15": lambda a: E.build_prediction(fit(synth(), target=2025), extract(), issue()),
 }
 STATUS_RULES = [r for r in rules.RULES if r.kind == "status"]
 

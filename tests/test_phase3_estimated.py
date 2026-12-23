@@ -27,7 +27,7 @@ RULE = EstimatedRule(max_event_hours=24, lag_hours=36, kickoff_slack_hours=36)
 
 @pytest.fixture(scope="module")
 def art():
-    return fit(synth())
+    return fit(synth(), target=2026)                          # serves the season of the games in these tests
 
 
 @pytest.fixture(scope="module")

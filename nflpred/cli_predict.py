@@ -319,7 +319,7 @@ def _short(game_id: str) -> str:
 
 def _print_checks(checks, *, held_note) -> None:
     from .serving import eligibility as el
-    ids = ("O1", "O2", "O4", "O5", "O7", "O8", "O9", "O10", "O11", "O13", "O14")
+    ids = ("O1", "O2", "O4", "O5", "O7", "O8", "O9", "O10", "O11", "O13", "O14", "O15")
     print(f"  {'game':<10} {'kickoff UTC':<17} {'cutoff UTC':<17} {'window':<7} {'outcome':<18} " + " ".join(f"{i:>3}" for i in ids) + "  why not official / note")
     for c in checks:
         cells = " ".join(f"{('Y' if c.rule_state.get(i) else 'N') if c.rule_state.get(i) is not None else '-':>3}" for i in ids) if c.rule_state else " ".join("  -" for _ in ids)

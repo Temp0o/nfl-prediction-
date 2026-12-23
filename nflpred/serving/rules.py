@@ -138,6 +138,12 @@ RULES: tuple[Rule, ...] = (
          ("nflpred/predictions/status.py::plausible_kickoff", "nflpred/predictions/status.py::decide_status"),
          (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_an_implausible_kickoff_cannot_be_official")),
     # ------------------------------------------------------------------ the model (section 5 condition 9; training window)
+    Rule("O15", "status", "PHASE3_PLAN live-model rule (one fit per season on the seasons before it); added 2026-12-23",
+         "The game's season is the model's target season. Without this a model left registered from last season could write official entries, which can never "
+         "be replaced.",
+         "model_not_fitted_for_this_season", PROVISIONAL,
+         ("nflpred/predictions/status.py::decide_status", "nflpred/predictions/engine.py::build_prediction"),
+         (G + "test_every_status_rule_has_a_negative_control_that_blocks_official", E + "test_a_model_from_another_season_cannot_be_official")),
     Rule("O11", "status", "section 5 condition 9",
          "The model artifact was created at or before issued_at.",
          "model_artifact_created_after_issue", PROVISIONAL,

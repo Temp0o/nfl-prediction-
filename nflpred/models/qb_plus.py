@@ -14,7 +14,7 @@ from ..features import pit
 from ..features.qb_chart import apply_override
 from . import game_model as G
 
-NAME = "B0+score_ridge+qb_expected_value"
+NAME = "QBplus"                          # spec() and its hash equal C1's: what differs is the input override and the intercept, so hash those too
 GROUPS = ("elo", "context", "score_ridge", "qb_expected_value")
 HALF_LIFE_SEASONS = 4.0                  # chosen to minimise regret over home-advantage scenarios, using no outcomes (q3_hfa.py)
 

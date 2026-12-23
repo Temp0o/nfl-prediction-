@@ -64,6 +64,29 @@ def test_a_ruled_out_previous_starter_is_not_the_second_candidate(world, p2):
     assert (r["c1"], r["c2"], r["category"]) == ("QB_KC_9", "QB_KC_1", "not_listed")
 
 
+def test_a_ruled_out_quarterback_is_dropped_when_the_backup_already_started(world, p2):
+    g = team_game_of(ctx_of(world, p2), "KC", 6)["game_id"]                  # QB_KC_2 started last week; the chart still lists QB_KC_1 first
+    ctx = ctx_of(world, p2, injuries=report(ctx_of(world, p2), g, "KC", [("QB_KC_1", "Out")]))
+    counts = qb_chart.apply_override(ctx, depth(ctx, g, "KC", "QB_KC_1", "QB_KC_2"))
+    r = state_row(ctx, g, "KC")
+    assert r["c1"] == "QB_KC_2" and pd.isna(r["c2"]) and counts == {"sides_with_chart": 1, "sides_changed": 0, "sides_moved_to_qb2": 1}
+
+
+def test_a_ruled_out_previous_starter_is_dropped_when_the_chart_has_moved_on(world, p2):
+    g = team_game_of(ctx_of(world, p2), "KC", 6)["game_id"]
+    ctx = ctx_of(world, p2, injuries=report(ctx_of(world, p2), g, "KC", [("QB_KC_2", "Out")]))
+    qb_chart.apply_override(ctx, depth(ctx, g, "KC", "QB_KC_9", "QB_KC_8"))
+    r = state_row(ctx, g, "KC")
+    assert (r["c1"], r["c2"]) == ("QB_KC_9", "QB_KC_1")
+
+
+def test_an_empty_depth_table_leaves_the_original_rule(world, p2):
+    plain, changed = ctx_of(world, p2), ctx_of(world, p2)
+    counts = qb_chart.apply_override(changed, pd.DataFrame())
+    pd.testing.assert_frame_equal(qb.starter_state(plain), qb.starter_state(changed))
+    assert counts == {"sides_with_chart": 0, "sides_changed": 0, "sides_moved_to_qb2": 0}
+
+
 def test_a_side_with_no_previous_starter_takes_the_chart(world, p2):
     ctx = ctx_of(world, p2)
     g = team_game_of(ctx, "KC", 1, season=2022)["game_id"]

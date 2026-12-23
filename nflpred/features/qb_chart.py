@@ -4,6 +4,9 @@ NOT part of B0, F1 or any registered model. F9's expected starter is the previou
 quarterback more often. The wording is fixed by the memo, without looking at results: QB1 on the last depth-chart snapshot before the cutoff, unless
 that player is listed Out or Doubtful at the cutoff, in which case QB2. Where there is no snapshot, F9's own rule stands.
 
+On a side with a chart, a player listed Out or Doubtful is also never offered as the replacement candidate. "Out or Doubtful" is F9's frozen
+category, which includes a practice status of Out.
+
 The override replaces the candidate inside F9's existing expected-starter step (`ctx.scratch["starter_state"]`), so F9's value engine, starter tables
 and column are used unchanged. Like every F9 input it never reads the target game's actual starter.
 """
@@ -18,6 +21,8 @@ from .pit import BuildContext
 
 def chart_quarterbacks(depth_rows: pd.DataFrame) -> pd.DataFrame:
     """(game_id, team, qb1, qb2, chart_known_at) from `PregameData.depth_asof` rows: already the last snapshot before each game's cutoff."""
+    if not len(depth_rows):                              # depth_asof gives no rows and no columns when the chart table failed validation
+        return pd.DataFrame(columns=["game_id", "team", "qb1", "qb2", "chart_known_at"])
     q = depth_rows[(depth_rows["slot"] == "QB") & depth_rows["depth_rank"].isin([1, 2]) & depth_rows["gsis_id"].notna()]
     if q.duplicated(["game_id", "team", "depth_rank"]).any():
         raise ValueError("a depth-chart snapshot names two quarterbacks at the same rank")
@@ -68,12 +73,13 @@ def apply_override(ctx: BuildContext, depth_rows: pd.DataFrame) -> dict:
         if kind == "out_doubtful" and not pd.isna(qb2):
             who, kind = qb2, category(g, team, qb2)
             n_backup += 1
+        others = (c2[i],)
         if pd.isna(c1[i]) or who != c1[i]:
             n_changed += 1
-            ruled_out = qb1 if who != qb1 else None
-            # the second candidate is the previous starter, else the old second candidate; never the new starter or a player just ruled out
-            c2[i] = next((x for x in (c1[i], c2[i]) if not pd.isna(x) and x != who and x != ruled_out), None)
+            others = (c1[i], c2[i])                                      # the previous starter first, else the old second candidate
             c1[i] = who
+        # the replacement candidate is never the expected starter, nor a player listed Out or Doubtful
+        c2[i] = next((x for x in others if not pd.isna(x) and x != who and category(g, team, x) != "out_doubtful"), None)
         cat[i] = kind
     st["c1"], st["c2"], st["category"] = c1, c2, cat
     ctx.scratch["starter_state"] = st

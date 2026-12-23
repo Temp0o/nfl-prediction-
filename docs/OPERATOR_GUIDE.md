@@ -51,7 +51,8 @@ Read the notes beside a game:
 | STALE / missing results | A finished game has no result in your data: refresh before trusting the pick |
 | neutral site, own stadium | Listed as neutral although one team plays there; home advantage is not counted |
 | last result not yet available under the 36-hour rule | A team's previous game ended too recently to be counted |
-| CHECK: kickoff time or venue | The source schedule looks wrong. Such a game can never be official |
+| CHECK: kickoff time or venue looks wrong | The source schedule looks wrong. Check the real kickoff before relying on the pick |
+| CHECK: kickoff looks listed too late | A game abroad listed in the US evening. It can never be official |
 
 **Run it at least once a week, between the Monday game and the Thursday game.** If a team plays twice between two refreshes, the data
 check `prior_results_available_before_final_cutoff` fails and stays failed, and no snapshot (so no ledger entry) can be made. The preview
@@ -127,8 +128,11 @@ entry, and `preview` refuses to use it for the new season.
 ### Rebuilding the data folder after a skipped refresh
 
 ```bash
-mv data/v1 data/v1.before-rebuild      # keep it: it holds the times each result was first seen. Leave data/store where it is
-python -m nflpred data update && python -m nflpred data build && python -m nflpred data validate
+mv data/v1 data/v1.before-rebuild      # keep it: it holds the times things were first seen. Leave data/store where it is
+python -m nflpred data update
+mkdir -p data/v1/raw/_first_seen        # carry the injury capture times over: they cannot be downloaded again
+cp data/v1.before-rebuild/raw/_first_seen/injury_rows.jsonl data/v1/raw/_first_seen/ 2>/dev/null || echo "no injury capture times to carry over"
+python -m nflpred data build && python -m nflpred data validate
 ```
 
 This was tested: it clears the error. The cost: in the new folder the past results carry the standard rule time (game end plus 36 hours)

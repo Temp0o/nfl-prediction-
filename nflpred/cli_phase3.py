@@ -63,7 +63,8 @@ def cmd_fit_live(a, cfg) -> int:
             from .serving import shadow_f1
             art = shadow_f1.fit_live_f1(cfg, p3, run, target_season=a.target_season, created_at=runner.utc_now(), commit=commit)
     except LeakageError as e:                          # typically: the last games were first seen by this very refresh, or are under 36 h old
-        print(f"refused: {e}. Run `data update` again (two days after the Super Bowl at the earliest), rebuild, make a new snapshot and fit again")
+        print(f"refused: {e}. If these are results newer than the data horizon: run `data update` again (two days after the Super Bowl at "
+              "the earliest), rebuild, make a new snapshot and fit again")
         return 1
     print(f"model {art.model_id}  params {art.params_hash()}  seasons {art.train['first_season']}-{art.train['last_season']} "
           f"(n clf {art.train['n_classifier']}, n margin {art.train['n_margin']})  max training result known {art.train['max_known_at']}")

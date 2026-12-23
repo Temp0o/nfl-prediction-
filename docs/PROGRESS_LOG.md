@@ -236,6 +236,13 @@ Owner directive: continue until it is production ready and fully usable. No mode
 - **Open blocker:** `docs/OWNER_DECISIONS.md` F1 (a skipped week of refreshes breaks validation for good). It needs a change to Phase 1 code, so the lead has not made it.
 - **Still off:** official issuance, arming, rollout, automation.
 
+## QB+ challenger built, not registered (2026-12-23)
+
+Owner directive: bring the accuracy percentage up. No model change can be shown to do that on any window that may be used, so the one challenger
+with real potential was built for a forward test: C1 plus the depth-chart starter override and the recency home-advantage intercept
+(`998bcbc`). The outcome-free check passes (override sigma 0.037; 13 of 224 picks differ from B0). No accuracy gain is claimed. Draft:
+`docs/research/PREREG_QBPLUS_DRAFT_2026-12-23.md`; registering it is decision E4.
+
 ## Agent assignments (spawned after edf7016; all finished)
 
 | Workstream | Model | Assignment | Deliverable |

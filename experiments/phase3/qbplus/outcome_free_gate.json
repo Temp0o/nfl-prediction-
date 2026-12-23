@@ -1,0 +1,35 @@
+{
+ "season": 2026,
+ "games": 224,
+ "target_game_outcomes_fitted_or_compared": false,
+ "code_commit": "998bcbc55b0f438ea61dd9e3e7dcea8a9ce760a3",
+ "data_sha256": {
+  "dim_game": "22eba8d0f4f0f405eaf30461c78a5650124dd27235905f9f6d4948e5458f3332",
+  "team_game": "d033fdc29ddc55efe00c9a4e99234b71776899b24ff9175070c2adaa285c9966",
+  "qb_game": "73d795469cd607bba63a2003afbd31ed9998c48d8312a7073c7784fb718f180f",
+  "depth_chart": "47889ed8328d165a77040de5eda99e6ea3fd2c5d5e09642b3375aa7588747f27",
+  "injury_report": "665447d4f59b1ed85657fbbc8d6f5f1d61338937f4d2850700874fa9bbed923b",
+  "injury_coverage": "391d4673a63dea61a5d59c8461127cd5c404294736837182013cb9720500cceb"
+ },
+ "override_counts_all_seasons": {
+  "sides_with_chart": 1114,
+  "sides_changed": 133,
+  "sides_moved_to_qb2": 0
+ },
+ "sides_where_the_chart_names_another_quarterback": 51,
+ "games_whose_qb_column_moved": 224,
+ "sigma": {
+  "override_alone (QB+ vs C1 with the same intercept)": 0.03715453076874877,
+  "intercept_alone (C1 with vs without)": 0.019006726341640343,
+  "QB+ vs C1 as registered in R1": 0.043880087629374266,
+  "QB+ vs B0": 0.08896204448991134,
+  "C1 vs B0": 0.07943287214494323
+ },
+ "picks_that_differ": {
+  "QB+ vs B0": 13,
+  "override_alone": 4,
+  "C1 vs B0": 13
+ },
+ "threshold": 0.02,
+ "override_passes_gate": true
+}

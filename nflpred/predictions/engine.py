@@ -123,6 +123,23 @@ def legacy_extract(extract: Mapping) -> bool:
     return extract["version"] < 2
 
 
+def check_inputs(artifact: ModelArtifact, extract: Mapping, as_of: datetime) -> tuple[tuple[str, ...], str | None]:
+    """The input guard for one extract: (degraded notes, why it is withheld or None). Shared by `build_prediction` and the read-only preview, so
+    a preview can never show a game that the ledger path would refuse to predict."""
+    guard = InputGuard(artifact.features, artifact.modelled_missing)
+    try:
+        notes = guard.check(extract["features"])
+        guard.check_teams(extract["elo"]["home"]["src_game_id"], extract["elo"]["away"]["src_game_id"])
+        if not extract["max_input_known_at"]:
+            raise MissingInputError("no input record with a known availability time reached the model")
+        problem = estimated_bound_problem(extract, as_of)
+        if problem is not None:
+            raise EstimatedAvailabilityError(problem)
+    except MissingInputError as e:
+        return (), f"{type(e).__name__}: {e}"
+    return notes, None
+
+
 def records_defensible(extract: Mapping, as_of: datetime) -> bool:
     """Re-check, from the record-level facts stored IN the extract, that every input record has a defensible availability time: an allowed basis (never
     `initial_load_backfill`, `none` or anything unrecognised), a `known_at` that exists and is strictly before `as_of`, no roof-history record or rating
@@ -147,18 +164,8 @@ def build_prediction(artifact: ModelArtifact, extract: Mapping, issue: IssueCont
     gid = extract["game_id"]
     as_of, kickoff = utc(extract["as_of"]), utc(extract["kickoff_utc"])
     games_ahead = extract["games_ahead"]
-    guard = InputGuard(artifact.features, artifact.modelled_missing)
-    guard_ok, guard_notes, withheld = True, (), None
-    try:
-        guard_notes = guard.check(extract["features"])
-        guard.check_teams(extract["elo"]["home"]["src_game_id"], extract["elo"]["away"]["src_game_id"])
-        if not extract["max_input_known_at"]:
-            raise MissingInputError("no input record with a known availability time reached the model")
-        problem = estimated_bound_problem(extract, as_of)
-        if problem is not None:
-            raise EstimatedAvailabilityError(problem)
-    except MissingInputError as e:
-        guard_ok, withheld = False, f"{type(e).__name__}: {e}"
+    guard_notes, withheld = check_inputs(artifact, extract, as_of)
+    guard_ok = withheld is None
     known = utc(extract["max_input_known_at"]) if extract["max_input_known_at"] else None
     provenance_ok = bool(extract["bases_allowed"]) and known is not None and known < as_of and records_defensible(extract, as_of)
     decision = decide_status(StatusInputs(

@@ -48,6 +48,12 @@ def register(sub) -> None:
     w.set_defaults(fn=cmd_window_snapshot)
     u = ps.add_parser("rules", help="print the complete official-eligibility rule: every condition, what happens if it is unmet, where it is enforced, which tests prove it")
     u.set_defaults(fn=cmd_rules)
+    v = ps.add_parser("preview", help="READ-ONLY: the registered model's picks for upcoming games, from the tables on disk; records nothing")
+    v.add_argument("--week", type=int, help="default: the next week with unplayed games")
+    v.add_argument("--season", type=int, help="default: the earliest season with unplayed games")
+    v.add_argument("--all", action="store_true", dest="all_weeks", help="every game still to be played")
+    v.add_argument("--json", action="store_true", help="machine-readable rows instead of the table")
+    v.set_defaults(fn=cmd_preview)
     e = ps.add_parser("eligibility", help="READ-ONLY dry run: which upcoming games are official-eligible and why not; builds in memory, writes nothing")
     e.add_argument("--snapshot", required=True)
     e.add_argument("--week", type=int, help="default: the next week with unplayed games")
@@ -431,4 +437,61 @@ def cmd_window_snapshot(a, cfg) -> int:
     print(f"{snap.id}  completed {info.created_at:%Y-%m-%dT%H:%M:%SZ}  ({len(snap.files)} files, {len(snap.files) - 1} Phase 1 tables + window stamp)")
     print(f"data horizon {info.data_horizon:%Y-%m-%dT%H:%M:%SZ} = the oldest source verification (basis {info.horizon_basis}); latest fetch {info.latest_fetch:%Y-%m-%dT%H:%M:%SZ}; "
           f"{info.n_raw_files} sources; raw fetch kinds {info.raw_fetch_kinds}")
+    return 0
+
+
+def _validation_warnings(dcfg) -> list[str]:
+    """Plain statements about the tables' last validation, read from files only. A preview is shown either way: it records nothing."""
+    import csv
+
+    from .data.build import load_state
+    if not dcfg.validation_status.exists():
+        return ["the tables have never been validated (run `nflpred data validate`)"]
+    status = json.loads(dcfg.validation_status.read_text())
+    out = []
+    current = {n: t["sha256"] for n, t in load_state(dcfg)["tables"].items()}
+    if status.get("table_sha256") != current:
+        out.append("the tables changed since the last validation (run `nflpred data validate`)")
+    if not status.get("ok"):
+        path = dcfg.reports_dir / str(status.get("report")) / "checks.csv"
+        failed = []
+        if path.exists():
+            with path.open(newline="") as fh:
+                failed = [f"{r['name']}: {r['detail']}" for r in csv.DictReader(fh) if r["level"] == "ERROR" and r["ok"] != "True"]
+        out.append("the last data validation FAILED, so no snapshot can be made" + "".join(f"\n  - {f}" for f in failed))
+    return out
+
+
+def cmd_preview(a, cfg) -> int:
+    from .data.pregame import PregameData
+    from .data.settings import load_data_cfg
+    from .serving import preview as pv
+    from .serving import runner
+    _, _, ledgers, _ = _ctx(cfg)
+    art = _active(ledgers["primary"], cfg.paths.experiments / "models")
+    if art is None:
+        print("no model is registered in the primary ledger: run `nflpred predict register --role primary --model <id>` first")
+        return 2
+    dcfg = load_data_cfg(cfg)
+    data = PregameData(cfg, dcfg)
+    try:
+        dim_game, team_game = data.table("dim_game"), data.table("team_game")
+    except FileNotFoundError as ex:
+        print(f"the data tables are not built ({ex}): run `nflpred data update`, then `nflpred data build`")
+        return 2
+    now = runner.utc_now()
+    try:
+        rows = pv.preview_rows(cfg, art, dim_game, team_game, now=now, season=a.season, week=a.week, all_weeks=a.all_weeks)
+    except pv.PreviewError as ex:
+        print(ex)
+        return 1
+    warnings = _validation_warnings(dcfg)
+    n_missing = len(pv.missing_results(dim_game, now))
+    if n_missing:
+        warnings.insert(0, f"{n_missing} game(s) that should be over have no result in your data: run `nflpred data update` and `data build`")
+    if a.json:
+        print(json.dumps({"recorded": False, "model_id": art.model_id, "as_of": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "warnings": warnings,
+                          "games": rows}, indent=1))
+        return 0
+    print(pv.render(rows, model_id=art.model_id, model_name=art.model_name, as_of=now, warnings=warnings))
     return 0

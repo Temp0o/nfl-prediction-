@@ -64,7 +64,7 @@ def main() -> None:
     fav, home = mk["market_favourite"], mk["always_home"]
     ci = lambda a, n: list(clopper_pearson(round(a * n), n, 0.025, 0.025))  # noqa: E731
     out = {"windows": {
-        "2009-2015": {"label": "Test on 2009-2015, each season predicted from earlier seasons only. These seasons were also used to choose the model, so the figures lean slightly in its favour.",
+        "2009-2015": {"label": "Test on 2009-2015, each season predicted from earlier seasons only. These seasons were also used to choose the model, so the figures lean slightly in its favor.",
                       "model_version": "N1: the model without the depth-chart starter (no such charts existed) and without the recent-seasons home adjustment",
                       "models": {"model": full(dev, "N1"), "baseline": full(dev, "B0"),
                                  "favourite": {"games": fav["n"], "accuracy": fav["accuracy"], "ci95": ci(fav["accuracy"], fav["n"]), "logloss": mrow["logloss"], "brier": mrow["brier"],

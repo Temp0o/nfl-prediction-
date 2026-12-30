@@ -16,7 +16,7 @@
 --num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
+html{scroll-padding-top:104px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 h1,h2,h3,p,ul,dl,dd,figure{margin:0}ul{padding:0;list-style:none}
 h1,h2,h3,.n{font-family:var(--num);font-weight:700;line-height:1.08}
@@ -92,7 +92,7 @@ td.r,th.r{text-align:right}td.r{font-variant-numeric:tabular-nums}
 details.tb{margin-top:14px}details.tb summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;font-size:15px}
 .rate{display:grid;grid-template-columns:58px minmax(80px,1fr);gap:10px;align-items:center}.rate b{font:700 20px var(--num);text-align:right}
 .rate div{position:relative;height:14px;background:linear-gradient(var(--mute),var(--mute)) center/1px 100% no-repeat}.rate i{position:absolute;top:0;bottom:0;background:var(--c);border-radius:3px}
-.wl{display:flex;gap:3px}.wl b{width:22px;text-align:center;font:700 16px/22px var(--num);border-radius:4px;border:1px solid var(--line)}.wl .W{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wl{display:flex;gap:4px}.wl li{width:50px;text-align:center;font-size:13px;line-height:1.35;color:var(--soft)}.wl b{display:block;font:700 16px/22px var(--num);color:var(--ink);border-radius:4px;border:1px solid var(--line)}.wl .W{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .prose{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 48px}.prose p{margin-top:8px;max-width:62ch}.prose li{margin-top:8px;padding-left:18px;position:relative}.prose li::before{content:"";position:absolute;left:0;top:10px;width:8px;height:8px;background:var(--pylon)}
 code{background:var(--panel);padding:2px 6px;border-radius:4px;font-size:14px;overflow-wrap:anywhere}
 footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
@@ -102,7 +102,8 @@ footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
 .g summary{grid-template-columns:1fr 1fr;gap:8px 14px}.g .f{grid-column:1/-1;order:3}.g .meta{grid-column:1/-1;order:5}.g .m{grid-column:1/-1;order:4;text-align:left;display:flex;gap:10px;align-items:baseline}
 .ci .r,.axis{grid-template-columns:104px minmax(0,1fr) 48px;gap:10px}.ci .r{font-size:14px}
 .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding-block:12px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;text-align:left}.stack td::before{content:attr(data-l);display:block;font-size:13px;color:var(--soft)}.stack td.full{grid-column:1/-1}}
-@media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}.why li{grid-template-columns:100px minmax(0,1fr) 48px;gap:8px}.ends{padding:0 56px 2px 108px}.top b{padding-top:10px}.top .w{gap:0 20px}}
+@media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}.why li{grid-template-columns:100px minmax(0,1fr) 48px;gap:8px}.ends{padding:0 56px 2px 108px}.top b{padding-top:10px}.top .w{gap:0 20px}nav a{padding-inline:8px;font-size:15px}}
+@media(max-width:380px){nav{margin-left:-6px;gap:0}nav a{padding-inline:6px;font-size:14px}}
 @media(prefers-reduced-motion:no-preference){.f>i{transition:width .3s}}
 </style>
 </head>
@@ -121,7 +122,7 @@ footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
 </div></div>
 
 <div data-v="record" hidden>
-<div class="turf hero"><div class="w"><h1>About two picks in three are right. The betting favorite does slightly better.</h1><p>These are tests on past seasons. For every game the model saw only what was known before kickoff, and it learned only from earlier seasons.</p></div></div>
+<div class="turf hero"><div class="w"><h1>About two picks in three are right. The betting favorite does better.</h1><p>These are tests on past seasons. For every game the model saw only what was known before kickoff, and it learned only from earlier seasons.</p></div></div>
 <div class="w sec"><div class="keys"><div><div class="big" id="k1"></div><p class="lede" id="k2"></p></div>
 <div><h2>Share of winners picked</h2><div class="seg" id="wins" role="group" aria-label="Test period" style="margin:12px 0 18px"></div><div class="ci" id="ci"></div><p class="note" id="cin" style="margin-top:12px"></p></div></div></div>
 <div class="w sec"><h2>Season by season</h2><p class="lede">One season is about 265 games, so swings of a few points are mostly luck. The gap matters: 2016 to 2023 is kept closed for a final test, and this model has never been scored on it.</p>
@@ -142,7 +143,7 @@ footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
 <section><h2>What it uses</h2><ul><li><b>Team strength.</b> Two ratings: one from wins and losses, one from winning margins.</li><li><b>Quarterback.</b> How good the expected starter has been, and how far he differs from the quarterbacks who earned the team's rating.</li><li><b>Home field and rest.</b> Who is at home and who has had more days off.</li><li><b>Setting.</b> Division game, dome, neutral field, playoffs.</li></ul></section>
 <section><h2>What it leaves out</h2><ul><li><b>Other injuries.</b> They are listed here so you can judge them, but adding them did not improve the tests.</li><li><b>Weather.</b> Even perfect knowledge of the weather did not help pick winners.</li><li><b>A final score.</b> The projected margin is tested; projected points for each team have not passed their test, so they are not shown.</li><li><b>Betting odds.</b> They appear only on the track record page, as a yardstick.</li></ul></section>
 <section><h2>How to read a pick</h2><p>A 60% pick loses four times in ten. Half of all games end more than nine points away from the projected margin. The percentage is worth more than the pick itself.</p><p>Picks are saved in a file before kickoff and never changed afterwards. If picks are saved again later in the week, the last file before kickoff counts.</p></section>
-<section><h2>What to watch for</h2><p>The expected quarterback comes from the team's depth chart, which can lag the news. When the chart and the last game disagree, the game is marked and both cases are shown.</p><p>If a team has no injury report yet, that means unknown, not healthy. Final reports usually come out one or two days before the game.</p></section>
+<section><h2>What to watch for</h2><p>The expected quarterback comes from the team's depth chart, which can lag the news. When the chart and the last game disagree, the game is marked and both cases are shown. In 2025 and 2026 the chart was right about seven times in ten when they disagreed; the model trusts it more than that, so treat those percentages with care.</p><p>If a team has no injury report yet, that means unknown, not healthy. Final reports usually come out one or two days before the game.</p></section>
 <section><h2>Updating the page</h2><p>Run <code>scripts/weekly.sh</code> once between the Monday and Thursday games, and again on the morning of the games. It fetches results, checks them, saves new picks and rebuilds this page.</p></section>
 <section><h2>This version</h2><p id="ver"></p></section>
 </div></div>
@@ -169,18 +170,19 @@ const dev=D.track.windows['2009-2015'],rc=D.track.windows['2024-2025'];
 // ---- games
 let W=D.weeks[D.weeks.length-1];
 const pm=(g)=>g.p_home_win[W.model];
-const pick=g=>{const p=pm(g);return p>=.5?{t:g.home,p,home:true}:{t:g.away,p:1-p,home:false}};
-const marg=g=>{const m=g.margin_home,h=pick(g).home,a=Math.abs(m);if(a<.5||(m>0)!==h)return'About even';return`by ${a.toFixed(0)} point${a.toFixed(0)=='1'?'':'s'}`};
+const pick=g=>{const p=pm(g);return p>.5?{t:g.home,p,home:true}:{t:g.away,p:1-p,home:false}};
+const marg=(g,full)=>{const m=g.margin_home,a=Math.abs(m).toFixed(0),t=m>0?g.home:g.away;if(a==='0')return full?'about even':'About even';return`${full||t!==pick(g).t?esc(t)+' ':''}by ${a} point${a==='1'?'':'s'}`};
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const right=g=>{if(!g.final)return null;const m=g.final.home-g.final.away;return m===0?'tie':(m>0)===pick(g).home};
 const flags=g=>{const f=[];if(!g.final){
 for(const s of['home','away']){const q=g.teams?.[s]?.quarterback;if(q?.if_starts)f.push(`${g[s]} quarterback unclear`)}
-if(W.model==='QB2'&&g.p_home_win.B0!=null&&(g.p_home_win.B0>=.5)!==(g.p_home_win.QB2>=.5))f.push('The older model disagrees');
+if(W.model==='QB2'&&g.p_home_win.B0!=null&&(g.p_home_win.B0>.5)!==(g.p_home_win.QB2>.5))f.push('The older model disagrees');
 for(const s of['home','away'])if(g.missing_results?.[s])f.push(`${g[s]} result missing`)}
 return f};
 const form=f=>f.length?`<ul class="form">${f.map(x=>{const r=x.for>x.against?'W':x.for<x.against?'L':'T';return`<li><b>${r}</b> ${+x.for}-${+x.against}<span>${x.home?'v':'at'} ${esc(x.opponent)}</span></li>`}).join('')}</ul>`:'<p>No games yet</p>';
 const ST={out_doubtful:'listed out or doubtful',questionable:'questionable',practice_flag:'limited or missed practice',listed_ok:'on the report, practicing fully',not_listed:'not on the injury report',unknown:'no injury report yet'};
 const qbt=(q,g,s)=>{if(!q.name)return'<p>Not known</p>';let h=`<p><b>${esc(q.name)}</b></p><p>Started ${+q.starts_this_season} of ${+q.team_games} games, ${ST[q.injury_status]||'status unknown'}</p>`;
-if(q.if_starts){const z=q.if_starts.map(x=>`${esc(x.name)} starts: ${esc(g[s])} ${pc(s==='home'?x.p_home_win:1-x.p_home_win)}`);h+=`<div class="call">The depth chart names ${esc(q.name)}, but ${esc(q.last_starter)} started the last game.<br>If ${z.join('<br>If ')}</div>`}return h};
+if(q.if_starts){const z=q.if_starts.map(x=>`${esc(x.name)} starts: ${esc(g[s])} ${pc(s==='home'?x.p_home_win:1-x.p_home_win)}`);h+=`<div class="call">The depth chart names ${esc(q.name)}${q.last_starter?`, but ${esc(q.last_starter)} started the last game`:', who did not start the last game'}.<br>If ${z.join('<br>If ')}</div>`}return h};
 const inj=(i)=>{if(!i.known)return'<p>No report yet, so unknown.</p>';if(!i.players.length)return`<p>Nobody listed out, doubtful or questionable${i.final_status?'':' so far'}.</p>`;
 const a=i.players.map(p=>`<li><b>${esc(p.name)}</b>, ${esc(p.position)}: ${esc(p.status.toLowerCase())}${p.injury?' ('+esc(p.injury.toLowerCase().replace('not injury related - ',''))+')':''}</li>`);
 return`<ul class="inj">${a.slice(0,6).join('')}</ul>`+(a.length>6?`<details class="tb"><summary>${a.length-6} more</summary><ul class="inj">${a.slice(6).join('')}</ul></details>`:'')};
@@ -189,44 +191,52 @@ const band=(W.model==='QB2'?dev.models.model:dev.models.baseline).by_confidence.
 let h='<div class="d"><div>';
 if(g.factors){const mx=Math.max(12,...g.factors.map(f=>Math.abs(f.points)));
 h+=`<h3>What moves this pick</h3><div class="ends"><span>${esc(g.away)}</span><span>${esc(g.home)}</span></div><ul class="why">`+[...g.factors].sort((a,b)=>Math.abs(b.points)-Math.abs(a.points)).map(f=>{const w=50*Math.abs(f.points)/mx,t=f.points>=0?g.home:g.away;
-return`<li><span>${LAB[f.factor]||esc(f.factor)}</span><span class="ax" style="${col(t)}"><i style="width:${w.toFixed(1)}%;${f.points>=0?'left:50%':'right:50%'}"></i></span><span class="v">${Math.abs(f.points)<.5?'0':esc(t)+' +'+Math.abs(f.points).toFixed(0)}</span></li>`}).join('')+'</ul><p class="note">Percentage points each fact adds to a team\'s chance.</p>'}
-h+=`<div class="facts"><p><b>Projected margin:</b> ${esc(k.t)} ${marg(g).toLowerCase()}. Half of games land within ${(0.6745*D.margin_sd).toFixed(0)} points of the projection.</p>`;
-if(band)h+=`<p><b>How such picks did:</b> at ${pc(band.from)} to ${pc(band.to)}, ${pc(band.accuracy)} were right in the 2009 to 2015 test (${band.games} games).</p>`;
-if(W.model==='QB2'&&g.p_home_win.B0!=null){const b=g.p_home_win.B0;h+=`<p><b>Older model:</b> ${esc(b>=.5?g.home:g.away)} ${pc(Math.max(b,1-b))}.</p>`}
-if(W.model==='B0')h+=`<p>This week was picked by the older model, before the current one existed.</p>`;
+return`<li><span>${LAB[f.factor]||esc(f.factor)}</span><span class="ax" style="${col(t)}"><i style="width:${w.toFixed(1)}%;${f.points>=0?'left:50%':'right:50%'}"></i></span><span class="v">${Math.abs(f.points)<.5?'0':esc(t)+' +'+Math.abs(f.points).toFixed(0)}</span></li>`}).join('')+'</ul><p class="note">How many percentage points the chance would drop without each fact. They overlap, so they do not add up to the total.</p>'}
+h+=`<div class="facts"><p><b>Projected margin:</b> ${marg(g,true)}. Half of games land within ${(0.6745*D.margin_sd).toFixed(0)} points of the projection.</p>`;
+if(band)h+=`<p><b>How such picks did:</b> at ${pc(band.from)} to ${pc(band.to)}, ${pc(band.accuracy)} were right in the 2009 to 2015 test (${band.games} games). Those seasons were also used to build the model.</p>`;
+if(W.model==='QB2'&&g.p_home_win.B0!=null){const b=g.p_home_win.B0;h+=`<p><b>Older model:</b> ${esc(b>.5?g.home:g.away)} ${pc(Math.max(b,1-b))}.</p>`}
+if(W.model==='B0')h+=`<p>This week was picked by the older model, before the current one existed. It has no saved reasons.</p>`;
+const gb=g.games_before_this_one,early=gb?Math.max(gb.home,gb.away):0;if(early)h+=`<p><b>Early pick:</b> saved before ${early===1?'a game':early+' games'} one of these teams played first, so the pick does not know ${early===1?'that result':'those results'}.</p>`;
 h+=`<p><b>Saved:</b> ${when(g.captured_at_utc,full)}${g.stadium?'. <b>Stadium:</b> '+esc(g.stadium):''}</p></div></div>`;
 if(g.teams)h+='<div class="two">'+['away','home'].map(s=>{const t=g.teams[s];return`<section style="${col(t.team)}"><h3>${nm(t.team)}</h3><h4>Expected quarterback</h4>${qbt(t.quarterback,g,s)}<h4>Last five games</h4>${form(t.form)}<h4>Injuries and missed practice</h4>${inj(t.injuries)}</section>`}).join('')+'</div>';
 return h+'</div>'};
 const row=g=>{const k=pick(g),q=100*k.p,r=right(g),z=flags(g);
 const tm=(t,h)=>`<div class="t${h?' h':''}${t===k.t?' pick':''}" style="${col(t)}">${h?'':`<div class="n">${esc(t)}</div>`}<span><i>${nick(t)}</i>${g.final?(h?+g.final.home:+g.final.away)+' points':rec(N[t]?.record)}</span>${h?`<div class="n">${esc(t)}</div>`:''}</div>`;
 return`<details class="g" id="g-${esc(g.game_id)}"><summary>${tm(g.away,0)}
-<div class="f" style="${col(k.t)}" role="img" aria-label="${nm(k.t)} ${q.toFixed(0)} percent to win"><i style="width:${q.toFixed(1)}%;${k.home?'right:0':'left:0'}"></i><u></u><s></s><b style="${k.home?'right':'left'}:4px">${q.toFixed(0)}%</b><em style="${k.home?'left':'right'}:0">${(100-q).toFixed(0)}%</em></div>
+<div class="f" style="${col(k.t)}" role="img" aria-label="${nm(k.t)} ${q.toFixed(0)} percent to win"><i style="width:${q.toFixed(1)}%;${k.home?'right:0':'left:0'}"></i><u></u><s></s><b style="${k.home?'right':'left'}:4px">${q.toFixed(0)}%</b><em style="${k.home?'left':'right'}:0">${100-+q.toFixed(0)}%</em></div>
 ${tm(g.home,1)}
 <div class="m">${r===null?`<div class="n">${esc(k.t)}</div><span>${marg(g)}</span>`:r==='tie'?'<div class="n">Tie</div><span>not counted</span>':`<div class="n ${r?'ok':'no'}">${r?'✓ Right':'✗ Wrong'}</div><span>picked ${esc(k.t)}</span>`}</div>
 <div class="meta"><span>${when(g.kickoff_utc,kt)}</span>${g.neutral_site?'<span>Neutral field</span>':''}${g.division_game?'<span>Division game</span>':''}${z.map(x=>`<b>${esc(x)}</b>`).join('')}</div></summary><div class="slot"></div></details>`};
-const games=()=>{
-$('weeks').innerHTML=D.weeks.map(w=>`<button type="button" data-w="${w.week}" aria-pressed="${w===W}">${w.week}</button>`).join('');
+$('weeks').innerHTML=D.weeks.map(w=>`<button type="button" data-w="${w.week}">${w.week}</button>`).join('');
+const press=(id,on)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',on(b))};
+const games=()=>{press('weeks',b=>b.dataset.w==W.week);
+const was=new Set([...$('board').querySelectorAll('details.g[open]')].map(d=>d.id));
 const gs=[...W.games],by={time:(a,b)=>a.kickoff_utc<b.kickoff_utc?-1:a.kickoff_utc>b.kickoff_utc?1:0,sure:(a,b)=>pick(b).p-pick(a).p,close:(a,b)=>pick(a).p-pick(b).p}[$('sort').value];gs.sort(by);
 const s=$('find').value.trim().toLowerCase(),sh=gs.filter(g=>!s||[g.home,g.away,N[g.home]?.name,N[g.away]?.name].some(x=>(x||'').toLowerCase().includes(s)));
-const T=W.tally[W.model],top=[...W.games].sort((a,b)=>pick(b).p-pick(a).p)[0],low=[...W.games].sort((a,b)=>pick(a).p-pick(b).p)[0],open=W.games.filter(g=>!g.final).length;
-if(open){$('gh').textContent=`Week ${W.week}: ${N[pick(top).t].name} are the surest pick, at ${pc(pick(top).p)}`;
-$('gs').textContent=`${W.games.length} games. The closest is ${N[low.away].name} at ${N[low.home].name}, where ${pick(low).t} has ${pc(pick(low).p)}. Picks saved ${when(W.games[0].captured_at_utc,full)}, before kickoff.`}
-else{$('gh').textContent=`Week ${W.week}: ${T.correct} of ${T.games} picks were right`;
-$('gs').textContent=`Picked by the ${W.model==='B0'?'older':'current'} model and saved ${when(W.games[0].captured_at_utc,full)}, before kickoff.${T.ties?` ${T.ties} tie not counted.`:''}`}
-$('gk').textContent='The colored side is the pick, and its length is the chance of winning. Open a game for the reasons. Times are in your time zone.';
-$('board').innerHTML=sh.length?sh.map(row).join(''):`<p class="call">No game in week ${W.week} matches that team. It may have the week off.</p>`;
-for(const d of $('board').querySelectorAll('details.g'))d.addEventListener('toggle',()=>{const x=d.querySelector('.slot');if(d.open&&!x.innerHTML)x.innerHTML=detail(W.games.find(g=>'g-'+g.game_id===d.id))})};
+const T=W.tally[W.model],left=W.games.filter(g=>!g.final).sort((a,b)=>pick(b).p-pick(a).p),low=left[left.length-1],name=t=>N[t]?.name||t;
+const ties=T.ties?` ${T.ties} tie${T.ties===1?'':'s'} not counted.`:'',saved=`Picks saved ${when(W.games.map(g=>g.captured_at_utc).sort().pop(),full)}, before kickoff.`;
+if(left.length){const best=pc(pick(left[0]).p),same=left.filter(g=>pc(pick(g).p)===best).map(g=>name(pick(g).t)),played=W.games.length-left.length;
+$('gh').textContent=`Week ${W.week}: ${list(same)} are the surest pick${same.length>1?'s':''}, at ${best}`;
+$('gs').textContent=(played?`${T.correct??0} of ${T.games} picks right so far.${ties} ${left.length} game${left.length===1?'':'s'} to go.`:`${left.length} game${left.length===1?'':'s'}.`)+(left.length>1?` The closest is ${name(low.away)} at ${name(low.home)}, where ${pick(low).t} has ${pc(pick(low).p)}.`:'')+' '+saved}
+else{const early=W.games.filter(g=>g.games_before_this_one&&(g.games_before_this_one.home||g.games_before_this_one.away)).length;
+$('gh').textContent=T.games?`Week ${W.week}: ${T.correct} of ${T.games} picks were right`:`Week ${W.week}: every game was a tie`;
+$('gs').textContent=`Picked by the ${W.model==='B0'?'older':'current'} model. ${saved}${ties}${early?` ${early===W.games.length?'All':early} of these picks were made a week or more early, without the teams' latest results.`:''}`}
+$('gk').textContent=`The colored side is the pick, and its length is the chance of winning. ${W.model==='QB2'?'Open a game for the reasons.':'These older picks were saved without reasons.'} In past tests the model got about ${pc(dev.models.model.accuracy)} of games right and the betting favorite about ${pc(dev.models.favourite.accuracy)}. Times are in your time zone.`;
+const known=D.teams.some(t=>[t.team,t.name].some(x=>x.toLowerCase().includes(s)));
+$('board').innerHTML=sh.length?sh.map(row).join(''):`<p class="call">${known?`That team has no game in week ${W.week}.`:`No team matches “${esc($('find').value.trim())}”. Try a city, a nickname or letters like KC.`}</p>`;
+for(const d of $('board').querySelectorAll('details.g')){const fill=()=>{const x=d.querySelector('.slot');if(d.open&&!x.innerHTML)x.innerHTML=detail(W.games.find(g=>'g-'+g.game_id===d.id))};d.addEventListener('toggle',fill);if(was.has(d.id)){d.open=true;fill()}}};
 $('weeks').addEventListener('click',e=>{const b=e.target.closest('button');if(b){W=D.weeks.find(w=>w.week==b.dataset.w);games()}});
 $('sort').addEventListener('change',games);$('find').addEventListener('input',games);
 
 // ---- track record
 const M=[['model','This model','--s1'],['favourite','Betting favorite','--s2'],['baseline','Older model','--s3'],['home','Always the home team','--mute']];
 let win='2009-2015';
+$('wins').innerHTML=Object.keys(D.track.windows).map(k=>`<button type="button" data-k="${k}">${k.replace('-',' to ')}</button>`).join('');
 const ci=()=>{const w=D.track.windows[win],lo=.45,hi=.75,x=v=>100*(v-lo)/(hi-lo);
-$('wins').innerHTML=Object.keys(D.track.windows).map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===win}">${k.replace('-',' to ')}</button>`).join('');
-$('ci').innerHTML=M.map(([k,l,c],i)=>{const m=w.models[k];return`<div class="r${i?'':' x'}" data-tip="${l}: ${pc(m.accuracy,1)} of ${m.games} games. The true rate is probably between ${pc(m.ci95[0])} and ${pc(m.ci95[1])}."><span>${l}</span><div class="p" style="--c:var(${c})"><i style="left:${x(m.ci95[0])}%;width:${x(m.ci95[1])-x(m.ci95[0])}%"></i><u style="left:${x(m.accuracy)}%"></u></div><b>${pc(m.accuracy,1)}</b></div>`}).join('')+`<div class="axis"><span></span><div>${[.5,.6,.7].map(v=>`<span style="left:${x(v)}%">${pc(v)}</span>`).join('')}</div><span></span></div>`;
-$('cin').textContent=w.label+' The band around each dot is the range the true rate probably lies in.';
-const m=w.models.model;$('k1').textContent=pc(m.accuracy);$('k2').textContent=`of winners picked in ${m.games.toLocaleString('en-US')} games, ${win.replace('-',' to ')}. The true rate is probably between ${pc(m.ci95[0])} and ${pc(m.ci95[1])}.`;
+press('wins',b=>b.dataset.k===win);
+$('ci').innerHTML=M.map(([k,l,c],i)=>{const m=w.models[k];return`<div class="r${i?'':' x'}"><span>${l}<br><span class="note" style="font-weight:400">${pc(m.ci95[0])} to ${pc(m.ci95[1])}</span></span><div class="p" style="--c:var(${c})"><i style="left:${x(m.ci95[0])}%;width:${x(m.ci95[1])-x(m.ci95[0])}%"></i><u style="left:${x(m.accuracy)}%"></u></div><b>${pc(m.accuracy,1)}</b></div>`}).join('')+`<div class="axis"><span></span><div>${[.5,.6,.7].map(v=>`<span style="left:${x(v)}%">${pc(v)}</span>`).join('')}</div><span></span></div>`;
+$('cin').textContent=w.label+' The band around each dot, also written under each name, is the range the true rate probably lies in.';
+const m=w.models.model;$('k1').textContent=pc(m.accuracy);$('k2').textContent=`of winners picked in ${m.games.toLocaleString('en-US')} games, ${win.replace('-',' to ')}. The true rate is probably between ${pc(m.ci95[0])} and ${pc(m.ci95[1])}. ${win==='2009-2015'?'These seasons also helped choose the model, so expect a little less on new games.':'These seasons had been looked at before, so this is not proof.'}`;
 cal();qual()};
 $('wins').addEventListener('click',e=>{const b=e.target.closest('button');if(b){win=b.dataset.k;ci()}});
 const SE=[...Object.keys(dev.models.model.by_season).map(s=>[+s,dev]),...Object.keys(rc.models.model.by_season).map(s=>[+s,rc])];
@@ -243,21 +253,24 @@ el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Share of winne
 const stab=()=>{$('skey').innerHTML=S2.map(([,n,c])=>`<span><i style="--c:var(${c})"></i>${n}</span>`).join('');
 $('stab').innerHTML=`<table><thead><tr><th>Season</th>${['This model','Older model','Betting favorite'].map(x=>`<th class="r">${x}</th>`).join('')}</tr></thead><tbody>${SE.map(([q,w])=>`<tr><td>${q}</td>${['model','baseline','favourite'].map(k=>`<td class="r">${pc(w.models[k].by_season[q].accuracy,1)}</td>`).join('')}</tr>`).join('')}</tbody></table>`};
 const cal=()=>{const B=D.track.windows[win].models.model.by_confidence,x=v=>100*(v-.4)/.6;
-$('cal').innerHTML='<div class="ci">'+B.map(b=>`<div class="r" data-tip="${b.correct} of ${b.games} right; the model claimed ${pc(b.mean_confidence,1)} on average."><span>${pc(b.from)} to ${pc(b.to)}<br><span class="note">${b.games} games</span></span><div class="p" style="height:26px;background:var(--track);border-radius:4px"><i style="top:0;height:26px;opacity:1;left:0;border-radius:4px;background:var(--s1);width:${x(b.accuracy)}%"></i><u style="border-radius:0;width:4px;height:34px;top:-4px;margin-left:-2px;background:var(--ink);left:${x(b.mean_confidence)}%"></u></div><b>${pc(b.accuracy)}</b></div>`).join('')+'</div><p class="note" style="margin-top:10px">Bars start at 40%.</p>'};
+$('cal').innerHTML='<div class="ci">'+B.map(b=>`<div class="r"><span>${pc(b.from)} to ${pc(b.to)}<br><span class="note">claimed ${pc(b.mean_confidence)}, ${b.games} games</span></span><div class="p" style="height:26px;background:var(--track);border-radius:4px"><i style="top:0;height:26px;opacity:1;left:0;border-radius:4px;background:var(--s1);width:${x(b.accuracy)}%"></i><u style="border-radius:0;width:4px;height:34px;top:-4px;margin-left:-2px;background:var(--ink);left:${x(b.mean_confidence)}%"></u></div><b>${pc(b.accuracy)}</b></div>`).join('')+'</div><p class="note" style="margin-top:10px">Bars start at 40%.</p>'};
 const qual=()=>{const w=D.track.windows[win];$('qual').innerHTML=`<table><thead><tr><th></th><th class="r">Log loss</th><th class="r">Brier score</th></tr></thead><tbody>${M.slice(0,3).map(([k,n])=>`<tr><td>${n}</td><td class="r">${w.models[k].logloss.toFixed(4)}</td><td class="r">${w.models[k].brier.toFixed(4)}</td></tr>`).join('')}<tr><td>A coin flip</td><td class="r">0.6931</td><td class="r">0.2500</td></tr></tbody></table>`;
 const d=w.model_minus_baseline.logloss,c=w.model_minus_baseline.accuracy;
-$('qn').textContent=`Against the older model, this one ${d.ci_high<0?'has better percentages':'may have slightly better percentages, but the test is too small to be sure'}: log loss ${Math.abs(d.value).toFixed(4)} lower (range ${d.ci_low.toFixed(4)} to ${d.ci_high.toFixed(4)}). It picked ${Math.abs(100*c.value).toFixed(1)} points more winners, which is within luck.`+(win==='2009-2015'?` The projected margin was off by ${dev.margin.mean_absolute_error.toFixed(1)} points on average.`:'')};
-const stal=()=>{const T=D.season_tally,b=T.B0,q=T.QB2;$('sh').textContent=`This season so far: ${b.correct??0} of ${b.games} saved picks right`;
-$('sp').textContent=`${b.games} games is far too few to judge a model: the true rate could be anywhere from about 45% to 75%. ${q.games?`The current model has ${q.correct} of ${q.games}.`:`These were the older model's picks. The current model's first saved week is week ${D.weeks.find(w=>w.model==='QB2')?.week}, not yet played.`}`;
+const f=w.models.favourite.logloss-w.models.model.logloss,F=w.model_minus_favourite?.logloss;
+$('qn').textContent=`Against the older model, this one ${d.ci_high<0?'has better percentages':d.ci_low>0?'has worse percentages':'has percentages that are too close to call'}: its log loss is ${Math.abs(d.value).toFixed(4)} ${d.value<0?'lower':'higher'} (range ${d.ci_low.toFixed(4)} to ${d.ci_high.toFixed(4)}). It picked ${Math.abs(100*c.value).toFixed(1)} points ${c.value<0?'fewer':'more'} winners, ${c.ci_low<0&&c.ci_high>0?'which could be luck':'more than luck explains'}. The betting line's percentages are ${f<0?`better than this model's by ${(-f).toFixed(3)}${F&&F.ci_low>0?', more than luck explains':''}`:'no better than this model\'s'}.`+(win==='2009-2015'?` The projected margin was off by ${dev.margin.mean_absolute_error.toFixed(1)} points on average.`:'')};
+const stal=()=>{const sum=m=>{const w=D.weeks.filter(w=>!m||w.model===m).map(w=>w.tally[w.model]);return{k:w.reduce((a,t)=>a+(t.correct??0),0),n:w.reduce((a,t)=>a+t.games,0)}},A=sum(),b=sum('B0'),q=sum('QB2');
+$('sh').textContent=`This season so far: ${A.k} of ${A.n} saved picks right`;
+const z=1.96,p=A.k/A.n,mid=(p+z*z/2/A.n)/(1+z*z/A.n),half=z*Math.sqrt(p*(1-p)/A.n+z*z/4/A.n/A.n)/(1+z*z/A.n),first=D.weeks.find(w=>w.model==='QB2')?.week;
+$('sp').textContent=(A.n?`${A.n} games ${A.n<300?'is far too few to judge a model':'is still a small sample'}: the true rate could be anywhere from about ${pc(mid-half)} to ${pc(mid+half)}. `:'')+(b.n?`The older model picked ${b.n} of them (${b.k} right), most a week or more early, without the teams' latest results. `:'')+(q.n?`The current model picked ${q.n} (${q.k} right).`:`The current model's first saved week is week ${first}, not yet played.`);
 const w=D.weeks.filter(w=>w.tally[w.model].games);
-$('stally').innerHTML=w.length?`<div class="ci" style="max-width:760px">${w.map(x=>{const t=x.tally[x.model];return`<div class="r" data-tip="Week ${x.week}: ${t.correct} right, ${t.games-t.correct} wrong${t.ties?', '+t.ties+' tie':''}"><span>Week ${x.week}</span><div style="display:flex;gap:3px">${Array.from({length:t.games},(_,i)=>`<i style="flex:1;height:22px;border-radius:3px;${i<t.correct?'background:var(--s1)':'border:1px solid var(--mute)'}"></i>`).join('')}</div><b>${t.correct}/${t.games}</b></div>`}).join('')}</div>`:'<p class="call">No saved pick has been played yet.</p>'};
+$('stally').innerHTML=w.length?`<div class="ci" style="max-width:760px">${w.map(x=>{const t=x.tally[x.model];return`<div class="r"><span>Week ${x.week}${t.ties?`<br><span class="note">${t.ties} tie not counted</span>`:''}</span><div style="display:flex;gap:3px">${Array.from({length:t.games},(_,i)=>`<i style="flex:1;height:22px;border-radius:3px;${i<t.correct?'background:var(--s1)':'border:1px solid var(--mute)'}"></i>`).join('')}</div><b>${t.correct}/${t.games}</b></div>`}).join('')}</div>`:'<p class="call">No saved pick has been played yet.</p>'};
 
 // ---- teams
-const teams=()=>{const k=$('tsort').value,T=[...D.teams].sort((a,b)=>k==='name'?a.name.localeCompare(b.name):k==='rating'?(b.rating??-99)-(a.rating??-99):k==='off'?(b.epa_last5.off??-9)-(a.epa_last5.off??-9):(a.epa_last5.def??9)-(b.epa_last5.def??9)),mx=Math.max(...T.map(t=>Math.abs(t.rating??0)));
-const best=[...D.teams].sort((a,b)=>(b.rating??-99)-(a.rating??-99))[0];$('th').textContent=`${best.name} are the strongest team right now`;
+const teams=()=>{const k=$('tsort').value,T=[...D.teams].sort((a,b)=>k==='name'?a.name.localeCompare(b.name):k==='rating'?(b.rating??-99)-(a.rating??-99):k==='off'?(b.epa_last5.off??-9)-(a.epa_last5.off??-9):(a.epa_last5.def??9)-(b.epa_last5.def??9)),mx=Math.max(1,...T.map(t=>Math.abs(t.rating??0)));
+const rated=D.teams.filter(t=>t.rating!=null).sort((a,b)=>b.rating-a.rating);$('th').textContent=rated.length?`${rated[0].name} are the strongest team ${rated.length<D.teams.length?'with games left':'right now'}`:'The season is over';
 const sg=(v,d)=>v==null?'n/a':(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d);
 $('tt').innerHTML=`<thead><tr><th>Team</th><th>Strength in points</th><th>Won-lost</th><th>Last five, newest first</th><th class="r">Offense</th><th class="r">Defense</th></tr></thead><tbody>${T.map(t=>{const w=50*Math.abs(t.rating??0)/mx;
-return`<tr><td class="full" data-l=""><b>${esc(t.name)}</b></td><td class="full" data-l="Strength in points">${t.rating==null?'No game left':`<div class="rate" style="${col(t.team)}"><b>${sg(t.rating,1)}</b><div><i style="width:${w.toFixed(1)}%;${t.rating>=0?'left:50%':'right:50%'}"></i></div></div>`}</td><td data-l="Won-lost">${rec(t.record)}</td><td data-l="Last five, newest first"><div class="wl">${t.form.map(x=>{const r=x.for>x.against?'W':x.for<x.against?'L':'T';return`<b class="${r}" data-tip="Week ${+x.week}: ${r} ${+x.for}-${+x.against} ${x.home?'v':'at'} ${esc(x.opponent)}">${r}</b>`}).join('')}</div></td><td class="r" data-l="Offense">${sg(t.epa_last5.off,2)}</td><td class="r" data-l="Defense">${sg(t.epa_last5.def,2)}</td></tr>`}).join('')}</tbody>`};
+return`<tr><td class="full" data-l=""><b>${esc(t.name)}</b></td><td class="full" data-l="Strength in points">${t.rating==null?'No game left':`<div class="rate" style="${col(t.team)}"><b>${sg(t.rating,1)}</b><div><i style="width:${w.toFixed(1)}%;${t.rating>=0?'left:50%':'right:50%'}"></i></div></div>`}</td><td data-l="Won-lost">${rec(t.record)}</td><td class="full" data-l="Last five, newest first"><ul class="wl">${t.form.map(x=>{const r=x.for>x.against?'W':x.for<x.against?'L':'T';return`<li><b class="${r}">${r}</b>${+x.for}-${+x.against}<br>${x.home?'v':'at'} ${esc(x.opponent)}</li>`}).join('')}</ul></td><td class="r" data-l="Offense">${sg(t.epa_last5.off,2)}</td><td class="r" data-l="Defense">${sg(t.epa_last5.def,2)}</td></tr>`}).join('')}</tbody>`};
 $('tsort').addEventListener('change',teams);
 
 // ---- shell
@@ -265,7 +278,8 @@ const views=['games','record','teams','about'];
 const go=()=>{const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'games';for(const e of document.querySelectorAll('[data-v]'))e.hidden=e.dataset.v!==v;for(const a of document.querySelectorAll('nav a'))a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');scrollTo(0,0);if(v==='record')seasons()};
 addEventListener('hashchange',go);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!document.querySelector('[data-v=record]').hidden)seasons()},120)});
-const tip=$('tip');addEventListener('pointermove',e=>{const t=e.target.closest?.('[data-tip]');if(!t){tip.style.display='none';return}tip.textContent=t.dataset.tip;tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+'px';tip.style.top=(e.clientY+18+h>innerHeight?e.clientY-h-12:e.clientY+18)+'px'});
+const tip=$('tip'),hide=()=>{tip.style.display='none'};addEventListener('keydown',e=>{if(e.key==='Escape')hide()});addEventListener('scroll',hide,{passive:true});
+for(const ev of['pointermove','pointerdown'])addEventListener(ev,e=>{const t=e.target.closest?.('[data-tip]');if(!t){hide();return}tip.textContent=t.dataset.tip;tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+'px';tip.style.top=(e.clientY+18+h>innerHeight?e.clientY-h-12:e.clientY+18)+'px'});
 $('ver').textContent=`Current model ${D.models.QB2}, older model ${D.models.B0}. Data includes games up to ${when(D.last_result_utc,{month:'long',day:'numeric',year:'numeric'})}. Picks saved ${when(D.captured_at_utc,full)}.`;
 $('foot').textContent=`Picks saved ${when(D.captured_at_utc,full)}. Page built ${when(D.built_at_utc,full)}. Data: nflverse. For information only, not betting advice.`;
 games();ci();stab();stal();teams();go();

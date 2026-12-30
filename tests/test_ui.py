@@ -5,6 +5,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from nflpred.config import load_config
@@ -69,6 +70,20 @@ def test_saved_forecasts_are_internally_consistent_and_hold_no_market_number():
             p = g["p_home_win"]["QB2"]
             assert abs(1 / (1 + math.exp(-sum(f["logit"] for f in g["factors"]))) - p) < 1e-4, g["game_id"]       # the reasons add up to the number shown
             assert g["kickoff_utc"] > c["captured_at_utc"][:19] + "Z"
+
+
+def test_reasons_are_the_same_as_the_saved_ones_and_a_neutral_field_has_no_home_edge():
+    c = [c for c in forward.load_captures(forward.record_dir(load_config())) if c.get("schema", 1) >= 2][-1]
+    for g in c["games"]:
+        if g["neutral_site"]:
+            continue
+        parts, p = pd.Series({f["factor"]: f["logit"] for f in g["factors"]}), g["p_home_win"]["QB2"]
+        assert [x["factor"] for x in forward.reasons(parts, p, False)] == [f["factor"] for f in g["factors"]]
+        assert all(abs(a["points"] - b["points"]) < 0.02 for a, b in zip(forward.reasons(parts, p, False), g["factors"]))
+    parts = pd.Series({"Team strength": 0.4, "Setting": -0.25, "Home field": 0.3})
+    r = {x["factor"]: x for x in forward.reasons(parts, 1 / (1 + math.exp(-0.45)), True)}
+    assert set(r) == {"Team strength", "Setting"} and r["Setting"]["logit"] == 0.05 and r["Setting"]["points"] > 0
+    assert parts["Setting"] == -0.25
 
 
 def test_the_built_page_shows_exactly_the_saved_numbers():

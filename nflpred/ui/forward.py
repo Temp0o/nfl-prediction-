@@ -106,6 +106,17 @@ def _injuries(status: pd.DataFrame, rows: pd.DataFrame, game_id: str, team: str)
     return {"known": True, "final_status": bool(r["report_status"].notna().any()), "listed": int(len(r)), "players": sorted(out, key=lambda p: (order[p["status"]], str(p["name"])))}
 
 
+def reasons(parts: pd.Series, p: float, neutral: bool) -> list[dict]:
+    """The reader's factors for one game: each one's share of the logit, and how many points the home team's chance would change without it.
+    On a neutral field nobody has home advantage, so the average home edge and its neutral-field correction are shown as one factor."""
+    c = parts.astype(float).copy()
+    if neutral:
+        c["Setting"] += c["Home field"]
+        c = c.drop("Home field")
+    total = float(c.sum())
+    return [{"factor": k, "logit": round(v, 5), "points": round(100 * (p - 1.0 / (1.0 + np.exp(-(total - v)))), 2)} for k, v in c.items()]
+
+
 def capture(cfg: Config, season: int, week: int | None = None, out: Path | None = None) -> Path:
     """Save one file for the games of `week` (default: the next week) that have not kicked off."""
     now = datetime.now(timezone.utc)
@@ -119,7 +130,6 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
     ids = list(base)
     f = frame.set_index("game_id", drop=False).loc[ids]
     p, margin, parts = model.predict(f), model.margin(f), model.factors(f)
-    logit = parts.sum(axis=1)
     state = qb.starter_state(ctx).set_index(["game_id", "side"])
     mix = qb.expected_starter_mixture(ctx).set_index(["game_id", "side"])
     prob = mix["p1"]
@@ -136,11 +146,7 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
     games = []
     for g in ids:
         r, b = f.loc[g], base[g]
-        why = []
-        for name in parts.columns:
-            c = float(parts.loc[g, name])
-            without = 1.0 / (1.0 + np.exp(-(float(logit[g]) - c)))
-            why.append({"factor": name, "logit": round(c, 5), "points": round(100 * (float(p[g]) - without), 2)})
+        why = reasons(parts.loc[g], float(p[g]), bool(b["neutral_site"]))
         s = sched.loc[g]
         row = {"game_id": g, "kickoff_utc": b["kickoff_utc"], "home": b["home"], "away": b["away"], "stadium": s["stadium"] if isinstance(s["stadium"], str) else None,
                "neutral_site": bool(b["neutral_site"]), "division_game": bool(r["div_game"] == 1), "p_home_win": {"QB2": round(float(p[g]), 6), "B0": _num(b["p_home_win"], 6)},

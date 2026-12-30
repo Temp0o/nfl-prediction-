@@ -370,3 +370,53 @@ def qb_change(ctx: BuildContext) -> pd.DataFrame:
         built = np.divide(num, den, out=np.full(len(tt), np.nan), where=den > 0)
         out[side] = mix.reindex(pd.MultiIndex.from_arrays([tt["game_id"], np.full(len(tt), side)])).to_numpy() - built
     return pd.DataFrame({"qb_change_diff": out["home"] - out["away"]}, index=ctx.targets["game_id"].to_numpy())
+
+
+def _past_starter_values(ctx: BuildContext) -> pd.DataFrame:
+    """For every PLAYED game, the value of each side's realised starter as it was known at that game's own cutoff. Indexed by game_id."""
+    from . import qb
+    q = ctx.qb_game
+    st = q[q["started"].fillna(False).astype(bool)].drop_duplicates(["game_id", "team"]).set_index(["game_id", "team"])["qb_id"]
+    t = ctx.targets[["game_id", "cutoff_utc", "home_team", "away_team"]]
+    t = t[t["game_id"].isin(ctx.history["game_id"])]
+    out = {}
+    for side in ("home", "away"):
+        ids = st.reindex(pd.MultiIndex.from_arrays([t["game_id"], t[f"{side}_team"]])).to_numpy(dtype=object)
+        out[side] = qb.value_lookup(ctx, ids, t["cutoff_utc"])["value"].to_numpy()
+    return pd.DataFrame(out, index=t["game_id"].to_numpy())
+
+
+def qb_neutral_rating(ctx: BuildContext, lam_qb: float = 10.0) -> pd.DataFrame:
+    """margin = eta*home + r[home] - r[away] + beta*(starter value home - away) on past games, with F1's frozen decay and penalty; returns r_home - r_away + eta."""
+    from .ratings import _decay_weights, group_targets
+    spec = frozen_specs(ctx.p2)["score_margin"]
+    tidx = team_index(ctx.targets)
+    n = len(tidx)
+    o = margin_observations(ctx, tidx)
+    v = _past_starter_values(ctx)
+    x = np.nan_to_num((v["home"] - v["away"]).reindex(o.game_id).to_numpy())
+    t = ctx.targets
+    hi, ai = t["home_team"].map(tidx).to_numpy(int), t["away_team"].map(tidx).to_numpy(int)
+    neu, seas, cut = t["neutral_site"].fillna(False).astype(bool).to_numpy(), t["season"].astype(int).to_numpy(), to_ns(t["cutoff_utc"])
+    edge = np.full(len(t), np.nan)
+    pen = np.r_[0.0, np.full(n, spec.lam), lam_qb]
+    for kav, rows in group_targets(o, t):
+        if kav == 0:
+            continue
+        w = _decay_weights(o, slice(0, kav), spec, int(cut[rows].min()), int(seas[rows].min()))
+        k = np.flatnonzero(w > 0)
+        if len(k) == 0:
+            continue
+        X = np.zeros((len(k), n + 2))
+        X[:, 0], X[:, n + 1] = o.h[k], x[k]
+        X[np.arange(len(k)), 1 + o.a[k]] += 1.0
+        X[np.arange(len(k)), 1 + o.b[k]] -= 1.0
+        th = np.linalg.solve((X.T * w[k]) @ X + np.diag(pen) + 1e-9 * np.eye(n + 2), (X.T * w[k]) @ o.y[k])
+        edge[rows] = th[1 + hi[rows]] - th[1 + ai[rows]] + np.where(neu[rows], 0.0, th[0])
+    return pd.DataFrame({"qb_neutral_edge": edge}, index=t["game_id"].to_numpy())
+
+
+def qb_experience(ctx: BuildContext) -> pd.DataFrame:
+    from . import qb
+    h, a = qb._by_side(ctx, "n_eff_c1")
+    return pd.DataFrame({"qb_experience_diff": np.log1p(h) - np.log1p(a)}, index=ctx.targets["game_id"].to_numpy())

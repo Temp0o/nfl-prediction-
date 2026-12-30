@@ -32,7 +32,7 @@ def tables():
 
 def frame(cfg, dg, tg, extra, qg) -> pd.DataFrame:
     ctx = pit.make_context(dg, "final", load_phase2_config(), cfg.asof, PHASE1_RULE, team_game=tg, qb_game=qg)
-    parts = [R4.form(ctx, k) for k in (3, 10)] + [f(ctx) for f in (R4.venue_split, R4.versus_strength, R4.head_to_head, R4.coaching, R4.travel, R4.kalman, R4.cleaned_margin, R4.luck_margin, R4.qb_change)]
+    parts = [R4.form(ctx, k) for k in (3, 10)] + [f(ctx) for f in (R4.venue_split, R4.versus_strength, R4.head_to_head, R4.coaching, R4.travel, R4.kalman, R4.cleaned_margin, R4.luck_margin, R4.qb_change, R4.qb_neutral_rating, R4.qb_experience)]
     parts += [R4.rate_rating(ctx, extra, n) for n in R4.RATE_RECIPES] + [R4.special_teams(ctx, extra)]
     return pd.concat(parts, axis=1, verify_integrity=True)
 

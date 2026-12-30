@@ -1,0 +1,232 @@
+{
+ "label": "INFORMATIONAL: provisional entries, small sample, no claim",
+ "model": "B0",
+ "weeks": [
+  14,
+  15,
+  16
+ ],
+ "recorded": 47,
+ "not_yet_played": 0,
+ "ties": 1,
+ "all": {
+  "games": 46,
+  "correct": 28,
+  "accuracy": 0.6087,
+  "accuracy_ci95": [
+   0.4537,
+   0.7491
+  ],
+  "log_loss": 0.6147,
+  "brier": 0.2143,
+  "mean_confidence": 0.6432,
+  "home_team_won": 22,
+  "favourite_correct": 33,
+  "favourite_games": 46
+ },
+ "up_to_date_when_recorded (games_ahead 0)": {
+  "games": 15,
+  "correct": 9,
+  "accuracy": 0.6,
+  "accuracy_ci95": [
+   0.3229,
+   0.8366
+  ],
+  "log_loss": 0.5493,
+  "brier": 0.1855,
+  "mean_confidence": 0.657,
+  "home_team_won": 8,
+  "favourite_correct": 10,
+  "favourite_games": 15
+ },
+ "recorded one or more games early": {
+  "games": 31,
+  "correct": 19,
+  "accuracy": 0.6129,
+  "accuracy_ci95": [
+   0.4219,
+   0.7815
+  ],
+  "log_loss": 0.6463,
+  "brier": 0.2283,
+  "mean_confidence": 0.6366,
+  "home_team_won": 14,
+  "favourite_correct": 23,
+  "favourite_games": 31
+ },
+ "by_week": {
+  "14": {
+   "games": 15,
+   "correct": 9,
+   "accuracy": 0.6,
+   "accuracy_ci95": [
+    0.3229,
+    0.8366
+   ],
+   "log_loss": 0.5493,
+   "brier": 0.1855,
+   "mean_confidence": 0.657,
+   "home_team_won": 8,
+   "favourite_correct": 10,
+   "favourite_games": 15
+  },
+  "15": {
+   "games": 15,
+   "correct": 8,
+   "accuracy": 0.5333,
+   "accuracy_ci95": [
+    0.2659,
+    0.7873
+   ],
+   "log_loss": 0.6178,
+   "brier": 0.2178,
+   "mean_confidence": 0.6461,
+   "home_team_won": 6,
+   "favourite_correct": 9,
+   "favourite_games": 15
+  },
+  "16": {
+   "games": 16,
+   "correct": 11,
+   "accuracy": 0.6875,
+   "accuracy_ci95": [
+    0.4134,
+    0.8898
+   ],
+   "log_loss": 0.673,
+   "brier": 0.2381,
+   "mean_confidence": 0.6276,
+   "home_team_won": 8,
+   "favourite_correct": 14,
+   "favourite_games": 16
+  }
+ },
+ "misses": [
+  {
+   "game_id": "2026_16_WAS_MIN",
+   "confidence": 0.764,
+   "margin_home": -7,
+   "expected_margin_home": 9.3,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_16_CAR_PIT",
+   "confidence": 0.707,
+   "margin_home": -10,
+   "expected_margin_home": 6.8,
+   "market_also_wrong": false
+  },
+  {
+   "game_id": "2026_16_NE_NYJ",
+   "confidence": 0.688,
+   "margin_home": 34,
+   "expected_margin_home": -6.0,
+   "market_also_wrong": false
+  },
+  {
+   "game_id": "2026_14_LAC_LV",
+   "confidence": 0.672,
+   "margin_home": -23,
+   "expected_margin_home": 6.1,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_15_NO_TB",
+   "confidence": 0.667,
+   "margin_home": -12,
+   "expected_margin_home": 5.5,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_15_ATL_WAS",
+   "confidence": 0.648,
+   "margin_home": -1,
+   "expected_margin_home": 4.7,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_15_NE_KC",
+   "confidence": 0.625,
+   "margin_home": -3,
+   "expected_margin_home": 3.9,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_14_IND_PHI",
+   "confidence": 0.607,
+   "margin_home": -27,
+   "expected_margin_home": 3.1,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_14_TB_BAL",
+   "confidence": 0.593,
+   "margin_home": -1,
+   "expected_margin_home": 3.1,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_15_NYJ_ARI",
+   "confidence": 0.576,
+   "margin_home": -21,
+   "expected_margin_home": 2.8,
+   "market_also_wrong": false
+  },
+  {
+   "game_id": "2026_15_DET_MIN",
+   "confidence": 0.55,
+   "margin_home": -3,
+   "expected_margin_home": 2.0,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_16_SF_KC",
+   "confidence": 0.548,
+   "margin_home": 11,
+   "expected_margin_home": -1.6,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_15_CIN_CAR",
+   "confidence": 0.539,
+   "margin_home": 25,
+   "expected_margin_home": -1.2,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_16_LAC_MIA",
+   "confidence": 0.534,
+   "margin_home": -2,
+   "expected_margin_home": 0.9,
+   "market_also_wrong": false
+  },
+  {
+   "game_id": "2026_14_HOU_WAS",
+   "confidence": 0.533,
+   "margin_home": 3,
+   "expected_margin_home": -1.0,
+   "market_also_wrong": true
+  },
+  {
+   "game_id": "2026_14_MIN_NE",
+   "confidence": 0.521,
+   "margin_home": -1,
+   "expected_margin_home": 0.7,
+   "market_also_wrong": false
+  },
+  {
+   "game_id": "2026_15_IND_TEN",
+   "confidence": 0.517,
+   "margin_home": 6,
+   "expected_margin_home": -0.4,
+   "market_also_wrong": false
+  },
+  {
+   "game_id": "2026_14_KC_CIN",
+   "confidence": 0.505,
+   "margin_home": 10,
+   "expected_margin_home": -0.2,
+   "market_also_wrong": true
+  }
+ ]
+}

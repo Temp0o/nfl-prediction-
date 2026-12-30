@@ -25,8 +25,9 @@ from nflpred.features.availability import PHASE1_RULE
 from nflpred.features.config import load_phase2_config
 from nflpred.features.qb_chart import apply_override
 from nflpred.models import game_model as G
-from nflpred.models import qb_plus
+from nflpred.models import qb2, qb_plus
 from nflpred.provenance import sha256_file
+from nflpred.ui import model_store
 
 TARGET = 2026
 
@@ -67,13 +68,18 @@ def main() -> None:
 
     p = {"B0": predict(c1, G.b0(), False), "F1": predict(c1, G.with_groups("score_ridge"), False),
          "C1": predict(c1, qb_plus.spec(), False), "QBplus": predict(plus, qb_plus.spec(), True)}
+    model, model_id = model_store.load(cfg, TARGET)                      # QB2 comes from its saved numbers, never refitted here
+    live, _ = model_store.build_frame(cfg, pg)
+    new = live.set_index("game_id", drop=False).loc[ids]
+    p["QB2"], margin = model.predict(new), model.margin(new)
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
-    head = {"captured_at_utc": now.isoformat(), "season": TARGET, "week": a.week, "status": "informational, not official, not in the ledger",
+    head = {"captured_at_utc": now.isoformat(), "season": TARGET, "week": a.week, "qb2_model_id": model_id, "status": "informational, not official, not in the ledger",
             "code_commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip(),
             "data_sha256": {n: sha256_file(dcfg.core_dir / f"{n}.csv.gz") for n in ("dim_game", "team_game", "qb_game", "depth_chart", "injury_report")}}
     sched = want.set_index("game_id")
     games = [{"game_id": g, "kickoff_utc": pd.Timestamp(sched.loc[g, "kickoff_utc"]).strftime("%Y-%m-%dT%H:%M:%SZ"), "home": sched.loc[g, "home_team"], "away": sched.loc[g, "away_team"],
-              "p_home_win": {m: round(float(s[g]), 6) for m, s in p.items()}} for g in ids]
+              "p_home_win": {m: round(float(s[g]), 6) for m, s in p.items()},
+              "qb2_margin_home": round(float(margin[g]), 3)} for g in ids]
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"{TARGET}_w{a.week:02d}_{stamp}.json"
     body = json.dumps({**head, "games": games}, indent=1) + "\n"

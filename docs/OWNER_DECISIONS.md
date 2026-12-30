@@ -82,6 +82,13 @@ Full reasoning: `docs/research/STATS_MEMO_ROUND3_2026-12-16.md`.
 |---|---|---|---|
 | G1 | **Show a second, clearly labelled pick taken from the betting line** (the favourite, no fitted blend) beside B0's. It needs your permission: market data is currently kept out of predictions. It is the market's accuracy, not the model's, and would not count toward 65% | Your call. It is the only way to a higher winner percentage today: the favourite won 66.7% against B0's 65.9% on 2009-2015 (a gap within noise), probably from closing lines, so picks made earlier in the week may do a little worse | `docs/PERFORMANCE_COMPARISON.md` |
 
+## H. The new model (added 2026-12-30)
+
+| # | Decision | Lead's recommendation | Source |
+|---|---|---|---|
+| H1 | **Open 2016-2021 once for the frozen model N1 against B0 and the market.** This is the only fresh evidence available before late 2027. It needs `g3_cleared = true` and uses the window up for N1. Expect about 1,600 games: enough to see whether the 0.006 log-loss gain is real, not enough to prove a small gain in winners. In Phase 2 the margin rating's point error and the starter model's calibration were checked there, and the original model was tuned on 2016-2019, so it is a strong check, not a perfectly clean one. No win probability of B0, C1, N1 or QB2 has been scored there. 2022-2023 stays closed | Yes, once, with the comparison and pass mark written down first. Do it before any new model version, because the next version would need its own test | `docs/research/FREEZE_QB2_2026-12-30.md` |
+| H2 | **Make QB2 the main model on the page (done, reversible).** The ledger still uses B0 only | Keep. To reverse it, show `B0` in `nflpred/ui/page.py` | `docs/research/RESULTS_ROUND4_5_2026-12-30.md` |
+
 **What the lead will not do without these decisions:**
 - score confirm or validation;
 - change a gate or rule;

@@ -1,18 +1,20 @@
 # Operator guide
 
-How to run the system week to week. It is a command-line tool: there is no web page or app.
+How to run the system week to week. The picks are on a web page, `site/index.html`; the ledger and the checks are command-line tools.
 
 ## What you get
 
 | Output | Command | Recorded? | Use it for |
 |---|---|---|---|
+| **Web page and saved forecasts** | `scripts/weekly.sh` | Yes, in `experiments/forward/`, one new file per run, informational | The current model's picks with reasons, and an honest running record |
 | **Preview** | `scripts/picks.sh` | No | Seeing the picks. Nothing about it can be cited as a track record |
 | **Provisional entry** | `predict issue` | Yes, in the ledger, labelled provisional | A record of what was said, not scored as official |
 | **Official entry** | `predict issue` inside a game's window, once switched on | Yes, permanently, one per game per model | The only record an accuracy claim can rest on. **Switched off today** (owner decision C1) |
 
-The picks come from the frozen model B0 (team strength ratings plus schedule facts). On the 2009-2015 development seasons it picked the
+The page's picks come from QB2 (B0's inputs, a rating from winning margins, and the expected quarterback). The preview and the ledger use the
+frozen model B0 (team strength ratings plus schedule facts). On the 2009-2015 development seasons it picked the
 winner in 65.9% of games; the market favourite picked 66.7% and always picking the home team 57.0%. Those are development numbers, not a
-track record. It does not know about injuries, a backup quarterback or the weather.
+track record. B0 does not know about injuries, a backup quarterback or the weather; QB2 knows only about the quarterback.
 
 ## Set up once
 
@@ -40,7 +42,23 @@ that the setting B0 is fitted with will be removed in 1.14. If you do change ver
 On a fresh clone, with a fast connection, the three data steps took under 3 minutes. The models already registered for 2026 are in
 `experiments/models/`, so there is nothing to train.
 
-## Every week: the picks
+## Every week: the web page
+
+```bash
+scripts/weekly.sh                        # refresh, rebuild, validate, save the next week's forecasts, save the betting lines apart, rebuild the page
+python -m nflpred ui serve               # http://127.0.0.1:8000, on this computer only (or just open site/index.html)
+git add experiments/forward site && git commit -m "Forecasts for week N" && git push     # before the first kickoff: the push time is the proof
+```
+
+- Run it **between the Monday and Thursday games**, and again **on the morning of the games**, when the injury reports are final. A game's record is the last
+  file saved before its kickoff. Files are never overwritten.
+- If validation reports an error, the script stops and saves nothing. After a skipped week, see "Rebuilding the data folder" below.
+- A game marked "quarterback unclear" means the depth chart and the last game name different starters. Open it: both cases are shown.
+- **Nothing is retrained during a season.** Once a year, when the Super Bowl is in the data: `python -m nflpred ui fit --season 2027`. It refuses to
+  run early and never replaces a saved model.
+- To change the page itself, edit `nflpred/ui/template.html` and run `python -m nflpred ui build`.
+
+## The baseline's picks in the terminal
 
 ```bash
 scripts/picks.sh                 # refresh, rebuild, validate, show the next week's picks

@@ -1,39 +1,35 @@
 # NFL Game Prediction
 
-> **Status (2026-12-23):** the project is being rebuilt as a package (`nflpred/`) following [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-> Phases 0 (evaluation harness), 1 (data layer) and 2 (features and ratings) are complete. Phase 3 (joint margin/total model, prospective ledger) has
-> finished its tune-window study and is waiting at the owner's gate G3 ([docs/PHASE3_G3_REPORT.md](docs/PHASE3_G3_REPORT.md)). The original pipeline in
-> `src/` is the frozen **v0 baseline** and still works exactly as documented in the "Legacy v0 pipeline" section below. There is no user interface:
-> this is a command-line tool and a library. **To use it, read [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).**
+> **Status (2026-12-30).** Weekly picks with win probabilities and reasons, on a web page: open [`site/index.html`](site/index.html) in a browser.
+> The current model is **QB2**; the frozen baseline is **B0**. To run it yourself, read [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
+> To pick up the work, read [NFL_NEXT_STEPS.md](NFL_NEXT_STEPS.md). The original pipeline in `src/` is kept unchanged (the "Legacy v0 pipeline" section below).
 
 ## Get this week's picks
 
 ```bash
 git checkout claude/serene-gauss-rviang      # until this work is merged into main
 pip install -r requirements-lock.txt && pip install -e . --no-deps   # verified on Python 3.13
-scripts/picks.sh            # downloads the data (about 770 MB the first time), then prints the picks
+scripts/weekly.sh           # refresh the data (about 770 MB the first time), save the picks before kickoff, rebuild the page
+python -m nflpred ui serve  # then open http://127.0.0.1:8000
 ```
 
-The picks are a read-only preview: nothing is recorded, and they are not a track record. Official issuance is switched off.
+`scripts/picks.sh` still prints the frozen baseline's picks in the terminal and saves nothing.
 
-## Where things stand
+## How accurate it is
 
-- **Frozen baseline B0:** Elo difference plus schedule context (logistic classifier, ridge margin head).
-  - On the development seasons 2009-2015 it picks the winner in 65.9% of games (exact 95% CI 63.7-68.0). The market favourite picks 66.7% and always-home 57.0%.
-  - These are **development numbers**, looked at many times. They are not an out-of-sample result
-    ([experiments/phase3/benchmarks/straight_up_tune_report.md](experiments/phase3/benchmarks/straight_up_tune_report.md)).
-- **Phase 2:** none of ten feature groups (EPA ratings, QB value, situational rates, and others) beat B0 by the pre-declared rule ([docs/PHASE2_REPORT.md](docs/PHASE2_REPORT.md)).
-- **Phase 3:** on tune, a shrunk team-points model (T1) is the total head. Its edge over the pre-declared baseline is small and fragile; the confirm window, still closed, is the test.
-- **65% straight-up target:** not demonstrated.
-  - No existing sample can demonstrate it honestly: every retrospective season has been exposed to B0's ancestor model, and the samples are too small.
-  - A pre-registered prospective evaluation is proposed in [docs/EVALUATION_65_DESIGN.md](docs/EVALUATION_65_DESIGN.md). The owner has not adopted it yet.
-- **Before/after comparison** (legacy model, B0, latest candidates, market, same games): [docs/PERFORMANCE_COMPARISON.md](docs/PERFORMANCE_COMPARISON.md).
-  In short, B0 matches the legacy Elo model without its leaks, and no model differs from B0 in accuracy beyond noise.
-- **After Phase 3 (2026-12-15):** two pre-registered tune experiments, each run once.
-  - R1 (F1 and F9 combined) and R2 (the non-QB injury report) both landed about 0.001 log loss better than the frozen F1, which is not distinguishable from zero. Neither is proposed.
-  - No remaining idea had a credible prior effect large enough to test, so the tune window is now spent for selection.
-- **Decisions waiting for the owner** (they block every further credible step): [docs/OWNER_DECISIONS.md](docs/OWNER_DECISIONS.md).
-- **Progress log:** [docs/PROGRESS_LOG.md](docs/PROGRESS_LOG.md).
+| test | games | QB2 | B0 (baseline) | betting favorite | always home |
+|---|---|---|---|---|---|
+| 2009-2015, each season predicted from earlier ones; also used to choose the model | 1,866 | **66.1%** (63.9-68.3) | 65.9% | 66.7% | 57.0% |
+| 2024-2025, one report after the model was fixed; seasons looked at before | 569 | **67.0%** (62.9-70.8) | 65.6% | 68.4% | 54.1% |
+| 2016-2023 | | closed | closed | | |
+
+- QB2's **probabilities** are better than B0's on 2009-2015 (log loss 0.6153 against 0.6213). Its share of winners is not measurably higher.
+- The betting favorite is still ahead, clearly so in probabilities (0.6074).
+- No unseen sample has been scored, so **65% is not demonstrated**. Seasons 2016-2023 are kept closed for that final test.
+- The 2009-2015 row is the model without depth charts, which did not exist then. Details: [docs/PERFORMANCE_COMPARISON.md](docs/PERFORMANCE_COMPARISON.md),
+  [docs/research/RESULTS_ROUND4_5_2026-12-30.md](docs/research/RESULTS_ROUND4_5_2026-12-30.md).
+
+Decisions waiting for the owner: [docs/OWNER_DECISIONS.md](docs/OWNER_DECISIONS.md). Working record: [docs/PROGRESS_LOG.md](docs/PROGRESS_LOG.md).
 
 ## Repository map
 
@@ -47,11 +43,13 @@ nflpred/            new package: data (snapshots, as-of), models, evaluation, tr
                     market benchmark reader (isolated), straight_up (the 65% report)
   predictions/      model artifacts, prediction engine, input guard, scenarios
   serving/          prospective ledger (append-only, hash-chained), issuance eligibility, audit, data horizon
+  ui/               the web page: saved weekly forecasts (forward.py), the yearly model file (model_store.py), the page (page.py, template.html)
 config/default.toml season splits, evaluation + promotion rules, as-of cutoffs
 config/data.toml    Phase 1 data-layer settings (download, result availability, validation limits)
 config/phase2.toml, phase3.toml, serving.toml   Phase 2 windows and features; Phase 3 pre-declared rules and gates; serving roles (official issuance off)
 tests/              pytest suite; tests/golden/ = frozen original v0 results
-experiments/        run records + snapshot manifests (committed); lockbox access log
+site/               the built web page (one self-contained file)
+experiments/        forward/ = forecasts saved before kickoff; qb2/ = the model file and track record; run records + snapshot manifests (committed); lockbox access log
 docs/ARCHITECTURE.md approved architecture, rules and roadmap
 docs/PHASE1_PLAN.md approved Phase 1 plan; DATA_SOURCES.md (coverage, limits, timing); DATA_DICTIONARY.md (generated)
 src/                legacy v0 pipeline (FROZEN, hash-guarded; do not edit)

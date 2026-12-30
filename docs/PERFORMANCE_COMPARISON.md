@@ -4,6 +4,34 @@ Written 2026-12-15 by the lead.
 - Numbers come from `experiments/phase3/benchmarks/model_comparison_tune.json` (run `d36eb63ad5c3`; script beside it), `experiments/phase2/screening.md` and `tests/golden/baseline_v0.json`.
 - **All of these are development or historical numbers.** None is an out-of-sample result on unseen games, and none is evidence for the 65% target (`docs/EVALUATION_65_DESIGN.md`).
 
+## 0. Update of 2026-12-30: QB2 (N1) against the original and the baseline
+
+Same 1,866 games as section 1. **N1** is QB2 without its depth-chart starter, which cannot be tested on 2009-2015. Files: `experiments/qb2/track_record.json`, `experiments/phase3/round4/round5.json`.
+
+| model, 2009-2015 | accuracy (exact 95% CI) | log loss | Brier | log loss vs B0 | accuracy vs B0 |
+|---|---|---|---|---|---|
+| Original Elo model (its flags used the actual starter) | 66.4% | 0.6211 | n/a | -0.0001 | +0.5 pts |
+| B0, frozen baseline | 65.9% (63.7-68.0) | 0.6213 | 0.2164 | 0 | 0 |
+| **N1 / QB2** | **66.1% (63.9-68.3)** | **0.6153** | **0.2138** | **-0.0060 (-0.0095 to -0.0025)** | +0.3 pts (-0.7 to +1.3) |
+| Market favorite | 66.7% (64.5-68.8) | 0.6074 (1,852 games) | 0.2101 | | |
+| Always home | 57.0% | | | | |
+
+| season | N1 | B0 | market |
+|---|---|---|---|
+| 2009 | 68.2 | 70.0 | 68.9 |
+| 2010 | 63.3 | 61.4 | 65.9 |
+| 2011 | 67.4 | 64.4 | 66.3 |
+| 2012 | 62.4 | 63.2 | 64.7 |
+| 2013 | 67.7 | 66.5 | 70.7 |
+| 2014 | 68.8 | 68.8 | 67.3 |
+| 2015 | 65.2 | 66.7 | 62.9 |
+| 2024 (QB2, contaminated) | 69.8 | 66.7 | 70.8 |
+| 2025 (QB2, contaminated) | 64.1 | 64.4 | 66.1 |
+
+- **What is supported:** better probabilities than B0 on 2009-2015. The interval does not correct for the 160 variants tried on these seasons, so the true gain is probably smaller. 2024-2025 shows a
+  gain of the same size and direction, -0.0056 (-0.0169 to +0.0054), which is not conclusive by itself.
+- **What is not:** a higher share of winners, any edge over the market, or 65% on unseen games.
+
 ## 1. One comparable sample: tune 2009-2015, 1,866 non-tie games, every model walk-forward
 
 Accuracy is straight-up winner accuracy. Log loss and Brier are for the home-win probability; lower is better. "vs B0" columns are paired differences on the same games, with a 95% cluster bootstrap over (season, week).

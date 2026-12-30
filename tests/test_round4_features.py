@@ -55,7 +55,8 @@ def test_results_not_known_at_the_cutoff_cannot_change_a_row(tables):
         ex2[c] = ex2[c].where(~lt, r.normal(3, 3, len(ex2)))
     qg2 = qg.copy()
     lq = qg2["game_id"].isin(dg.loc[late, "game_id"]).to_numpy()
-    qg2["pass_yards"] = qg2["pass_yards"].astype("float64").where(~lq, r.normal(200, 90, len(qg2)))
+    for c, lo, hi in (("pass_yards", 0, 400), ("attempts", 5, 50)):
+        qg2[c] = qg2[c].astype("float64").where(~lq, r.integers(lo, hi, len(qg2)).astype(float))
     new = frame(cfg, dg2, tg2, ex2, qg2)
     early = dg.loc[dg["cutoff_final_utc"] <= t, "game_id"]
     pd.testing.assert_frame_equal(base.loc[early], new.loc[early], check_exact=False, atol=1e-9, rtol=0)

@@ -15,6 +15,7 @@ import pandas as pd
 
 from .elo import elo_chain
 from .pit import BuildContext, available_prefix, to_ns
+from .qb_change import qb_change  # noqa: F401  (round 4's one survivor, now part of the QB2 model)
 from .ratings import Obs, RatingSpec, _sorted, frozen_specs, margin_observations, offdef_observations, ratings_table, team_index
 
 ELO_POINTS = 25.0                 # Elo points per point of margin, the usual conversion
@@ -337,39 +338,6 @@ def luck_margin(ctx: BuildContext, points: float = 2.4) -> pd.DataFrame:
     tidx = team_index(ctx.targets)
     spec = replace(frozen_specs(ctx.p2)["score_margin"], name="luck_margin")
     return ratings_table(margin_observations(replace(ctx, history=h), tidx), spec, ctx.targets, tidx)[["luck_margin_edge"]]
-
-
-def qb_change(ctx: BuildContext) -> pd.DataFrame:
-    """The expected quarterback's value minus the value of the quarterbacks who started the games behind the team's rating (weights: F1's frozen decay).
-    F9 says how good the expected starter is; this says how far he differs from what the rating already contains."""
-    from . import qb
-    spec = frozen_specs(ctx.p2)["score_margin"]
-    q = ctx.qb_game
-    started = q[q["started"].fillna(False).astype(bool)][["game_id", "team", "qb_id"]]
-    chain = started.merge(ctx.history[["game_id", "season", "kickoff_utc", "stats_available_at"]], on="game_id", how="inner", validate="m:1").rename(columns={"stats_available_at": "known_at"})
-    mix = qb.expected_starter_mixture(ctx).set_index(["game_id", "side"])["e_value"]
-    out = {}
-    for side in ("home", "away"):
-        tt = _side_targets(ctx, side)
-        cs, r = available_prefix(chain, tt, "team")
-        kick, tk, who, seas = to_ns(cs["kickoff_utc"]), to_ns(tt["kickoff_utc"]), cs["qb_id"].to_numpy(), cs["season"].to_numpy(int)
-        ts = ctx.targets["season"].astype(int).to_numpy()
-        row, ids, wts = [], [], []
-        for i, (s, na) in enumerate(zip(r["start"].to_numpy(), r["n_avail"].to_numpy())):
-            acc: dict = {}
-            for j in range(s + na - 1, s - 1, -1):
-                if ts[i] - seas[j] > spec.max_seasons_back:
-                    break
-                acc[who[j]] = acc.get(who[j], 0.0) + 2.0 ** (-(tk[i] - kick[j]) / DAY_NS / spec.half_life_days)
-            for k, w in acc.items():
-                row.append(i), ids.append(k), wts.append(w)
-        v = qb.value_lookup(ctx, ids, tt["cutoff_utc"].iloc[row])["value"].to_numpy()
-        row, wts = np.array(row, dtype=int), np.array(wts)
-        ok = np.isfinite(v)
-        num, den = np.bincount(row[ok], wts[ok] * v[ok], minlength=len(tt)), np.bincount(row[ok], wts[ok], minlength=len(tt))
-        built = np.divide(num, den, out=np.full(len(tt), np.nan), where=den > 0)
-        out[side] = mix.reindex(pd.MultiIndex.from_arrays([tt["game_id"], np.full(len(tt), side)])).to_numpy() - built
-    return pd.DataFrame({"qb_change_diff": out["home"] - out["away"]}, index=ctx.targets["game_id"].to_numpy())
 
 
 def _past_starter_values(ctx: BuildContext) -> pd.DataFrame:

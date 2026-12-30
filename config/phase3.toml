@@ -168,7 +168,7 @@ distribution_family = "gaussian"            # the default; the empirical family 
 [gates]
 g3_cleared = false                          # the Phase 3 authoriser keeps confirm (2016-2021) closed until the owner has reviewed the tune report (plan section 14, G3); see the note above
 validation_candidates = []                  # at most three "model_id:params_hash" strings, registered before validation is touched
-contaminated_descriptive = false            # D6: one descriptive report on 2024-2025 after the freeze, labelled contaminated
+contaminated_descriptive = true             # D6: one descriptive report on 2024-2025 after the freeze, labelled contaminated
 
 [independent_comparator]
 # The J3 comparator of plan 6.4 (dependence-preserving joint versus independent marginals). DECLARED 2026-12-14 before any scoring.

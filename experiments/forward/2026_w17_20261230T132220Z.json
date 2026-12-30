@@ -1,0 +1,208 @@
+{
+ "captured_at_utc": "2026-12-30T13:22:20.368442+00:00",
+ "season": 2026,
+ "week": 17,
+ "status": "informational, not official, not in the ledger",
+ "code_commit": "6628a62b7c6afda94a0fe10098bcba91e97dfd96",
+ "data_sha256": {
+  "dim_game": "82035a027081c3e0a5dcfcee820669cc001ef293349d249f91519c713757d8bf",
+  "team_game": "c92f05649f3bdbf44bac121d514c1a22e530f80b7949b3d2dc644156097b5618",
+  "qb_game": "31dd55b2139663e341143195fb10ae3efe81615e70a493bde91ea8ce349394fd",
+  "depth_chart": "6c4e65e6e875fbc8df7e100ab21d2484d2cd4641c72fb7f76eff7c8337030561",
+  "injury_report": "02c7eb28a4e2eac553656e80654740f4b1990bf44cb2d33feb6ba6192ffd19c9"
+ },
+ "games": [
+  {
+   "game_id": "2026_17_BAL_CIN",
+   "kickoff_utc": "2027-01-01T01:15:00Z",
+   "home": "CIN",
+   "away": "BAL",
+   "p_home_win": {
+    "B0": 0.717576,
+    "F1": 0.683601,
+    "C1": 0.714479,
+    "QBplus": 0.706875
+   }
+  },
+  {
+   "game_id": "2026_17_BUF_MIA",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "MIA",
+   "away": "BUF",
+   "p_home_win": {
+    "B0": 0.101433,
+    "F1": 0.127597,
+    "C1": 0.13272,
+    "QBplus": 0.118559
+   }
+  },
+  {
+   "game_id": "2026_17_DEN_NE",
+   "kickoff_utc": "2027-01-04T01:20:00Z",
+   "home": "NE",
+   "away": "DEN",
+   "p_home_win": {
+    "B0": 0.460149,
+    "F1": 0.478921,
+    "C1": 0.45037,
+    "QBplus": 0.506404
+   }
+  },
+  {
+   "game_id": "2026_17_DET_CHI",
+   "kickoff_utc": "2027-01-03T21:25:00Z",
+   "home": "CHI",
+   "away": "DET",
+   "p_home_win": {
+    "B0": 0.591752,
+    "F1": 0.572475,
+    "C1": 0.528805,
+    "QBplus": 0.518367
+   }
+  },
+  {
+   "game_id": "2026_17_HOU_GB",
+   "kickoff_utc": "2027-01-05T01:15:00Z",
+   "home": "GB",
+   "away": "HOU",
+   "p_home_win": {
+    "B0": 0.606869,
+    "F1": 0.585228,
+    "C1": 0.606452,
+    "QBplus": 0.597379
+   }
+  },
+  {
+   "game_id": "2026_17_IND_CLE",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "CLE",
+   "away": "IND",
+   "p_home_win": {
+    "B0": 0.687757,
+    "F1": 0.645364,
+    "C1": 0.644011,
+    "QBplus": 0.634947
+   }
+  },
+  {
+   "game_id": "2026_17_KC_LAC",
+   "kickoff_utc": "2027-01-03T01:00:00Z",
+   "home": "LAC",
+   "away": "KC",
+   "p_home_win": {
+    "B0": 0.273558,
+    "F1": 0.273585,
+    "C1": 0.265962,
+    "QBplus": 0.258321
+   }
+  },
+  {
+   "game_id": "2026_17_LA_TB",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "TB",
+   "away": "LA",
+   "p_home_win": {
+    "B0": 0.392929,
+    "F1": 0.405912,
+    "C1": 0.397602,
+    "QBplus": 0.38802
+   }
+  },
+  {
+   "game_id": "2026_17_LV_ARI",
+   "kickoff_utc": "2027-01-03T21:05:00Z",
+   "home": "ARI",
+   "away": "LV",
+   "p_home_win": {
+    "B0": 0.468734,
+    "F1": 0.462766,
+    "C1": 0.429884,
+    "QBplus": 0.419727
+   }
+  },
+  {
+   "game_id": "2026_17_MIN_NYJ",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "NYJ",
+   "away": "MIN",
+   "p_home_win": {
+    "B0": 0.420781,
+    "F1": 0.415346,
+    "C1": 0.422156,
+    "QBplus": 0.412635
+   }
+  },
+  {
+   "game_id": "2026_17_NO_ATL",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "ATL",
+   "away": "NO",
+   "p_home_win": {
+    "B0": 0.482628,
+    "F1": 0.478643,
+    "C1": 0.478333,
+    "QBplus": 0.460828
+   }
+  },
+  {
+   "game_id": "2026_17_NYG_DAL",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "DAL",
+   "away": "NYG",
+   "p_home_win": {
+    "B0": 0.475299,
+    "F1": 0.510735,
+    "C1": 0.565989,
+    "QBplus": 0.557214
+   }
+  },
+  {
+   "game_id": "2026_17_PHI_SF",
+   "kickoff_utc": "2027-01-03T21:25:00Z",
+   "home": "SF",
+   "away": "PHI",
+   "p_home_win": {
+    "B0": 0.886925,
+    "F1": 0.848307,
+    "C1": 0.874696,
+    "QBplus": 0.870827
+   }
+  },
+  {
+   "game_id": "2026_17_PIT_TEN",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "TEN",
+   "away": "PIT",
+   "p_home_win": {
+    "B0": 0.311443,
+    "F1": 0.332385,
+    "C1": 0.405168,
+    "QBplus": 0.378864
+   }
+  },
+  {
+   "game_id": "2026_17_SEA_CAR",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "CAR",
+   "away": "SEA",
+   "p_home_win": {
+    "B0": 0.408134,
+    "F1": 0.382963,
+    "C1": 0.387791,
+    "QBplus": 0.378504
+   }
+  },
+  {
+   "game_id": "2026_17_WAS_JAX",
+   "kickoff_utc": "2027-01-02T21:30:00Z",
+   "home": "JAX",
+   "away": "WAS",
+   "p_home_win": {
+    "B0": 0.765081,
+    "F1": 0.776916,
+    "C1": 0.758584,
+    "QBplus": 0.750981
+   }
+  }
+ ]
+}

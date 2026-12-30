@@ -86,6 +86,25 @@ def test_reasons_are_the_same_as_the_saved_ones_and_a_neutral_field_has_no_home_
     assert parts["Setting"] == -0.25
 
 
+def test_a_forecast_from_missing_results_is_refused():
+    ok = {"game_id": "2026_17_BAL_CIN", "missing_results": {"home": 0, "away": 0}}
+    forward.refuse_stale([ok])
+    with pytest.raises(ValueError, match="nothing saved: 1 of 2"):
+        forward.refuse_stale([ok, {"game_id": "2026_17_KC_LAC", "missing_results": {"home": 1, "away": 0}}])
+
+
+def test_a_saved_forecast_can_be_rebuilt_from_its_own_file_and_the_saved_model():
+    """From git alone: the inputs in the forecast file through the saved model give the saved probability and margin."""
+    model, mid = model_store.load(load_config(), 2026)
+    files = [c for c in forward.load_captures(forward.record_dir(load_config())) if c["games"] and "inputs" in c["games"][0]]
+    assert files
+    for c in files:
+        assert c["models"]["QB2"] == mid and len(c["code_sha256"]) == 64
+        f = pd.DataFrame([{"game_id": g["game_id"], **g["inputs"]} for g in c["games"]])
+        for g, p, m in zip(c["games"], model.predict(f), model.margin(f)):
+            assert abs(p - g["p_home_win"]["QB2"]) < 1e-6 and abs(m - g["margin_home"]) < 1e-3, g["game_id"]
+
+
 def test_the_built_page_shows_exactly_the_saved_numbers():
     d = shown()
     rec = forward.of_record([c for c in forward.load_captures(forward.record_dir(load_config())) if c.get("schema", 1) >= 2])

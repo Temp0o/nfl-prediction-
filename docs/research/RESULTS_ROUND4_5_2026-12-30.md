@@ -5,7 +5,7 @@ Everything on 2009-2015 is **development on a reused window**: those seven seaso
 
 ## In one paragraph
 
-One of 37 new ideas met the adoption rule: `qb_change_diff`, the difference between the expected quarterback and the quarterbacks who earned the team's rating. It improves the probabilities by about 0.002 log loss over the best earlier model (C1) and, with everything else in the model, by 0.006 over the frozen baseline B0. It does **not** measurably raise the share of winners picked (66.1% against 65.9%). After correcting for the number of ideas tried, the last step is not proven. More complicated learners (boosting, random forests) were worse than plain logistic regression.
+One of 37 new ideas met the adoption rule: `qb_change_diff`, the difference between the expected quarterback and the quarterbacks who earned the team's rating. On these seasons its log loss is about 0.002 lower than the best earlier model's (C1) and, with everything else in the model, 0.006 lower than the frozen baseline's (B0). It does **not** measurably raise the share of winners picked (66.1% against 65.9%). **Nothing is demonstrated under the registered rule 3:** after correcting for the 32 ideas tried, the last step has a p value of about 0.30, and one survivor in 32 is no more than chance would give. The 0.006 is not corrected for having chosen the model on these seasons; the true gain is probably smaller. More complicated learners (boosting, random forests) were worse than plain logistic regression.
 
 ## Round 4: 32 variants added to C1, 1,866 games, 2009-2015
 
@@ -97,9 +97,21 @@ One slip to record: round 5 was run while one new test was failing. The failing 
 
 ## Who starts? The depth chart against the last game (names only, no results; `experiments/qb2/chart_check.json`)
 
-Over 1,050 team-games in 2025 and 2026, the depth-chart rule named the real starter 92% to 94% of the time, against 87% to 88% for "same as last game". When the two disagreed (127 times) the chart was right 90 times, the last starter 31 times and neither 6 times. The model gives the chart's quarterback a 90% chance in such cases, **which is too sure**; about 70% would match the record. In week 17 of 2026 the chart names Drake Maye (NE) and Tyler Shough (NO) although news reports say neither will play. The page marks such games and shows both cases. Fixing the 90% is the first item for a next version (`NFL_NEXT_STEPS.md`).
+Over 1,050 team-games in 2025 and 2026, the depth-chart rule named the real starter 92% to 94% of the time, against 87% to 88% for "same as last game". When the two disagreed (127 times) the chart was right 90 times, the last starter 31 times and neither 6 times. The model gives the chart's quarterback a 90% chance in such cases, **which is too sure**; about 70% would match the record. A registered correction was tried and not adopted: better on average, but not provably so on 47 cases (`PREREG_STARTER_CHANCE_2026-12-30.md`). In week 17 of 2026 the chart names Drake Maye (NE) and Tyler Shough (NO) although news reports say neither will play. The page marks such games and shows both cases. See `NFL_NEXT_STEPS.md` for the next step.
 
 ## What the other two studies said
 
-- `RECENT_GAMES_2026-12-30.md`: 8 of B0's 18 misses in weeks 14-16 had a missing or changed quarterback on the picked side. That suggested `qb_change`; eighteen games prove nothing by themselves.
+- `RECENT_GAMES_2026-12-30.md`: 8 of B0's 18 misses in weeks 14-16 had a missing or changed quarterback on the picked side. That suggested `qb_change`; eighteen games prove nothing by themselves, and because the idea came from weeks 14-16 of 2026, those weeks can never count as evidence for QB2.
 - `COMPETITORS_2026-12-30.md`: no source shows a model without betting lines beating the closing line. Self-reported walk-forward results of similar public models are 64% to 65%, with the closing line at 66% to 67%.
+
+## Limits of the live inputs
+
+- **Injury reports.** The source gives no usable time stamps for 2025 (0% of team-games known) and almost none for 2026 (about 1%). So in 2025-2026 the step "first quarterback ruled out, take the second" almost never fires, and the 2025 half of the report above ran without injuries. The 2009-2015 test had them.
+- **Starter chance when chart and last game agree:** the model says about 89%, and 95% to 97% started. It is a little too unsure there.
+- The 2024-2025 entry in the window log has no commit id, unlike the 2009-2015 entries. The script and the freeze were committed 28 seconds before it (`3f7131f`), and the log cannot be edited.
+
+## Independent reviews of this work (2026-12-30, two Sonnet agents that wrote none of it)
+
+- **Methodology** (at `abfff52`): no critical problem. Scrambling scores, player statistics and starters after a date changed no earlier row; changing a game's own score and starter changed nothing in its own row. All seven seasons of N1 and B0, and 2024-2025, were refitted and matched to 5e-9. All accuracy, log-loss and interval figures were recomputed from the per-game files. Its estimate of the gain of `qb_change` after allowing for selection: about 0.001. **Not checked:** the market and always-home figures of 2009-2015, the margin error, whether the source's own time stamps are true, and unlogged runs.
+- **Web page** (at `abfff52`): no wrong pick or number; 20 display and wording problems. **Not checked:** final scores against raw data, browsers other than Chromium, screen readers, real phones.
+- **Fixed after the reviews:** forecasts from out-of-date data are refused; each saved file now holds the model's inputs and a fingerprint of the code; all 20 page points; the wording above. The fixes were tested but not reviewed again.

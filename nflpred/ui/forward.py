@@ -5,6 +5,7 @@ The market is not read here (lines are saved separately by experiments/forward/s
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from datetime import datetime, timezone
@@ -38,6 +39,23 @@ def baseline_artifact(cfg: Config):
     led = Ledger(sc.ledger_file("primary"), LedgerPolicy("primary", (sc.primary_model,), sc.official_enabled, sc.write_tolerance_seconds, 90))
     regs = led.registrations()
     return registry.load_artifact(cfg.paths.experiments / "models", regs[-1]["model_id"])
+
+
+def code_state(root: Path) -> dict:
+    """What code made a file: the commit, whether tracked or new files under nflpred/ differed from it, and a fingerprint of the code itself."""
+    git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True, cwd=root).stdout.strip()  # noqa: E731
+    h = hashlib.sha256()
+    for f in sorted((root / "nflpred").rglob("*.py")):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
+    return {"code_commit": git("rev-parse", "HEAD") or None, "code_changed_since_commit": bool(git("status", "--porcelain", "--", "nflpred")), "code_sha256": h.hexdigest()}
+
+
+def refuse_stale(rows: list[dict]) -> None:
+    """A team with a finished game that is not in the data has an out-of-date rating: refuse to save a forecast made from it."""
+    late = [r["game_id"] for r in rows if any((r["missing_results"] or {}).values())]
+    if late:
+        raise ValueError(f"nothing saved: {len(late)} of {len(rows)} games involve a team whose last result is not in the data yet ({', '.join(late[:4])}{', ...' if len(late) > 4 else ''}). "
+                         "Run `python -m nflpred data update` and `python -m nflpred data build`, then try again")
 
 
 def _num(x, digits=4):
@@ -124,6 +142,7 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
     pg = PregameData(cfg, dcfg)
     dg, tg, qg = pg.table("dim_game"), pg.table("team_game"), pg.table("qb_game")
     base = preview.preview_rows(cfg, baseline_artifact(cfg), dg, tg, now=now, season=season, week=week)
+    refuse_stale(base)
     base = {r["game_id"]: r for r in base}
     model, model_id = model_store.load(cfg, season)
     frame, ctx = model_store.build_frame(cfg, pg)
@@ -151,7 +170,7 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
         row = {"game_id": g, "kickoff_utc": b["kickoff_utc"], "home": b["home"], "away": b["away"], "stadium": s["stadium"] if isinstance(s["stadium"], str) else None,
                "neutral_site": bool(b["neutral_site"]), "division_game": bool(r["div_game"] == 1), "p_home_win": {"QB2": round(float(p[g]), 6), "B0": _num(b["p_home_win"], 6)},
                "margin_home": round(float(margin[g]), 3), "factors": why, "games_before_this_one": b["games_ahead"], "missing_results": b["missing_results"], "b0_status": b["status"],
-               "rest_days_edge_home": _num(r["rest_diff"], 0), "teams": {}}
+               "rest_days_edge_home": _num(r["rest_diff"], 0), "inputs": {c: None if pd.isna(r[c]) else float(r[c]) for c in qb2.spec().features}, "teams": {}}
         for side in ("home", "away"):
             t = b[side]
             row["teams"][side] = {"team": t, "form": _form(done, t), "quarterback": _quarterback({**state.loc[(g, side)].to_dict(), "game_id": g}, prob[(g, side)], chart, names, starts, t, season),
@@ -173,7 +192,7 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
             "status": "informational: saved before kickoff, not official, not in the ledger",
             "models": {"QB2": model_id, "B0": baseline_artifact(cfg).model_id}, "margin_sd": round(model.margin_sd, 3),
             "last_result_utc": pd.to_datetime(done["kickoff_utc"], utc=True).max().strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "code_commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=cfg.paths.root).stdout.strip() or None,
+            **code_state(cfg.paths.root),
             "data_sha256": {n: sha256_file(dcfg.core_dir / f"{n}.csv.gz") for n in ("dim_game", "team_game", "qb_game", "depth_chart", "injury_report")}}
     folder = out or record_dir(cfg)
     folder.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,34 @@
+{
+ "counts_by_season": {
+  "2025": {
+   "chart": 36,
+   "last": 19,
+   "other": 2
+  },
+  "2026": {
+   "chart": 32,
+   "last": 12,
+   "other": 3
+  }
+ },
+ "tested_on": 2026,
+ "team_games": 47,
+ "teams": 20,
+ "chances_before": {
+  "chart": 0.8999,
+  "last": 0.0486,
+  "other": 0.0516
+ },
+ "chances_after": {
+  "chart": 0.6167,
+  "last": 0.3333,
+  "other": 0.05
+ },
+ "mean_log_score": {
+  "old": -1.0333,
+  "new": -0.8009
+ },
+ "improvement": 0.2324,
+ "one_sided_95_lower_bound": -0.0322,
+ "adopt": false
+}

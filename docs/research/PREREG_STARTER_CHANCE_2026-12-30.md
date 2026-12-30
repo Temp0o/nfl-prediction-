@@ -1,5 +1,9 @@
 # Correcting the starter chance when the depth chart and the last game disagree (registered 2026-12-30, before running)
 
+> **Result (added after the run): NOT adopted.** On the 47 team-games of 2026 the corrected chances (62% chart, 33% last starter, 5% other, against 90/5/5) had a better
+> mean log score by 0.232, but the one-sided 95% lower bound was -0.032, so the rule below was not met. The chart was right 32 times, the last starter 12, somebody else 3.
+> QB2 stays as it is and the page keeps its warning. Files: `experiments/qb2/starter_chance.py`, `.json`, `qb_chance.py`. Everything below was written before the run.
+
 **Problem.** QB2 takes the expected quarterback from the depth chart but keeps the chance that was estimated for "the same quarterback as last game", about 90%.
 When the chart names somebody else, that chance is too high (`experiments/qb2/chart_check.json`).
 

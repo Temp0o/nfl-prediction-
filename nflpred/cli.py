@@ -98,6 +98,8 @@ def main(argv=None) -> int:
     cli_phase3.register(sub)
     from . import cli_predict
     cli_predict.register(sub)
+    from . import cli_ui
+    cli_ui.register(sub)
     a = p.parse_args(argv)
     return a.fn(a, load_config(a.config)) or 0
 

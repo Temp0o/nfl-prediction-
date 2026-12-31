@@ -1,9 +1,9 @@
 {
  "schema": 1,
- "run_id": "11c5bc6846b6",
+ "run_id": "00d3555d0001",
  "trigger": "push",
  "season": 2026,
- "started_utc": "2026-12-31T02:58:46Z",
+ "started_utc": "2026-12-31T04:45:07Z",
  "result": "ok",
  "forecast": "unchanged",
  "sources": [
@@ -12,7 +12,7 @@
    "what": "schedule and scores",
    "publisher": "nflverse",
    "updated_utc": null,
-   "checked_utc": "2026-12-31T02:58:57Z",
+   "checked_utc": "2026-12-31T04:45:19Z",
    "covers": "results through 2026-12-29"
   },
   {
@@ -20,7 +20,7 @@
    "what": "play-by-play statistics",
    "publisher": "nflverse",
    "updated_utc": "2026-12-30T10:01:49Z",
-   "checked_utc": "2026-12-31T02:58:57Z",
+   "checked_utc": "2026-12-31T04:45:19Z",
    "covers": null
   },
   {
@@ -28,7 +28,7 @@
    "what": "injury reports",
    "publisher": "nflverse",
    "updated_utc": "2026-12-30T17:01:15Z",
-   "checked_utc": "2026-12-31T02:58:58Z",
+   "checked_utc": "2026-12-31T04:45:19Z",
    "covers": null
   },
   {
@@ -36,7 +36,7 @@
    "what": "depth charts",
    "publisher": "nflverse",
    "updated_utc": "2026-12-30T17:01:22Z",
-   "checked_utc": "2026-12-31T02:58:58Z",
+   "checked_utc": "2026-12-31T04:45:20Z",
    "covers": "charts through 2026-12-30 17:01 UTC"
   },
   {
@@ -44,7 +44,7 @@
    "what": "roster status",
    "publisher": "nflverse",
    "updated_utc": "2026-12-30T17:04:11Z",
-   "checked_utc": "2026-12-31T03:01:08Z",
+   "checked_utc": "2026-12-31T04:47:29Z",
    "covers": "week 17"
   },
   {
@@ -52,59 +52,64 @@
    "what": "second opinion on injuries",
    "publisher": "ESPN, republished by sportsdataverse",
    "updated_utc": "2026-12-30T06:13:54Z",
-   "checked_utc": "2026-12-31T03:01:09Z",
+   "checked_utc": "2026-12-31T04:47:30Z",
    "covers": "snapshot of 2026-12-30"
   }
  ],
  "last_result_utc": "2026-12-29T01:15:00Z",
- "finished_utc": "2026-12-31T03:01:40Z",
+ "finished_utc": "2026-12-31T04:48:07Z",
  "steps": [
   {
    "step": "download",
    "ok": true,
-   "seconds": 10.0
+   "seconds": 11.0
   },
   {
    "step": "download again",
    "ok": true,
-   "seconds": 2.9
+   "seconds": 2.8
   },
   {
    "step": "build tables",
    "ok": true,
-   "seconds": 68.8
+   "seconds": 68.7
   },
   {
    "step": "validate",
    "ok": true,
-   "seconds": 60.0
+   "seconds": 59.5
   },
   {
    "step": "forecast",
    "ok": true,
-   "seconds": 17.1,
+   "seconds": 16.7,
    "detail": "no new file: nothing has changed since 2026_w17_20261231T024601Z.json"
   },
   {
    "step": "market forecasts",
    "ok": true,
-   "seconds": 0.4
+   "seconds": 0.5
+  },
+  {
+   "step": "combined forecasts",
+   "ok": true,
+   "seconds": 0.9
   },
   {
    "step": "page",
    "ok": true,
-   "seconds": 1.1
+   "seconds": 7.4
   },
   {
    "step": "check page",
    "ok": true,
-   "seconds": 1.4
+   "seconds": 1.6
   }
  ],
  "notes": [],
  "saved_file": null,
  "changes": [],
- "last_good_utc": "2026-12-31T03:01:40Z",
+ "last_good_utc": "2026-12-31T04:48:07Z",
  "last_saved_file": "2026_w17_20261231T024601Z.json",
  "last_saved_utc": "2026-12-31T02:46:21Z",
  "failures_in_a_row": 0

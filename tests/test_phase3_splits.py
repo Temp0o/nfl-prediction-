@@ -1,6 +1,7 @@
 """The Phase 3 window authoriser (evaluation/phase3_splits.py): chained, locked, git-checked window-use log; gates read from the committed file on disk; tokens bound to
 their comparison; the residual table's measured out-of-sample guard. Synthetic and temporary-directory only: no real window is scored and the real log is never written."""
 import json
+import re
 import shutil
 import subprocess
 import threading
@@ -31,7 +32,11 @@ class Env:
     def __init__(self, tmp: Path, git: bool):
         self.root = tmp
         (tmp / "config").mkdir()
-        shutil.copy(REAL / "config" / "phase3.toml", tmp / "config" / "phase3.toml")
+        text = (REAL / "config" / "phase3.toml").read_text()                                      # the real file, with every gate shut again whatever the project's own state is
+        for gate, shut in (("g3_cleared", "false"), ("validation_candidates", "[]"), ("contaminated_descriptive", "false")):
+            text, n = re.subn(rf"^{gate} = \S+", f"{gate} = {shut}", text, flags=re.M)
+            assert n == 1, gate
+        (tmp / "config" / "phase3.toml").write_text(text)
         shutil.copy(REAL / "config" / "phase2.toml", tmp / "config" / "phase2.toml")             # the window definitions are read from the root too
         if git:
             _git(tmp, "init", "-q")
@@ -208,9 +213,11 @@ def test_concurrent_authorisations_serialise_under_the_file_lock_and_keep_one_va
 
 
 # ------------------------------------------------------------------ the gates are read from the file on disk
-def test_the_committed_gates_are_closed():
+def test_the_committed_gates_match_the_season_policy():
+    """2016-2021 was opened by the owner's mission of 2026-12-31 (docs/research/SEASON_POLICY_2026-12-31.md); the final test and the contaminated seasons are shut."""
     g = load_phase3_config().raw["gates"]
-    assert g["g3_cleared"] is False and g["validation_candidates"] == [] and g["contaminated_descriptive"] is False
+    assert g["g3_cleared"] is True and g["validation_candidates"] == [] and g["contaminated_descriptive"] is False
+    assert "Written and committed **before** any model was scored" in (REAL / "docs" / "research" / "SEASON_POLICY_2026-12-31.md").read_text()
 
 
 def test_the_confirm_window_is_closed_until_g3_is_recorded_in_the_committed_file(genv):

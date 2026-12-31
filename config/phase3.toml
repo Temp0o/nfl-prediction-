@@ -71,7 +71,8 @@ min_official_paired_games = 1770            # no evaluation before this many off
 
 [family]
 # The Phase 3 comparison family (K3). Adding a comparison requires a commit BEFORE it is run.
-version = 1
+# Version 2 (2026-12-31, owner's mission of that day): N1_vs_B0_2016_2021, the one registered test of the frozen N1 (docs/research/PREREG_N1_2016_2021_2026-12-31.md).
+version = 2
 comparisons = [
   "total_T1_vs_best_baseline",
   "home_score_vs_best_baseline",
@@ -79,6 +80,7 @@ comparisons = [
   "margin_B0_vs_constant",
   "distribution_empirical_vs_gaussian_energy",
   "joint_dependence_vs_independent_energy",
+  "N1_vs_B0_2016_2021",
 ]
 
 
@@ -161,12 +163,12 @@ t2_gate_met = true                          # the point estimate favours T1 and 
 distribution_family = "gaussian"            # the default; the empirical family needs [distribution] adoption on tune AND confirm (tune reading: 0.08% energy reduction, below the 1.0% rule)
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# Window gates (nflpred/evaluation/phase3_splits.py). While g3_cleared is false the PHASE 3 authoriser refuses the confirm window, when used as designed (committed config and log,
+# Window gates (nflpred/evaluation/phase3_splits.py). While g3_cleared was false (until 2026-12-31) the PHASE 3 authoriser refuses the confirm window, when used as designed (committed config and log,
 # a named branch, an unmodified window definition). It does NOT close confirm for Phase 2's own commands: `nflpred phase2 confirm-ratings`, `screen` and `qb-calibration`
 # still score 2016-2021 through phase2_splits with no gate (G3 report, decision 5). Nor does it stop someone who edits the code or the log (plan 7.1 item 16, section 8.7).
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 [gates]
-g3_cleared = false                          # the Phase 3 authoriser keeps confirm (2016-2021) closed until the owner has reviewed the tune report (plan section 14, G3); see the note above
+g3_cleared = true                           # opened 2026-12-31 on the owner's mission of that day ("Investigate all available seasons, including the missing 2016-2023 period"); use and earlier exposure: docs/research/SEASON_POLICY_2026-12-31.md. Each declared comparison still runs once.
 validation_candidates = []                  # at most three "model_id:params_hash" strings, registered before validation is touched
 contaminated_descriptive = false            # D6: one descriptive report on 2024-2025 after the freeze, labelled contaminated
 

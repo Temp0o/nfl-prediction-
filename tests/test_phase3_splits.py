@@ -34,7 +34,7 @@ class Env:
         (tmp / "config").mkdir()
         text = (REAL / "config" / "phase3.toml").read_text()                                      # the real file, with every gate shut again whatever the project's own state is
         for gate, shut in (("g3_cleared", "false"), ("validation_candidates", "[]"), ("contaminated_descriptive", "false")):
-            text, n = re.subn(rf"^{gate} = \S+", f"{gate} = {shut}", text, flags=re.M)
+            text, n = re.subn(rf"^{gate} = (\[[^\]]*\]|\S+)", f"{gate} = {shut}", text, flags=re.M)
             assert n == 1, gate
         (tmp / "config" / "phase3.toml").write_text(text)
         shutil.copy(REAL / "config" / "phase2.toml", tmp / "config" / "phase2.toml")             # the window definitions are read from the root too
@@ -214,9 +214,9 @@ def test_concurrent_authorisations_serialise_under_the_file_lock_and_keep_one_va
 
 # ------------------------------------------------------------------ the gates are read from the file on disk
 def test_the_committed_gates_match_the_season_policy():
-    """2016-2021 was opened by the owner's mission of 2026-12-31 (docs/research/SEASON_POLICY_2026-12-31.md); the final test and the contaminated seasons are shut."""
+    """2016-2021 was opened by the owner's mission of 2026-12-31 (docs/research/SEASON_POLICY_2026-12-31.md); 2022-2023 is open to one frozen model per track; the contaminated seasons are shut."""
     g = load_phase3_config().raw["gates"]
-    assert g["g3_cleared"] is True and g["validation_candidates"] == [] and g["contaminated_descriptive"] is False
+    assert g["g3_cleared"] is True and g["validation_candidates"] == ["N1h:3175e13b0be2", "market-1:bf7e8988b922"] and g["contaminated_descriptive"] is False
     assert "Written and committed **before** any model was scored" in (REAL / "docs" / "research" / "SEASON_POLICY_2026-12-31.md").read_text()
 
 

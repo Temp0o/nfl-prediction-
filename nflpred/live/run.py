@@ -184,6 +184,10 @@ def _run(cfg: Config, dcfg, season: int, now: datetime, trigger: str, before: di
                 shell("betting lines", ["experiments/forward/save_lines.py", f"experiments/forward/{saved}"], root, steps)
             except StepFailed:
                 notes.append("the betting lines could not be saved for comparison")
+        try:                                                                   # the market track runs in its own process, after the football forecasts are saved, and cannot stop them
+            shell("market forecasts", ["-m", "nflpred.market.live", str(season)], root, steps)
+        except StepFailed:
+            notes.append("the market-informed forecasts could not be updated")
         shell("page", ["-m", "nflpred", "ui", "build"], root, steps)
         shell("check page", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_ui.py"], root, steps)
         out |= {"result": "ok", "forecast": forecast_state}

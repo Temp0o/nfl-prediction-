@@ -129,7 +129,9 @@ def test_only_the_report_driver_may_reach_the_market_reader_and_none_of_the_mode
         src = p.read_text()
         assert "market_game_lines" not in src and "MARKET_LINES" not in src, f"{p.relative_to(ROOT)} touches the market table"
     importers = [p.relative_to(ROOT).as_posix() for p in _every_nflpred_py() if p.name != "market.py" and any(i.split(".")[-1] == "market" for i in imports(p))]
-    assert set(importers) <= {"evaluation/phase3_report.py"}, importers
+    # Two exceptions, added with the separate market-informed track the owner asked for on 2026-12-31: the track itself, and the page that shows its saved files next to the football ones.
+    assert set(importers) <= {"evaluation/phase3_report.py", "market/live.py", "ui/page.py"}, importers
+    assert not any("market" in i for i in imports(ROOT / "ui" / "forward.py") | imports(ROOT / "live" / "run.py")), "the football forecasts and the routine that makes them stay clear of it"
     table_readers = [p.relative_to(ROOT).as_posix() for p in _every_nflpred_py() if "MARKET_LINES" in p.read_text() or "market_game_lines" in p.read_text()]
     assert set(table_readers) <= {"evaluation/market.py", "data/tables/dims.py", "data/build.py", "data/validate.py"} | {r for r in table_readers if r.startswith("data/")}, table_readers
 

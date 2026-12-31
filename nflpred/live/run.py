@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import time
+import traceback
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,6 +21,8 @@ from ..data.settings import load_data_cfg
 from . import state
 
 MIN_GAP_MINUTES = 10
+STEP_SECONDS = 420                                        # no single command may hang the run
+RUN_SECONDS = 15 * 60                                     # after this no new command starts, so that the result can still be saved and reported
 
 
 def stamp(t: datetime | None = None) -> str:
@@ -61,11 +64,18 @@ def _line(ex: Exception) -> str:
     return " ".join(str(ex).split())[:140]
 
 
-def shell(step: str, args: list[str], root: Path, steps: list[dict], tries: int = 1, wait: float = 30.0) -> str:
-    """Run one command; record how it went; raise StepFailed after the last try."""
+def shell(step: str, args: list[str], root: Path, steps: list[dict], tries: int = 1, wait: float = 30.0, until: float | None = None) -> str:
+    """Run one command; record how it went; raise StepFailed after the last try. `until` (monotonic seconds) is when the whole run has to be done."""
     for i in range(tries):
         t0 = time.monotonic()
-        r = subprocess.run([sys.executable, *args], cwd=root, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(root)})
+        limit = STEP_SECONDS if until is None else min(STEP_SECONDS, until - t0)
+        if limit <= 0:
+            steps.append({"step": step, "ok": False, "seconds": 0.0, "detail": "not started: the run had already taken too long"})
+            break
+        try:
+            r = subprocess.run([sys.executable, *args], cwd=root, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(root)}, timeout=limit)
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess(args, 124, "", f"stopped after {limit:.0f} seconds without finishing")
         steps.append({"step": step, "ok": r.returncode == 0, "seconds": round(time.monotonic() - t0, 1), **({} if r.returncode == 0 else {"detail": _tail(r.stdout + "\n" + r.stderr)})})
         print(f"[{step}] {'ok' if r.returncode == 0 else 'FAILED'} in {steps[-1]['seconds']} s: {_tail(r.stdout, 1)}", flush=True)
         if r.returncode == 0:
@@ -161,6 +171,10 @@ def run(cfg: Config, *, force: bool = False, trigger: str = "manual", season: in
 
 def _run(cfg: Config, dcfg, season: int, now: datetime, trigger: str, before: dict) -> dict:
     root, steps, notes, changes = cfg.paths.root, [], [], []
+    until = time.monotonic() + RUN_SECONDS
+
+    def step(name: str, args: list[str], tries: int = 1) -> str:
+        return shell(name, args, root, steps, tries=tries, until=until)
     out = {"schema": 1, "run_id": uuid.uuid4().hex[:12], "trigger": trigger, "season": season, "started_utc": stamp(now)}
     saved, forecast_state = None, None
     page = root / "site" / "index.html"
@@ -171,27 +185,30 @@ def _run(cfg: Config, dcfg, season: int, now: datetime, trigger: str, before: di
             print(f"[injury record] {state.restore(cfg, dcfg, season)}", flush=True)
         except ValueError as ex:
             raise StepFailed("injury record", str(ex)) from ex
-        shell("download", ["-m", "nflpred", "data", "update"], root, steps, tries=3)
-        shell("download again", ["-m", "nflpred", "data", "update"], root, steps, tries=2)                      # catches a file that changed during the first pass
-        shell("build tables", ["-m", "nflpred", "data", "build"], root, steps)
-        shell("validate", ["-m", "nflpred", "data", "validate"], root, steps)
-        print(f"[injury record] {state.save(cfg, dcfg, season)}", flush=True)
+        step("download", ["-m", "nflpred", "data", "update"], tries=3)
+        step("download again", ["-m", "nflpred", "data", "update"], tries=2)                                   # catches a file that changed during the first pass
+        print(f"[injury record] {state.save(cfg, dcfg, season, stamp())}", flush=True)                         # before the checks: when a row was first seen is true whatever they say
+        step("build tables", ["-m", "nflpred", "data", "build"])
+        step("validate", ["-m", "nflpred", "data", "validate"])
         extras = gather(cfg, season, notes)
         fresh = freshness(cfg, extras)
         forecast_state, saved, changes = forecast(cfg, season, steps, notes, extras)
         if saved:                                                              # checked before it was written, so it stays whatever happens next
             try:
-                shell("betting lines", ["experiments/forward/save_lines.py", f"experiments/forward/{saved}"], root, steps)
+                step("betting lines", ["experiments/forward/save_lines.py", f"experiments/forward/{saved}"])
             except StepFailed:
                 notes.append("the betting lines could not be saved for comparison")
         try:                                                                   # the market track runs in its own process, after the football forecasts are saved, and cannot stop them
-            shell("market forecasts", ["-m", "nflpred.market.live", str(season)], root, steps)
+            step("market forecasts", ["-m", "nflpred.market.live", str(season)])
         except StepFailed:
             notes.append("the market-informed forecasts could not be updated")
-        shell("page", ["-m", "nflpred", "ui", "build"], root, steps)
-        shell("check page", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_ui.py"], root, steps)
+        step("page", ["-m", "nflpred", "ui", "build"])
+        step("check page", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_ui.py"])
         out |= {"result": "ok", "forecast": forecast_state}
-    except StepFailed as ex:
+    except Exception as err:                                                   # whatever went wrong, the status says so: a run that dies silently would leave "ok" standing
+        ex = err if isinstance(err, StepFailed) else StepFailed(f"after {steps[-1]['step']}" if steps else "start", f"{type(err).__name__}: {_line(err)}")
+        if ex is not err:
+            traceback.print_exc()
         if last_page is not None:                                              # only the page goes back to the last good one; a saved forecast is never deleted
             page.write_bytes(last_page)
         out |= {"result": "failed", "failed_step": ex.step, "message": ex.detail, "forecast": forecast_state}

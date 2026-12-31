@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import json
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,11 +16,14 @@ import pandas as pd
 from ..config import Config
 from ..data.pregame import PregameData
 from ..data.settings import load_data_cfg
+from ..market import live as market
 from . import forward
 
 HERE = Path(__file__).resolve().parent
 KEEP = ("game_id", "kickoff_utc", "home", "away", "stadium", "neutral_site", "division_game", "p_home_win", "margin_home", "factors", "teams", "games_before_this_one", "missing_results", "captured_at_utc",
         "stage", "warnings")
+ASSETS = ("manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png")
+LAST = (50, 100, 200)
 
 
 def page_path(cfg: Config) -> Path:
@@ -50,7 +54,33 @@ def tally(games: list[dict], model: str) -> dict:
             "brier": round(float(np.mean((p - y) ** 2)), 4), "mean_confidence": round(float(np.maximum(p, 1 - p).mean()), 4)}
 
 
-def payload(cfg: Config, captures: list[dict], ledger: dict, final: dict, track: dict, now: datetime) -> dict:
+def history(captures: list[dict]) -> dict[str, list[dict]]:
+    """Every forecast saved for a game before its kickoff, oldest first; a repeat that says the same within the same stage is left out."""
+    out: dict[str, list[dict]] = {}
+    for c in captures:
+        for g in c["games"]:
+            if "QB2" not in g["p_home_win"] or pd.Timestamp(c["captured_at_utc"]) >= pd.Timestamp(g["kickoff_utc"]):
+                continue
+            x = {"at": c["captured_at_utc"], "p": g["p_home_win"]["QB2"], "stage": forward.stage(pd.Timestamp(g["kickoff_utc"]), pd.Timestamp(c["captured_at_utc"]))}
+            seen = out.setdefault(g["game_id"], [])
+            if not seen or (round(seen[-1]["p"], 3), seen[-1]["stage"]) != (round(x["p"], 3), x["stage"]):
+                seen.append(x)
+    return out
+
+
+def scoreboard(games: list[dict]) -> list[dict]:
+    """The forward record per track and model: all saved picks, and the last 50, 100 and 200 finished games once there are that many."""
+    done = sorted((g for g in games if g.get("final")), key=lambda g: (g["kickoff_utc"], g["game_id"]))
+    out = []
+    for track, model, name in (("A", "QB2", "Football only, current model"), ("A", "B0", "Football only, older model"), ("B", "market", "Betting line")):
+        mine = [g for g in done if g["p_home_win"].get(model) is not None and g["final"]["home"] != g["final"]["away"]]
+        season = max((g["season"] for g in done), default=None)
+        out.append({"track": track, "model": model, "name": name, "all": tally(mine, model), "season": tally([g for g in mine if g["season"] == season], model),
+                    **{f"last{n}": tally(mine[-n:], model) if len(mine) >= n else None for n in LAST}})
+    return out
+
+
+def payload(cfg: Config, captures: list[dict], ledger: dict, final: dict, track: dict, now: datetime, lines: list[dict] | None = None) -> dict:
     """The page's data. A week comes from the forward captures if there are any for it, else from B0's ledger entries once every game of it is over."""
     rich = [c for c in captures if c.get("schema", 1) >= 2]
     if not rich:
@@ -60,17 +90,26 @@ def payload(cfg: Config, captures: list[dict], ledger: dict, final: dict, track:
     covered = {r["week"] for r in rec.values()}
     old = {g: r for g, r in ledger.items() if r["week"] not in covered}
     done_weeks = {w for w in {r["week"] for r in old.values()} if all(g in final for g, r in old.items() if r["week"] == w)}
+    lined, moves = market.of_record(lines or []), history([c for c in rich if c["season"] == season])
     weeks = []
     for w in sorted(covered | done_weeks):
         src = rec if w in covered else old
         games = [{**{k: r[k] for k in KEEP if k in r}, "final": final.get(g)} for g, r in src.items() if r["week"] == w]
         games.sort(key=lambda r: (r["kickoff_utc"], r["game_id"]))
+        for g in games:
+            m = lined.get(g["game_id"])
+            g["line"] = None if m is None or m["p_home_win"] is None else {k: m[k] for k in ("p_home_win", "margin_home", "basis", "captured_at_utc", "lines_fetched_at_utc")}
+            g["history"] = moves.get(g["game_id"], [])
         model = "QB2" if w in covered else "B0"
         weeks.append({"week": int(w), "model": model, "games": games, "tally": {m: tally(games, m) for m in (("QB2", "B0") if model == "QB2" else ("B0",))}})
     every = [g for w in weeks for g in w["games"]]
+    judged = [{**g, "season": season, "p_home_win": {**g["p_home_win"], **({"market": g["line"]["p_home_win"]} if g["line"] else {})}} for g in every]
+    earlier = {g: r for g, r in forward.of_record([c for c in rich if c["season"] != season]).items()}
+    judged += [{"game_id": g, "season": r["season"], "kickoff_utc": r["kickoff_utc"], "final": final.get(g), "p_home_win": {**r["p_home_win"], **({"market": lined[g]["p_home_win"]} if g in lined else {})}} for g, r in earlier.items()]
     last = rich[-1]
     return {"built_at_utc": now.isoformat(timespec="seconds"), "season": season, "weeks": weeks, "season_tally": {m: tally(every, m) for m in ("QB2", "B0")},
             "teams": last["teams"], "captured_at_utc": last["captured_at_utc"], "last_result_utc": last["last_result_utc"], "models": last["models"], "margin_sd": last["margin_sd"],
+            "scoreboard": scoreboard(judged), "line_model": market.MODEL,
             "track": track, "sources": last.get("sources", []), "old_sources": last.get("old_sources", []), "withheld": last.get("withheld", {})}
 
 
@@ -88,9 +127,12 @@ def build(cfg: Config, out: Path | None = None) -> Path:
     season = max((c["season"] for c in captures if c.get("schema", 1) >= 2), default=None)
     if season is None:
         raise FileNotFoundError("no saved forecasts yet: run `python -m nflpred ui capture` first")
-    final = results(PregameData(cfg, load_data_cfg(cfg)).table("dim_game"), season)
+    games = PregameData(cfg, load_data_cfg(cfg)).table("dim_game")
+    final = {g: r for s in {c["season"] for c in captures if c.get("schema", 1) >= 2} for g, r in results(games, s).items()}
     track = json.loads((cfg.paths.root / "experiments" / "qb2" / "track_record.json").read_text())
     path = out or page_path(cfg)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render(payload(cfg, captures, forward.ledger_record(cfg, season), final, track, datetime.now(timezone.utc))), encoding="utf-8")
+    path.write_text(render(payload(cfg, captures, forward.ledger_record(cfg, season), final, track, datetime.now(timezone.utc), market.load(market.record_dir(cfg)))), encoding="utf-8")
+    for a in ASSETS:                                                             # so that the page can be put on a phone's home screen
+        shutil.copyfile(HERE / "app" / a, path.with_name(a))
     return path

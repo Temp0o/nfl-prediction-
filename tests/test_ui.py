@@ -1,4 +1,4 @@
-"""The web page: what it shows is exactly what was saved before kickoff; the market stays out; closed seasons stay closed; values cannot break the page."""
+"""The web page: what it shows is exactly what was saved before kickoff; the betting line stays beside the pick; past figures repeat the reports; values cannot break the page."""
 import json
 import math
 import re
@@ -57,7 +57,8 @@ def test_values_cannot_close_the_script_element():
 
 def test_the_page_asks_no_other_site_for_anything():
     html = (ROOT / "nflpred" / "ui" / "template.html").read_text(encoding="utf-8")
-    assert not re.search(r"https?://|@import|<link|XMLHttpRequest", html)
+    assert not re.search(r"https?://|@import|XMLHttpRequest", html)
+    assert set(re.findall(r'<link[^>]*href="([^"]*)"', html)) <= set(page.ASSETS)                 # the home-screen files, next to the page
     assert re.findall(r"fetch\(([^,)]*)", html) == ["'status.json'"]                       # only its own status file, next to the page
 
 
@@ -106,10 +107,11 @@ def test_a_team_whose_last_game_has_no_play_by_play_is_found():
 
 def test_a_saved_forecast_can_be_rebuilt_from_its_own_file_and_the_saved_model():
     """From git alone: the inputs in the forecast file through the saved model give the saved probability and margin."""
-    model, mid = model_store.load(load_config(), 2026)
+    cfg, models = load_config(), {}
     files = [c for c in forward.load_captures(forward.record_dir(load_config())) if c["games"] and "inputs" in c["games"][0]]
     assert files
     for c in files:
+        model, mid = models.setdefault(c["season"], model_store.load(cfg, c["season"]))                            # each season has its own saved model
         assert c["models"]["QB2"] == mid and len(c["code_sha256"]) == 64
         f = pd.DataFrame([{"game_id": g["game_id"], **g["inputs"]} for g in c["games"]])
         for g, p, m in zip(c["games"], model.predict(f), model.margin(f)):
@@ -120,20 +122,58 @@ def test_the_built_page_shows_exactly_the_saved_numbers():
     d = shown()
     rec = forward.of_record([c for c in forward.load_captures(forward.record_dir(load_config())) if c.get("schema", 1) >= 2])
     led = forward.ledger_record(load_config(), d["season"])
-    seen = 0
+    assert d["weeks"] and all(w["games"] for w in d["weeks"])
     for w in d["weeks"]:
         for g in w["games"]:
             src = rec if w["model"] == "QB2" else led
             assert g["p_home_win"] == src[g["game_id"]]["p_home_win"] and g["margin_home"] == src[g["game_id"]]["margin_home"], g["game_id"]
-            seen += 1
-    assert seen >= 60
     assert d["track"] == json.loads((ROOT / "experiments" / "qb2" / "track_record.json").read_text())
 
 
-def test_closed_seasons_have_no_score_on_the_page():
-    for w in shown()["track"]["windows"].values():
-        for m in w["models"].values():
-            assert not {str(s) for s in range(2022, 2024)} & set(m.get("by_season", {}))
+def test_past_windows_repeat_the_registered_reports():
+    t = shown()["track"]
+    assert list(t["windows"]) == ["2022-2023", "2016-2021", "2009-2015", "2024-2025"] and "not_scored" not in t
+    for w, file, name in (("2022-2023", "validation/final_2022_2023.json", "N1h"), ("2016-2021", "confirm/n1_confirm.json", "N1")):
+        r = json.loads((ROOT / "experiments" / "phase3" / file).read_text())["models"]
+        for shown_as, m in (("model", name), ("baseline", "B0"), ("elo", "original_elo"), ("favourite", "market")):
+            for k in ("logloss", "brier") + (() if m == "market" else ("correct", "accuracy")):
+                assert t["windows"][w]["models"][shown_as][k] == r[m][k], (w, m, k)
+    b = t["bands_2016_2023"]
+    assert sum(x["games"] for x in b) == t["seasons_2016_2023"]["games"] == 2182 and sum(x["correct"] for x in b) == t["seasons_2016_2023"]["correct"]
+
+
+def test_history_keeps_every_change_and_every_stage_but_nothing_saved_after_kickoff():
+    caps = [cap(at, [game(p=p)], at) for at, p in (("2026-12-28T10:00:00+00:00", 0.60), ("2026-12-28T12:00:00+00:00", 0.60), ("2026-12-29T10:00:00+00:00", 0.65), ("2026-12-31T10:00:00+00:00", 0.65), ("2027-01-01T01:15:00+00:00", 0.9))]
+    assert [(x["stage"], x["p"]) for x in page.history(caps)["2026_17_BAL_CIN"]] == [("early", 0.60), ("midweek", 0.65), ("final", 0.65)]
+
+
+def test_the_scoreboard_scores_each_track_on_its_own_saved_games_and_shows_no_short_window():
+    gs = [{"game_id": f"g{i}", "season": 2026, "kickoff_utc": f"2027-01-{1 + i // 24:02d}T{i % 24:02d}:00:00Z", "final": {"home": int(i % 2), "away": 0 if i % 2 else 1}, "p_home_win": {"QB2": 0.7, **({"market": 0.2} if i < 10 else {})}} for i in range(60)]
+    b = {(x["track"], x["model"]): x for x in page.scoreboard(gs)}
+    assert (b["A", "QB2"]["all"]["games"], b["A", "QB2"]["all"]["correct"], b["A", "QB2"]["last50"]["games"], b["A", "QB2"]["last100"]) == (60, 30, 50, None)
+    assert (b["B", "market"]["all"]["games"], b["B", "market"]["all"]["correct"], b["B", "market"]["last50"]) == (10, 5, None)
+    assert b["A", "B0"]["all"]["games"] == 0
+
+
+def test_the_betting_line_is_shown_beside_the_pick_and_never_changes_it():
+    line = {"schema": 1, "model": "market-1", "season": 2026, "week": 17, "file": "x", "captured_at_utc": "2026-12-31T10:00:00+00:00", "lines_fetched_at_utc": "2026-12-31T09:00:00Z",
+            "games": [{"game_id": "2026_17_BAL_CIN", "kickoff_utc": "2027-01-01T01:15:00Z", "home": "CIN", "away": "BAL", "p_home_win": 0.4, "margin_home": -2.0, "basis": "moneylines"}]}
+    caps, args = [cap("2026-12-30T10:00:00+00:00", [game()], "a")], ({}, {}, {}, NOW)
+    without, with_line = page.payload(load_config(), caps, *args), page.payload(load_config(), caps, *args, [line])
+    a, b = without["weeks"][0]["games"][0], with_line["weeks"][0]["games"][0]
+    assert a["line"] is None and b["line"]["p_home_win"] == 0.4
+    assert {k: v for k, v in a.items() if k != "line"} == {k: v for k, v in b.items() if k != "line"}
+
+
+def test_the_next_quarterback_on_the_chart_is_found():
+    chart = pd.DataFrame({"game_id": "g", "team": ["A", "A", "A", "A", "B"], "position_group": ["QB", "QB", "QB", "WR", "QB"], "gsis_id": ["q3", "q1", "q2", "w", "x"], "depth_rank": [3, 1, 2, 1, 1]})
+    assert forward.backup(chart, "g", "A", "q1") == "q2" and forward.backup(chart, "g", "B", "x") is None
+
+
+def test_the_page_can_be_put_on_a_home_screen():
+    m = json.loads((ROOT / "nflpred" / "ui" / "app" / "manifest.webmanifest").read_text())
+    assert {i["src"] for i in m["icons"]} | {"manifest.webmanifest", "icon-180.png"} == set(page.ASSETS)
+    assert all((ROOT / "nflpred" / "ui" / "app" / a).stat().st_size > 0 for a in page.ASSETS)
 
 
 def test_a_changed_model_file_is_refused_and_a_saved_one_is_never_replaced(tmp_path, monkeypatch):

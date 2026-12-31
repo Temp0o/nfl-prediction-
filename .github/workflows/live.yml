@@ -4,13 +4,16 @@
 # GitHub runs `schedule` only for the workflow file on the DEFAULT branch. Until this branch is the default one, only pushes that touch the request file below start it.
 name: live
 on:
-  schedule:                              # UTC. The source files are rebuilt around 2-4 am and 12-1 pm Eastern.
+  schedule:                              # UTC. The source files are rebuilt around 2-4 am and 12-1 pm Eastern. GitHub often starts a run 5 to 30 minutes late, so each comes well before kickoff.
     - cron: "7 10 * 1,2,8-12 *"          # every day, early morning: yesterday's injury reports, last night's statistics
-    - cron: "37 18 * 1,2,8-12 *"         # every day, after the midday rebuild
-    - cron: "50 15 * 1,2,8-12 0,6"       # weekend, before the early games
-    - cron: "10 19 * 1,2,8-12 0,6"       # weekend, before the late games
-    - cron: "20 23 * 1,2,8-12 0,1,4,6"   # before the night games
-    - cron: "47 5 * 1,2,8-12 1,2,5"      # after the night games: results and scoring
+    - cron: "37 18 * 1,2,8-12 *"         # every day, after the midday rebuild; before the late games while summer time lasts
+    - cron: "50 11 * 1,2,8-12 0"         # Sunday, before the 9:30 am games abroad
+    - cron: "20 15 * 1,2,8-12 0,4,5,6"   # before the 1 pm games in summer time, and holidays
+    - cron: "20 16 * 1,11,12 0,4,5,6"    # before the 1 pm games in winter time, and holidays
+    - cron: "35 19 * 1,2,11,12 0,4,5,6"  # before the late games in winter time
+    - cron: "20 22 * 1,2,8-12 0,1,3-6"   # before the night games
+    - cron: "20 23 * 1,11,12 0,1,3-6"    # before the night games in winter time
+    - cron: "47 5 * 1,2,8-12 *"          # after the night games: results and scoring
     - cron: "17 10 * 3-7 1"              # out of season: once a week, so that the schedule stays switched on
   workflow_dispatch:
   push:
@@ -31,6 +34,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1            # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}    # the branch as it is now, not as it was when a waiting run was asked for
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0        # v7.1.0
         with:
           python-version: "3.13"
@@ -43,6 +48,7 @@ jobs:
       - name: Refresh, check, forecast, build the page
         id: live
         continue-on-error: true
+        timeout-minutes: 19              # the routine stops itself after 15; this leaves time to save
         env:
           TRIGGER: ${{ github.event_name }}
         run: python -m nflpred live run --force --trigger "$TRIGGER"
@@ -55,12 +61,14 @@ jobs:
           mkdir -p experiments/forward_market && git add -- experiments/forward experiments/forward_market experiments/live site
           if ! git diff --quiet; then echo "::warning::files outside the saved folders changed and were not committed"; git status --short; fi
           git diff --cached --quiet && { echo "nothing to save"; exit 0; }
-          if git diff --cached --name-status -- experiments/forward experiments/forward_market | grep -qv '^A'; then
-            echo "::error::an existing forecast file would be changed; refusing"; git diff --cached --name-status; exit 1; fi
+          only_new() {                   # a saved forecast may be added, never changed or removed
+            if git diff --name-status "$@" -- experiments/forward experiments/forward_market | grep -v '^A'; then echo "::error::an existing forecast file would be changed; refusing"; exit 1; fi; }
+          only_new --cached
           git commit -q -m "Live: $(python -c 'import json; s=json.load(open("site/status.json")); print(s["result"], "-", s.get("saved_file") or s.get("forecast") or s.get("failed_step"))')"
           for i in 1 2 3 4 5; do
             git push -q origin "HEAD:$BRANCH" && exit 0
-            sleep $((i * 5)); git fetch -q origin "$BRANCH" && git rebase -q --autostash -X theirs "origin/$BRANCH" || { git rebase --abort || true; }
+            sleep $((i * 5)); git fetch -q origin "$BRANCH" && git rebase -q --autostash -X theirs "origin/$BRANCH" || { git rebase --abort || true; continue; }
+            only_new "origin/$BRANCH" HEAD
           done
           echo "::error::the result could not be pushed"; exit 1
       - name: Publish the page

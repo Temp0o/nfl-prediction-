@@ -1,0 +1,2 @@
+# append-only records: when two runs added lines, keep both
+experiments/live/**/*.jsonl merge=union

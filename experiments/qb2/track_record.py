@@ -1,10 +1,10 @@
 """Everything the performance page shows about past seasons, in one file, from the saved per-game predictions. Tunes nothing, opens nothing new.
 
 2016-2021: the one registered test of the frozen model (experiments/phase3/confirm). 2009-2015: walk-forward, development window, also used to choose the model.
-2024-2025: contaminated, descriptive (D6). 2022-2023: kept closed for the final test.
+2024-2025: contaminated, descriptive (D6). 2022-2023: the final test of the frozen models, once (experiments/phase3/validation).
 
     PYTHONPATH=. python experiments/qb2/track_record.py                  # everything, from the saved per-game predictions
-    PYTHONPATH=. python experiments/qb2/track_record.py --confirm-only   # add or refresh only the 2016-2021 window
+    PYTHONPATH=. python experiments/qb2/track_record.py --from-reports   # add or refresh what comes from the reports of the 2016-2021 and 2022-2023 tests
 """
 from __future__ import annotations
 
@@ -66,25 +66,47 @@ def confirm_window() -> dict:
     m = r["n1_margin"]
     return {"label": "One test on 2016-2021, declared before it was run and run once. Each season was predicted from earlier seasons only. This model had never been scored on these seasons, though two of its parts had been checked on some of them.",
             "model_version": "N1: the live model without the depth-chart starter (no usable charts existed) and without the recent-seasons home adjustment",
-            "models": {"model": pick(r["models"]["N1"]), "baseline": pick(r["models"]["B0"]), "favourite": {**pick(r["models"]["market"]), **pick(fav), "probability_games": r["models"]["market"]["games"], "by_season": {k: {"accuracy": a} for k, a in fav["by_season"].items()}},
+            "models": {"model": pick(r["models"]["N1"]), "baseline": pick(r["models"]["B0"]), "elo": pick(r["models"]["original_elo"]), "favourite": {**pick(r["models"]["market"]), **pick(fav), "probability_games": r["models"]["market"]["games"], "by_season": {k: {"accuracy": a} for k, a in fav["by_season"].items()}},
                        "home": {**home, "ci95": list(clopper_pearson(round(home["accuracy"] * home["games"]), home["games"], 0.025, 0.025))}},
             "model_minus_baseline": r["paired"]["N1 - B0"], "model_minus_favourite": r["paired"]["N1 - market"], "margin": m}
 
 
-NOT_SCORED = {"seasons": [2022, 2023], "why": "Kept closed for the final test. This model has never been scored on them."}
+def final_window() -> dict:
+    """2022-2023, copied from the final test's own report; nothing is scored again."""
+    r = json.loads((P3 / "validation" / "final_2022_2023.json").read_text())
+    keep = ("games", "correct", "accuracy", "ci95", "logloss", "brier", "calibration", "by_season", "by_confidence")
+    pick = lambda m: {k: m[k] for k in keep if k in m}  # noqa: E731
+    n = r["models"]["N1h"]["games"]
+    return {"label": "The final test: the model was frozen, the rules were written down, and it was scored once on 2022 and 2023. An older model of this project had been scored on these seasons before, but nothing in this one was chosen from them. Each season was predicted from earlier seasons only.",
+            "model_version": "N1h: the live model without the depth-chart starter (no usable charts existed)",
+            "models": {"model": pick(r["models"]["N1h"]), "baseline": pick(r["models"]["B0"]), "elo": pick(r["models"]["original_elo"]), "favourite": {**pick(r["models"]["market"]), "probability_games": n},
+                       "home": {"games": n, "accuracy": r["always_home"], "ci95": list(clopper_pearson(round(r["always_home"] * n), n, 0.025, 0.025))}},
+            "model_minus_baseline": r["paired"]["N1h - B0"], "model_minus_favourite": r["paired"]["N1h - market"], "margin": {"mean_absolute_error": r["margin_error"]["N1h"]}}
+
+
+def all_tests() -> dict:
+    """The live model's recipe (N1h) on every season from 2009 to 2023, and how often its picks were right at each confidence on 2016-2023, the seasons not used to choose it."""
+    a = pd.read_csv(P3 / "round6" / "round6_per_game.csv.gz")[["season", "y", "N1h"]]
+    b = pd.read_csv(P3 / "validation" / "final_2022_2023_per_game.csv.gz")[["season", "y", "N1h"]]
+    d = pd.concat([a, b], ignore_index=True)
+    late = d[d["season"] >= 2016]
+    return {"all_2009_2023": count(d["y"].to_numpy(), d["N1h"].to_numpy()), "bands_2016_2023": full(late, "N1h")["by_confidence"], "seasons_2016_2023": count(late["y"].to_numpy(), late["N1h"].to_numpy())}
 
 
 def save(out: dict) -> None:
-    out["windows"] = {k: out["windows"][k] for k in ("2016-2021", "2009-2015", "2024-2025")}
-    out["not_scored"] = NOT_SCORED
+    out["windows"] |= {"2016-2021": confirm_window(), "2022-2023": final_window()}
+    dev = pd.read_csv(P3 / "round4" / "round5_per_game.csv.gz").set_index("game_id")
+    elo = pd.read_csv(HERE.parents[1] / "data" / "runs" / "20261209T182005Z_v0_elo_logreg-official_dev_064959c5.csv.gz").set_index("game_id")["p"]
+    out["windows"]["2009-2015"]["models"]["elo"] = full(dev.assign(elo=elo.reindex(dev.index)), "elo")
+    out["windows"] = {k: out["windows"][k] for k in ("2022-2023", "2016-2021", "2009-2015", "2024-2025")}
+    out.pop("not_scored", None)
+    out |= all_tests()
     (HERE / "track_record.json").write_text(json.dumps(out, indent=1, default=float) + "\n")
 
 
 def main() -> None:
-    if "--confirm-only" in sys.argv:
-        out = json.loads((HERE / "track_record.json").read_text())
-        out["windows"]["2016-2021"] = confirm_window()
-        return save(out)
+    if "--from-reports" in sys.argv:
+        return save(json.loads((HERE / "track_record.json").read_text()))
     dev = pd.read_csv(P3 / "round4" / "round5_per_game.csv.gz")
     rec = pd.read_csv(P3 / "recent" / "recent_report_per_game.csv.gz")
     r5, rr = json.loads((P3 / "round4" / "round5.json").read_text()), json.loads((P3 / "recent" / "recent_report.json").read_text())
@@ -110,8 +132,7 @@ def main() -> None:
                                  "favourite": {**{k: rr["models"]["market"][k] for k in ("games", "correct", "accuracy", "ci95", "logloss", "brier", "calibration")},
                                                "by_season": rr["models"]["market"]["by_season"]},
                                  "home": {"games": rr["always_home"]["games"], "accuracy": rr["always_home"]["accuracy"], "ci95": ci(rr["always_home"]["accuracy"], rr["always_home"]["games"])}},
-                      "model_minus_baseline": rr["paired"]["QB2 - B0"], "model_minus_favourite": rr["paired"]["QB2 - market"]},
-        "2016-2021": confirm_window()}}
+                      "model_minus_baseline": rr["paired"]["QB2 - B0"], "model_minus_favourite": rr["paired"]["QB2 - market"]}}}
     save(out)
     for w, d in out["windows"].items():
         for k, m in d["models"].items():

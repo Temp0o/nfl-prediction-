@@ -72,7 +72,41 @@ def test_the_injury_record_survives_an_empty_machine_and_only_grows(tmp_path):
 
 def test_a_new_season_starts_without_a_record(tmp_path):
     cfg, d = dirs(tmp_path)
-    assert state.restore(cfg, d, 2027) == "nothing kept for this season yet" and state.save(cfg, d, 2027) == "no injury file to keep"
+    assert state.restore(cfg, d, 2027) == "nothing kept yet" and state.save(cfg, d, 2027) == "no injury file to keep"
+
+
+def test_the_record_carries_over_into_a_new_season_and_its_first_file_gets_times(tmp_path):
+    """On a machine that starts empty: the old record comes back without the new season's file, and rows of the first new file are first seen now, because we had looked and found none."""
+    import shutil
+    from nflpred.data import ledger
+    cfg, d = dirs(tmp_path)
+    head = "season,week,team,gsis_id,report_status\n"
+    put(d, csv=head + "2026,18,KC,1,Out\n")
+    state.save(cfg, d, 2026)
+    raw = d.raw_dir / "injuries" / "injuries_2027.csv"
+
+    shutil.rmtree(d.raw_dir)                                                                        # summer 2027: the source has no file yet
+    state.restore(cfg, d, 2027)
+    assert not raw.exists() and state.save(cfg, d, 2027, "2027-08-30T10:00:00Z") == "no injury file to keep"
+    shutil.rmtree(d.raw_dir)                                                                        # again: a stand-in is put there and taken away before the tables are built
+    state.restore(cfg, d, 2027)
+    assert raw.read_text() == head
+    state.save(cfg, d, 2027, "2027-09-06T10:00:00Z")
+    assert not raw.exists()
+
+    shutil.rmtree(d.raw_dir)                                                                        # September: the first file replaces the stand-in
+    state.restore(cfg, d, 2027)
+    old = raw.rename(raw.with_suffix(".old"))
+    raw.write_text(head + "2027,1,KC,1,Questionable\n")
+    raw.with_name("injuries_2027.csv.meta.json").write_text('{"fetch_kind": "refresh"}')
+    rows = ledger.diff_injuries(old, raw, "2027-09-08T21:00:00Z", "x")
+    assert [(x["first_seen_at"], x["row"]["report_status"]) for x in rows] == [("2027-09-08T21:00:00Z", "Questionable")]
+    with open(d.ledger_dir / state.LEDGER, "a") as fh:
+        fh.write(json.dumps(rows[0]) + "\n")
+    assert state.save(cfg, d, 2027) == "kept"
+    shutil.rmtree(d.raw_dir)
+    assert state.restore(cfg, d, 2027) == "restored" and (d.ledger_dir / state.LEDGER).read_text().startswith('{"n":1}\n') and "Questionable" in raw.read_text()
+    assert not list((state.folder(cfg) / "injuries").glob("*.absent.json"))
 
 
 # ------------------------------------------------------------------ extra sources
@@ -126,7 +160,7 @@ def test_stage_and_warnings_say_what_is_missing():
     g = {"home": "LAC", "away": "KC", "teams": {"home": {"quarterback": q, "injuries": {"known": True}}, "away": {"quarterback": q, "injuries": {"known": True}}}}
     assert forward.warnings(g) == []
     g["teams"]["away"] = {"quarterback": {**q, "started_last_game": False, "second_source": "Out"}, "injuries": {"known": False}}
-    assert forward.warnings(g) == ["KC: no injury report for this week yet", "KC: A B did not start the last game", "KC: another source lists A B as Out"]
+    assert forward.warnings(g) == ["KC: no injury report for this week yet", "KC: A B did not start the last game", "KC: ESPN lists A B as out"]
 
 
 def test_an_old_file_is_named():
@@ -156,7 +190,7 @@ def fake(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "load_data_cfg", lambda c: d)
     calls = []
 
-    def shell(step, args, root, steps, tries=1, wait=0.0):
+    def shell(step, args, root, steps, tries=1, wait=0.0, until=None):
         calls.append(step)
         steps.append({"step": step, "ok": step != fake_state["fail"], "seconds": 0.0})
         if step == "page":
@@ -207,6 +241,47 @@ def test_betting_lines_that_cannot_be_saved_do_not_stop_the_football_forecast(fa
     assert out["result"] == "ok" and out["saved_file"] and "page" in calls and any("betting lines" in n for n in out["notes"])
 
 
+def test_any_crash_is_reported_and_never_leaves_an_old_ok(fake, monkeypatch):
+    cfg, root, calls, st = fake
+    assert run.run(cfg, force=True)["result"] == "ok"
+
+    def broken(*a):
+        raise OSError("disk full")
+    monkeypatch.setattr(run, "gather", broken)
+    bad = run.run(cfg, force=True)
+    assert bad["result"] == "failed" and "disk full" in bad["message"] and json.loads((root / "site" / "status.json").read_text())["result"] == "failed"
+
+
+def test_a_command_that_hangs_is_stopped_and_a_late_run_starts_nothing_new(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setattr(run, "STEP_SECONDS", 0.5)
+    steps = []
+    with pytest.raises(run.StepFailed, match="without finishing"):
+        run.shell("slow", ["-c", "import time; time.sleep(30)"], tmp_path, steps)
+    with pytest.raises(run.StepFailed, match="already taken too long"):
+        run.shell("late", ["-c", "pass"], tmp_path, steps, tries=3, until=time.monotonic() - 1)
+    assert [x["ok"] for x in steps] == [False, False]
+
+
+KICKOFFS = """0 13:30 S|0 14:30 W|0 17:00 S|0 18:00 W|0 20:05 S|0 20:25 S|0 21:05 W|0 21:25 W|0 23:30 F|1 00:20 S|1 01:20 W|2 00:15 S|2 01:15 W|1 23:00 W|2 00:00 S|4 00:20 S|4 01:00 W|4 18:00 W|4 21:30 W|5 00:15 S|5 01:20 W
+5 18:00 W|5 20:00 W|5 21:30 W|6 00:00 S|6 01:15 W|6 21:30 W|6 22:00 W|0 01:00 W|0 01:20 W"""                       # every weekday (0 = Sunday) and UTC time used in 2025-2026; S summer time, W winter time, F February
+
+
+def test_a_run_is_scheduled_one_to_five_hours_before_every_kickoff_window():
+    import re
+    text = (load_config().paths.root / ".github" / "workflows" / "live.yml").read_text()
+    crons = [c.split() for c in re.findall(r'cron: "([^"]+)"', text)]
+
+    def has(field, v):
+        return field == "*" or any(int(a.split("-")[0]) <= v <= int(a.split("-")[-1]) for a in field.split(","))
+    for k in re.split(r"[|\n]", KICKOFFS):
+        d, t, part = k.split()
+        for month in {"S": (9, 10), "W": (11, 12, 1), "F": (2,)}[part]:
+            kick = int(d) * 1440 + int(t[:2]) * 60 + int(t[3:])
+            gaps = [(kick - (day * 1440 + int(c[1]) * 60 + int(c[0]))) % 10080 for c in crons for day in range(7) if has(c[3], month) and has(c[4], day)]
+            assert min(g for g in gaps if g >= 60) <= 300, (k, month)
+
+
 def test_the_ages_shown_are_from_the_last_good_run(fake):
     cfg, root, calls, st = fake
     good = run.run(cfg, force=True)
@@ -222,6 +297,8 @@ def test_an_unbelievable_forecast_is_never_written():
     for bad in ({"p_home_win": {"QB2": None}}, {"p_home_win": {"QB2": 0.999}}, {"margin_home": -6.0}, {"kickoff_utc": "2026-12-30T18:00:00Z"}):
         with pytest.raises(ValueError):
             forward.check({**body, "games": [{**g, **bad}]})
+    with pytest.raises(ValueError, match="already kicked off"):
+        forward.check(body, datetime(2027, 1, 3, 18, 0, 5, tzinfo=timezone.utc))                      # kickoff passed while the file was being made
     with pytest.raises(ValueError, match="twice"):
         forward.check({**body, "games": [g, g]})
 

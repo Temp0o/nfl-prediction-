@@ -205,6 +205,18 @@ def old_sources(found: list[dict], now: datetime) -> list[str]:
     return out
 
 
+ROSTER = {"RES": "reserve list, such as injured reserve", "INA": "inactive", "DEV": "practice squad", "CUT": "released", "PUP": "physically unable to perform list", "NWT": "not with the team"}
+
+
+OUT = ("Out", "Injured Reserve", "Doubtful")
+
+
+def backup(chart: pd.DataFrame, game_id: str, team: str, starter: str) -> str | None:
+    """The next quarterback on the team's newest depth chart after `starter`."""
+    r = chart[(chart["game_id"] == game_id) & (chart["team"] == team) & (chart["position_group"] == "QB") & (chart["gsis_id"] != starter) & chart["gsis_id"].notna()].sort_values("depth_rank")
+    return r["gsis_id"].iloc[0] if len(r) else None
+
+
 def warnings(game: dict) -> list[str]:
     """What a reader should know is missing or in doubt about this game's inputs."""
     out = []
@@ -218,8 +230,10 @@ def warnings(game: dict) -> list[str]:
             continue
         if not q["started_last_game"]:
             out.append(f"{game[side]}: {q['name']} did not start the last game")
-        if q.get("roster_status") not in (None, "ACT") or q.get("second_source") in ("Out", "Injured Reserve", "Doubtful"):
-            out.append(f"{game[side]}: another source lists {q['name']} as {q.get('second_source') or q.get('roster_status')}")
+        if q.get("roster_status") not in (None, "ACT"):
+            out.append(f"{game[side]}: {q['name']} is not on the active roster ({ROSTER.get(q['roster_status'], q['roster_status'])})")
+        if q.get("second_source") in OUT:
+            out.append(f"{game[side]}: ESPN lists {q['name']} as {q['second_source'].lower()}")
     return out
 
 
@@ -233,6 +247,10 @@ def differences(old: dict | None, new: dict) -> list[str]:
         if b is None:
             out.append(f"{tag}: first forecast")
             continue
+        if b.get("stage") != g.get("stage"):                                       # every game gets an early, a midweek and a final file, even when nothing else moved
+            out.append(f"{tag}: {g['stage']} forecast")
+        if b.get("warnings", []) != g.get("warnings", []):
+            out.append(f"{tag}: warnings")
         if b["kickoff_utc"] != g["kickoff_utc"]:
             out.append(f"{tag}: kickoff moved")
         for side in ("home", "away"):
@@ -260,9 +278,9 @@ def reasons(parts: pd.Series, p: float, neutral: bool) -> list[dict]:
     return [{"factor": k, "logit": round(v, 5), "points": round(100 * (p - 1.0 / (1.0 + np.exp(-(total - v)))), 2)} for k, v in c.items()]
 
 
-def check(body: dict) -> None:
-    """The file's own sanity, before it is written: it can never be corrected afterwards."""
-    made = pd.Timestamp(body["captured_at_utc"])
+def check(body: dict, now: datetime | None = None) -> None:
+    """The file's own sanity, before it is written: it can never be corrected afterwards. `now` is the moment of writing, a little after the capture began."""
+    made = max(pd.Timestamp(body["captured_at_utc"]), pd.Timestamp(now or body["captured_at_utc"]))
     if not body["games"]:
         raise ValueError("no game in the forecast")
     for g in body["games"]:
@@ -295,7 +313,7 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
     state = qb.starter_state(ctx).set_index(["game_id", "side"])
     mix = qb.expected_starter_mixture(ctx).set_index(["game_id", "side"])
     prob = mix["p1"]
-    chart_status = pg.depth_asof("final")[0]
+    chart_status, chart_rows = pg.depth_asof("final")
     chart = set(zip(*chart_status.loc[chart_status["availability"] == "available", ["game_id", "team"]].to_numpy().T))
     inj_status, inj_rows = pg.injuries_asof("final")
     players = pg.table("dim_player")
@@ -321,6 +339,10 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
             q, mine = row["teams"][side]["quarterback"], starts[(starts["team"] == t) & (starts["season"] == season)].sort_values("week")["qb_id"]
             if q["name"] and len(mine) and not q["started_last_game"]:                   # the chart and the last game disagree: show both cases
                 q["if_starts"] = [_if_starts(model, f.loc[[g]], ctx, side, float(mix.loc[(g, side), "e_value"]), who, names) for who in (state.loc[(g, side), "c1"], mine.iloc[-1])]
+            elif q["name"] and q["second_source"] in OUT:                                 # another source rules the expected starter out: show the next one on the chart too
+                nxt = backup(chart_rows, g, t, state.loc[(g, side), "c1"])
+                if nxt in names:
+                    q["if_starts"] = [_if_starts(model, f.loc[[g]], ctx, side, float(mix.loc[(g, side), "e_value"]), who, names) for who in (state.loc[(g, side), "c1"], nxt)]
         row["warnings"] = warnings(row)
         games.append(row)
     found = sources(dcfg, dg, pg.depth_asof("final")[1]) + list(extras.sources)
@@ -347,7 +369,7 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
     body["changes"] = differences(last[-1] if last else None, body)
     if only_if_changed and not body["changes"]:
         raise NothingToSave("unchanged", f"no new file: nothing has changed since {last[-1]['file']}")
-    check(body)
+    check(body, datetime.now(timezone.utc))
     path = folder / f"{season}_w{head['week']:02d}_{now:%Y%m%dT%H%M%SZ}.json"
     text = json.dumps(body, separators=(",", ":"), allow_nan=False) + "\n"
     with open(path, "x") as fh:

@@ -1,6 +1,6 @@
 # Round 7, corrections to the betting line: rules written before the run (2026-12-31)
 
-> **Not run on 2009-2021 (lead's decision, 2026-12-31, before any figure there was seen).** The screen on 1999-2008 picked no more winners than the line (-0.12 points), and repeating the choice inside 2006-2008 was worse than the line (+0.0013). It is therefore not declared in `config/phase3.toml`, and the guard refuses to run it. Kept as the record of a failed idea.
+> **Not run on 2009-2021 (lead's decision, 2026-12-31, before any figure there was seen).** The screen on 1999-2008 picked no more winners than the line (-0.12 points), and repeating the choice inside 2006-2008 was worse than the line (+0.0013). It is therefore not declared in `config/phase3.toml`, and the guard refuses to run it. The practice run read the lines of 2009-2021 directly, with invented results. Figures for and against: `ROUND7_2026-12-31.md`.
 
 Market-informed (it sees the closing line), registered as `R7_residual_2011_2021`. Runner: `experiments/phase3/round7/residual.py`. While this was written no forecast was compared with a result of 2009-2021: the runner blanks each game's own result from 2009 on, and it was only rehearsed with invented ones. Earlier results, 2009-2020 included, enter only as pregame history for later games (Elo, ratings, last season's margin). All seasons here have been used before, so whatever comes out is development evidence.
 

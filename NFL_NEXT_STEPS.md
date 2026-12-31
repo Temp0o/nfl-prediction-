@@ -23,11 +23,15 @@ Before each game it saves a home-win probability, a projected margin, the reason
 | A, football only | QB2 | nine facts, never betting odds | `qb2-80f92bb7045b`, frozen for 2026 |
 | A, older model | B0 | Elo rating and schedule facts | `mdl-af84bea4ab0af6973ade`, frozen for good |
 | B, market-informed | market-1 | the listed moneylines without the bookmaker's cut; the spread when there are none | `market-1` |
-| C, combined | `combined-1` (`nflpred/combined`): nine tenths betting line, one tenth football model | 66.2% on 2011-2021, against 66.1% for the line on the same 2,947 games: level, not shown to be better; not scored on 2022-2023 | third option on the site, added at the owner's request |
+| C, combined | Both combined | nine tenths betting line, one tenth football model; nothing fitted | `combined-1` |
+
+**The site lets the visitor choose** between the three (A, B or C). On the same 2,947 games of 2011-2021 they picked 65.5%, 66.1% and 66.2% of the winners: C is level with B, not shown to be better, and was not scored on 2022-2023. C was added on 2026-12-31 at the owner's request. Picks are grouped by how sure they are: 70% or more was right 80 times in 100 for C, 60 to 70% 63 times, below that 54 times.
+
+**Shown for information, not used by any of the three:** the National Weather Service forecast for kickoff (`nflpred/live/weather.py`), injuries other than the quarterback's, season figures with ranks, leading players, past meetings and every score since 1999 (`nflpred/ui/facts.py`).
 
 **QB2** is a regularized logistic regression on: Elo difference; margin-rating difference; value of the expected quarterback; how far that differs from the quarterbacks who earned the team's rating; rest; neutral field; playoffs; division game; dome. A ridge regression on the same facts gives the margin. Two live additions: the starter comes from the dated depth chart, and the home edge leans on recent seasons. "N1" is QB2 without both, "N1h" without the first; those are what past seasons can test.
 
-**Flow:** `nflpred/data` (free nflverse files, tables, the time each fact became known) → `nflpred/features` (only facts known 90 minutes before kickoff) → `nflpred/models` → `nflpred/ui/forward.py` (saves to `experiments/forward/`) and `nflpred/market/live.py` (saves to `experiments/forward_market/`) → `nflpred/ui/page.py` (`site/index.html`). `nflpred/live/run.py` runs all of it; `.github/workflows/live.yml` runs that on GitHub. `src/` is the original project, frozen. `nflpred/serving/` is an official ledger, switched off by the owner.
+**Flow:** `nflpred/data` (free nflverse files, tables, the time each fact became known) → `nflpred/features` (only facts known 90 minutes before kickoff) → `nflpred/models` → `nflpred/ui/forward.py` (saves to `experiments/forward/`), `nflpred/market/live.py` (saves to `experiments/forward_market/`) and `nflpred/combined/live.py` (saves to `experiments/forward_combined/`) → `nflpred/ui/page.py` (`site/index.html`). `nflpred/live/run.py` runs all of it; `.github/workflows/live.yml` runs that on GitHub. `src/` is the original project, frozen. `nflpred/serving/` is an official ledger, switched off by the owner.
 
 **Run it yourself**
 
@@ -78,7 +82,7 @@ Reports: `docs/research/RESULTS_N1_2016_2021_2026-12-31.md`, `ROUND6_2026-12-31.
 - **No public football-only model was found that beats the closing line.** Self-reported figures are mostly 64 to 65%.
 - **Weak spot:** games after a large quarterback change (59.5% of 163 games in 2022-2023).
 
-Tested and not used, 188 variants in total: form over 3 to 10 games, home and road splits, strong and weak opponents, head-to-head, coaching changes, travel, late-season weighting, third downs, red zone, pressure, special teams, success rate, close-game efficiency, expected points on top of margins, state-space ratings, turnover luck, injuries (two ways), recent seasons only, recalibration, averages, stacking, boosted trees, neural nets, market blends, weights learned from the closing spread, corrections of the line by situation.
+Tested and not used, 188 variants in total: form over 3 to 10 games, home and road splits, strong and weak opponents, head-to-head, coaching changes, travel, late-season weighting, third downs, red zone, pressure, special teams, success rate, close-game efficiency, expected points on top of margins, state-space ratings, turnover luck, injuries (two ways), recent seasons only, recalibration, averages, stacking, boosted trees, neural nets, market blends, weights learned from the closing spread, a correction of the line by that model. Looked at on 1999-2008 only: corrections of the line by situation.
 
 ---
 
@@ -125,7 +129,7 @@ Not worth more time on current evidence: weather, travel, coaching, head-to-head
 
 ## H. Prompt for the next session
 
-> Read `NFL_NEXT_STEPS.md` and `docs/FINAL_REPORT_2026-12-31.md` on branch `claude/serene-gauss-rviang`. First check that the live routine is healthy: the last runs of the "live" workflow, `site/status.json`, and that every finished game since week 17 has a forecast saved before its kickoff. Then report the forward record of the football-only model, B0 and the betting line with intervals, and say plainly that it is too small to judge if it is. Do not tune anything on 2009-2025. If the season is over, fit and commit the next season's model with `python -m nflpred ui fit`. Then propose the single most valuable next step from section F, write its rule down, and wait for my yes before scoring anything.
+> Read `NFL_NEXT_STEPS.md` and `docs/FINAL_REPORT_2026-12-31.md` on branch `claude/serene-gauss-rviang`. First check that the live routine is healthy: the last runs of the "live" workflow, `site/status.json`, and that every finished game since week 17 has a forecast saved before its kickoff. Then report the forward record of the football-only model, B0, the betting line and the combined option with intervals, and say plainly that it is too small to judge if it is. Do not tune anything on 2009-2025. If the season is over, fit and commit the next season's model with `python -m nflpred ui fit`. Then propose the single most valuable next step from section F, write its rule down, and wait for my yes before scoring anything.
 
 ---
 

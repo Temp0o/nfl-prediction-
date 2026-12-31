@@ -14,7 +14,7 @@ def test_phase3_config_loads_and_agrees_with_the_phase0_cutoff_rule():
     assert p3.final_minutes_before_kickoff == load_config().asof.final_minutes_before_kickoff == 90
     assert p3.live_first_season == 1999 and len(p3.hash()) == 12 and p3.hash() == load_phase3_config().hash()
     assert len(p3.family) == len(set(p3.family)) and p3.family[5].startswith("joint_dependence")      # the six comparisons of the approved plan stay first
-    assert p3.family[6:] == ("N1_vs_B0_2016_2021", "R6_football_2009_2021", "R6_market_2009_2021", "FINAL_2022_2023")                                                          # every later comparison is added at the end, before it is run
+    assert p3.family[6:] == ("N1_vs_B0_2016_2021", "R6_football_2009_2021", "R6_market_2009_2021", "FINAL_2022_2023", "R7_taught_2009_2021")                                                          # every later comparison is added at the end, before it is run
 
 
 def test_the_basis_registry_is_closed_and_matches_the_provenance_module():

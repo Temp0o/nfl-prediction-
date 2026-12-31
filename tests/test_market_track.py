@@ -35,7 +35,7 @@ def test_no_football_module_can_reach_the_market_track():
     for p in (ROOT / "nflpred").rglob("*.py"):
         rel = p.relative_to(ROOT / "nflpred").as_posix()
         if re.search(r"(from|import)\s+[\w.]*\bmarket\b", p.read_text()):
-            assert rel.startswith(("market/", "evaluation/")) or rel == "ui/page.py", rel
+            assert rel.startswith(("market/", "combined/", "evaluation/")) or rel == "ui/page.py", rel
 
 
 def test_saved_market_files_say_what_they_are():

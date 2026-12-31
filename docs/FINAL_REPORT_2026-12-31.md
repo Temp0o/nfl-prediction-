@@ -5,7 +5,7 @@ What was asked: the most accurate and reliable NFL prediction system reasonably 
 **In four lines**
 - The football-only model picks about **63 to 65 of 100 winners**. The betting line picks one or two more. 65% is about where the model stands, not something it has shown it beats.
 - On eight seasons that tested it and never tuned it, it beats the project's older baseline beyond luck (+2.2 points; pooled after both tests). The registered test on 2016-2021 confirmed the gain; 2022-2023 alone was too small to show it.
-- Twenty-five new ideas were tested. None helped beyond luck, so none was adopted, and there is no combined model.
+- Twenty-five new ideas were tested. None helped beyond luck, so none was adopted, and there is no combined model. *(Added later that day at the owner's request: a combined option, `combined-1`, shown as level with the betting line, not better. See `docs/OWNER_DECISIONS.md`.)*
 - The routine refreshes, forecasts, scores and publishes without a person. **It starts on a timer only after the owner makes this branch the default one.**
 
 ## 1. What was investigated

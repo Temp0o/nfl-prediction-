@@ -4,6 +4,8 @@ Kept current by the lead. Every item below blocks credible progress: without the
 
 **Update 2026-12-31.** The owner's mission of that day settled several items: **H1** and **B2** (2016-2021 opened, one registered test, passed), **D1** (2022-2023 used once), **G1** (the betting line is shown as its own forecast), **C3** (regular captures, by the GitHub routine). `docs/research/SEASON_POLICY_2026-12-31.md` says what each season may still be used for. **New and most urgent: make `claude/serene-gauss-rviang` the default branch**, or the routine's timer never starts. F1 does not affect the GitHub routine, which starts from an empty folder each time. Official issuance (C1) stays off.
 
+**Decision 2026-12-31 (evening), a combined forecast is published.** The round 6 rule said that no combined forecast would be offered unless it beat the betting line beyond luck; none did. The owner then asked: "I want you to update the website where there's 3 options of the different algorithms I can use. Yours, the one that's trained on the betting thing, and then both of those together." So `blend_10`, exactly as registered and tested (nine tenths line, one tenth football), is saved and shown as `combined-1`, with the statement that it is level with the line, not better. The round 6 results stay as they are, and it is not scored on 2022-2023.
+
 **Order that unblocks the most:** F1 (keeps the system usable), A (how a claim is judged), then B (confirm), then C (prospective 2027), then the rest.
 
 ## A. How any accuracy claim is judged (decide before anything is scored)

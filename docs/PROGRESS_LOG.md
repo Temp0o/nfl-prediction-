@@ -375,3 +375,10 @@ State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a
 - **Tests:** 1,153 passed, 1 failed (`test_final_cutoff_features_equal_v0_for_every_game`, only with the main folder's tables of 2026-12-23; passes on fresh data). `baseline verify` 28/28, ledger audit 0 errors.
 - The public site was opened and matches the committed files. No timed run observed yet: the default branch is still `main`.
 - Full report: `docs/FINAL_REPORT_2026-12-31.md`.
+
+## 2026-12-31, evening: three options on the site, more facts per game
+
+- The owner asked for a choice of three (football model, betting line, both combined), a fuller and clearer site, and as much information as possible.
+- `nflpred/combined`: the round 6 mix `blend_10`, unchanged, saved before kickoff in `experiments/forward_combined/`, one more step of the routine that cannot stop the others.
+- `nflpred/ui/facts.py`: every score since 1999, season figures with ranks, quarterback lines, leaders, stadium, coaches, rest. Shown only; not a forecast input. For a finished game only earlier games count.
+- The page groups picks as strong (70% or more), lean and toss-up, each with its tested hit rate on 2011-2021 (80, 63 and 54 right in 100 for the combined option).

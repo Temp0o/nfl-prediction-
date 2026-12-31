@@ -202,6 +202,10 @@ def _run(cfg: Config, dcfg, season: int, now: datetime, trigger: str, before: di
             step("market forecasts", ["-m", "nflpred.market.live", str(season)])
         except StepFailed:
             notes.append("the market-informed forecasts could not be updated")
+        try:                                                                   # last of the three: it only reads what the other two saved
+            step("combined forecasts", ["-m", "nflpred.combined.live", str(season)])
+        except StepFailed:
+            notes.append("the combined forecasts could not be updated")
         step("page", ["-m", "nflpred", "ui", "build"])
         step("check page", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_ui.py"])
         out |= {"result": "ok", "forecast": forecast_state}

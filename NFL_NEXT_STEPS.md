@@ -23,7 +23,7 @@ Before each game it saves a home-win probability, a projected margin, the reason
 | A, football only | QB2 | nine facts, never betting odds | `qb2-80f92bb7045b`, frozen for 2026 |
 | A, older model | B0 | Elo rating and schedule facts | `mdl-af84bea4ab0af6973ade`, frozen for good |
 | B, market-informed | market-1 | the listed moneylines without the bookmaker's cut; the spread when there are none | `market-1` |
-| C, combined | none | four blends were tested, none beat the plain line | not offered |
+| C, combined | `combined-1` (`nflpred/combined`): nine tenths betting line, one tenth football model | 66.2% on 2011-2021, against 66.1% for the line on the same 2,947 games: level, not shown to be better; not scored on 2022-2023 | third option on the site, added at the owner's request |
 
 **QB2** is a regularized logistic regression on: Elo difference; margin-rating difference; value of the expected quarterback; how far that differs from the quarterbacks who earned the team's rating; rest; neutral field; playoffs; division game; dome. A ridge regression on the same facts gives the margin. Two live additions: the starter comes from the dated depth chart, and the home edge leans on recent seasons. "N1" is QB2 without both, "N1h" without the first; those are what past seasons can test.
 

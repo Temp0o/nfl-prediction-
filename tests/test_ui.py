@@ -165,6 +165,41 @@ def test_the_betting_line_is_shown_beside_the_pick_and_never_changes_it():
     assert {k: v for k, v in a.items() if k != "line"} == {k: v for k, v in b.items() if k != "line"}
 
 
+def mixed(p=0.45, at="2026-12-31T11:00:00+00:00", kick="2027-01-01T01:15:00Z"):
+    return {"captured_at_utc": at, "season": 2026, "week": 17, "file": "c", "games": [{"game_id": "2026_17_BAL_CIN", "kickoff_utc": kick, "p_home_win": p}]}
+
+
+def test_the_combined_forecast_is_read_from_its_own_file_and_never_made_up():
+    caps, args = [cap("2026-12-30T10:00:00+00:00", [game()], "a")], ({}, {"2026_17_BAL_CIN": {"home": 3, "away": 10}}, {}, NOW)
+    w = page.payload(load_config(), caps, *args, [], [mixed()])["weeks"][0]
+    assert w["games"][0]["both"]["p_home_win"] == 0.45 and w["games"][0]["line"] is None
+    assert w["tally"]["combined"]["correct"] == 1 and w["tally"]["QB2"]["correct"] == 0 and w["tally"]["market"]["games"] == 0
+    assert page.payload(load_config(), caps, *args, [], [mixed(at="2027-01-01T01:15:00+00:00")])["weeks"][0]["games"][0]["both"] is None            # saved after kickoff
+
+
+def test_the_three_options_are_compared_on_the_same_past_games_as_the_report():
+    o, r = page.options(ROOT), json.loads((ROOT / "experiments" / "phase3" / "round6" / "round6_market.json").read_text())["models"]
+    for name, k in (("line", "market"), ("both", "blend_10")):
+        assert o[name]["games"] == r[k]["games"] == o["games"] == 2947 and abs(o[name]["accuracy"] - r[k]["accuracy"]) < 1e-4 and abs(o[name]["logloss"] - r[k]["logloss"]) < 1e-4
+        assert all(abs(a - b) < 0.001 for a, b in zip(o[name]["ci95"], r[k]["ci95"]))
+    for name in ("football", "line", "both"):
+        assert sum(b["games"] for b in o[name]["bands"]) == 2947 and sum(b["correct"] for b in o[name]["bands"]) == o[name]["correct"]
+    assert o["seasons"] == [2011, 2021] and o["agree"]["games"] + o["disagree"]["games"] == 2947
+
+
+def test_the_page_offers_the_saved_files_of_all_three_options():
+    from nflpred.combined import live as C
+    from nflpred.market import live as M
+    d, cfg = shown(), load_config()
+    folder = C.record_dir(cfg)
+    line, both = M.of_record(M.load(M.record_dir(cfg))), C.of_record(C.load(folder)) if folder.exists() else {}
+    for g in d["weeks"][-1]["games"]:
+        if g.get("line"):
+            assert g["line"]["p_home_win"] == line[g["game_id"]]["p_home_win"]
+        if g.get("both"):
+            assert g["both"]["p_home_win"] == both[g["game_id"]]["p_home_win"]
+
+
 def test_the_next_quarterback_on_the_chart_is_found():
     chart = pd.DataFrame({"game_id": "g", "team": ["A", "A", "A", "A", "B"], "position_group": ["QB", "QB", "QB", "WR", "QB"], "gsis_id": ["q3", "q1", "q2", "w", "x"], "depth_rank": [3, 1, 2, 1, 1]})
     assert forward.backup(chart, "g", "A", "q1") == "q2" and forward.backup(chart, "g", "B", "x") is None

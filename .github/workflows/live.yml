@@ -58,11 +58,11 @@ jobs:
         run: |
           git config user.name "nfl-prediction-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p experiments/forward_market && git add -- experiments/forward experiments/forward_market experiments/live site
+          mkdir -p experiments/forward_market experiments/forward_combined && git add -- experiments/forward experiments/forward_market experiments/forward_combined experiments/live site
           if ! git diff --quiet; then echo "::warning::files outside the saved folders changed and were not committed"; git status --short; fi
           git diff --cached --quiet && { echo "nothing to save"; exit 0; }
           only_new() {                   # a saved forecast may be added, never changed or removed
-            if git diff --name-status "$@" -- experiments/forward experiments/forward_market | grep -v '^A'; then echo "::error::an existing forecast file would be changed; refusing"; exit 1; fi; }
+            if git diff --name-status "$@" -- experiments/forward experiments/forward_market experiments/forward_combined | grep -v '^A'; then echo "::error::an existing forecast file would be changed; refusing"; exit 1; fi; }
           only_new --cached
           git commit -q -m "Live: $(python -c 'import json; s=json.load(open("site/status.json")); print(s["result"], "-", s.get("saved_file") or s.get("forecast") or s.get("failed_step"))')"
           for i in 1 2 3 4 5; do

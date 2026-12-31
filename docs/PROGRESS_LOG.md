@@ -307,6 +307,7 @@ State on 2026-12-30. All work is on `claude/serene-gauss-rviang`; `main` (`4388a
 - **Spent:** the one 2024-2025 report (D6); the gate is closed again. **Untouched by B0, C1, N1 and QB2:** 2016-2023.
 - **Tried and not adopted after the freeze:** a corrected starter chance (`docs/research/PREREG_STARTER_CHANCE_2026-12-30.md`).
 - **Reviews:** two independent ones on `abfff52`, both finished; findings and fixes at the end of the results document. The fixes were not reviewed again.
+- **Tests (2026-12-31, commit `922267a`):** 1,102 passed, 2 failed in the main folder; both failures come from its out-of-date data and pass on a fresh download. `baseline verify` 28/28; ledger audit 0 errors, ledgers unchanged.
 - **Main data folder:** still in the state described under F1 of the owner decisions, so two data tests fail there and saving a forecast from it is refused. A fresh
   download works.
 - **Next, by value:** `NFL_NEXT_STEPS.md` section G.

@@ -2,7 +2,7 @@
 
 Written 2026-12-30 for an AI advisor (ChatGPT) that has not seen the work. Repository: https://github.com/Temp0o/nfl-prediction-, branch `claude/serene-gauss-rviang` (`main` is the old version and has been left alone).
 
-**The short version.** The system picks about 66% of NFL winners in honest backtests. The betting favorite picks about 67%. On the development seasons the newest model (QB2) gives better *probabilities* than the frozen baseline (B0), partly because it was chosen on those seasons; it does not pick measurably more winners. No unseen sample has been scored. Of 38 new ideas tried in this session, one was kept, and even that one is not statistically proven.
+**The short version.** The system picks about 66% of NFL winners in honest backtests. The betting favorite picks about 67%. On the development seasons the newest model (QB2) gives better *probabilities* than the frozen baseline (B0), partly because it was chosen on those seasons; it does not pick measurably more winners: on the same 1,866 games the original project's Elo model had 66.4%, B0 65.9% and the new model 66.1%, all within luck of each other. No unseen sample has been scored. Of 38 new ideas tried in this session, one was kept, and even that one is not statistically proven.
 
 ---
 
@@ -93,6 +93,8 @@ Run once after the model was fixed. The original project had already looked at t
 | **QB2** | **67.0% (62.9-70.8)** | 69.8% | 64.1% | **0.6230** | **0.2167** |
 | Betting favorite (567) | 68.4% (64.4-72.2) | 70.8% | 66.1% | 0.5978 | 0.2058 |
 
+The 2025 half ran without usable injury reports (the source has no dates for them), so the model did not know when a listed starter was out.
+
 QB2 minus B0: log loss -0.0056 (-0.0169 to +0.0054), accuracy +1.4 points (-0.8 to +3.5). QB2 minus market: log loss +0.0253 (+0.0119 to +0.0389), so the market's probabilities are clearly better.
 
 ### C4. Not scored
@@ -134,22 +136,22 @@ QB2 minus B0: log loss -0.0056 (-0.0169 to +0.0054), accuracy +1.4 points (-0.8 
 
 ## F. Best opportunities for improvement
 
-Ranked by likely effect on accuracy. Effects are the author's estimates unless a number is cited. For scale: on 2009-2015 the market leads B0 by 0.014 log loss and 0.8 points of accuracy; on 2024-2025 it leads QB2 by 0.025 and 1.4 points.
+Ranked by likely effect on accuracy, then by confidence, difficulty and data. Effects are the author's estimates unless a number is cited. For scale: on 2009-2015 the market leads B0 by 0.014 log loss and 0.8 points of accuracy; on 2024-2025 it leads QB2 by 0.025 and 1.4 points.
 
-| # | improvement | effect on accuracy | helps confidence? | difficulty | data available? |
+| # | improvement | effect on accuracy | confidence that it will help | difficulty | data available? |
 |---|---|---|---|---|---|
-| 1 | **A second, clearly separate model that blends in the betting line.** The only step with strong evidence of a gain: the line leads by 0.008 (2009-2015) and 0.025 (2024-2025) log loss | +0.5 to +1.5 points, never above the line by much | yes, strongly | easy | yes, free. **Needs the owner's permission** and must be labeled as not independent |
-| 2 | **Correct the starter chance** when chart and last game disagree (90% down to about 65-70%), and raise it when they agree. First attempt: right direction, not proven on 47 cases | small overall; several points of probability in about one team-game in ten | yes, in those games | easy (code exists: `experiments/qb2/qb_chance.py`) | yes, 2025 on; needs more weeks |
-| 3 | **Better quarterback availability:** weekly roster status (injured reserve, released), practice reports saved several times a week, inactives list 90 minutes before kickoff | at most about 0.002 log loss (the "real starter known" ceiling) | yes | medium | live yes; history without time stamps |
-| 4 | **Resting starters and motivation** in weeks 17-18, from standings (seed locked, eliminated) | small overall, large in a few games | yes, late season | medium | yes, computable for every season; not tested yet |
-| 5 | **Player-level value beyond the quarterback:** snap-weighted absences with position values, offensive line and pass rush together. A simple version gave -0.0011 and failed | up to 0.002 | a little | hard | snaps from 2012, injuries 2010-2024 |
-| 6 | **Garbage-time-weighted, opponent-adjusted efficiency** instead of raw EPA (weights fixed from outside, not tuned here) | 0 to 0.002 | a little | medium | play-by-play from 1999 |
-| 7 | **Form over the last 10 games** (`form10`): the runner-up of round 4 | 0 to 0.001 on top of the new model | a little | done; needs a fresh sample to judge | yes |
-| 8 | **Early-season priors:** roster and coach continuity, new starter's history, last season's luck | weeks 1-4 only | yes, early | medium | mostly |
-| 9 | **Rookie and new quarterbacks:** a starting value by draft position instead of one value for all | small, about 5% of games | yes, in those games | easy | yes |
-| 10 | **Home advantage that changes over time,** estimated directly instead of refitting the intercept | near 0 on old seasons; protects against drift (home teams won 52% in 2026) | yes | easy | yes |
-| 11 | **Totals model and projected scores:** finish the test of the existing model | none on winners | adds a useful output | medium | yes; needs 2016-2021 opened |
-| 12 | **Same-period comparison with other systems** (PredictionTracker 2009-2015 archive) | none directly; shows how much is left to gain | no | easy | web access to thepredictiontracker.com needed |
+| 1 | **A second, clearly separate model that blends in the betting line.** The only step with strong evidence of a gain: the line leads by 0.008 (2009-2015) and 0.025 (2024-2025) log loss | +0.5 to +1.5 points, never above the line by much | **High:** the line beat every version in every window tested | easy | yes, free. **Needs the owner's permission** and must be labeled as not independent |
+| 2 | **Correct the starter chance** when chart and last game disagree (90% down to about 65-70%), and raise it when they agree. First attempt: right direction, not proven on 47 cases | small overall; several points of probability in about one team-game in ten | **Medium-high** for the starter forecast (right direction in 2025 and 2026, not yet proven); **low** for more winners | easy (code exists: `experiments/qb2/qb_chance.py`) | yes, 2025 on; needs more weeks |
+| 3 | **Better quarterback availability:** weekly roster status (injured reserve, released), practice reports saved several times a week, inactives list 90 minutes before kickoff | at most about 0.002 log loss (the "real starter known" ceiling) | **Medium:** 8 of 18 recent misses involved a quarterback absence, but even a perfect starter list gained little in the tests | medium | live yes; history without time stamps |
+| 4 | **Resting starters and motivation** in weeks 17-18, from standings (seed locked, eliminated) | small overall, large in a few games | **Medium-low:** plausible and well known, untested here; bookmakers move lines a lot for it | medium | yes, computable for every season; not tested yet |
+| 5 | **Player-level value beyond the quarterback:** snap-weighted absences with position values, offensive line and pass rush together. A simple version gave -0.0011 and failed | up to 0.002 | **Low:** the simple version failed its test; the published value of single players other than quarterbacks is small | hard | snaps from 2012, injuries 2010-2024 |
+| 6 | **Garbage-time-weighted, opponent-adjusted efficiency** instead of raw EPA (weights fixed from outside, not tuned here) | 0 to 0.002 | **Low-medium:** raw EPA added nothing over points; a cleaner version might add a little | medium | play-by-play from 1999 |
+| 7 | **Form over the last 10 games** (`form10`): the runner-up of round 4 | 0 to 0.001 on top of the new model | **Low:** better in only 4 of 7 seasons, and nothing on top of N1 | done; needs a fresh sample to judge | yes |
+| 8 | **Early-season priors:** roster and coach continuity, new starter's history, last season's luck | weeks 1-4 only | **Low-medium:** early ratings rest on last season, but the size of the problem was not measured here and the season carry-over already covers part of it | medium | mostly |
+| 9 | **Rookie and new quarterbacks:** a starting value by draft position instead of one value for all | small, about 5% of games | **Low-medium:** the current single starting value is clearly crude, but few games are affected | easy | yes |
+| 10 | **Home advantage that changes over time,** estimated directly instead of refitting the intercept | near 0 on old seasons; protects against drift (home teams won 52% in 2026) | **High** that it protects against drift; **low** that it adds winners | easy | yes |
+| 11 | **Totals model and projected scores:** finish the test of the existing model | none on winners | **None** for winners: it is an extra output | medium | yes; needs 2016-2021 opened |
+| 12 | **Same-period comparison with other systems** (PredictionTracker 2009-2015 archive) | none directly; shows how much is left to gain | **None** directly: a yardstick only | easy | web access to thepredictiontracker.com needed |
 
 Low value on current evidence: weather (for winners), travel, coaching, head-to-head, neural networks, larger tree models.
 
@@ -167,7 +169,7 @@ Low value on current evidence: weather (for winners), travel, coaching, head-to-
 
 ---
 
-## H. Continuation instructions
+## H. Instructions for ChatGPT
 
 “ChatGPT: You are now acting as an independent NFL prediction system research advisor. Review this entire handoff document carefully. Evaluate the algorithm’s current state, its actual performance, its methodology, and the remaining opportunities for improvement.
 

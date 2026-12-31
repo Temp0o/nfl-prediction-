@@ -1,0 +1,5125 @@
+{
+ "schema": 2,
+ "captured_at_utc": "2026-12-31T00:58:30+00:00",
+ "season": 2026,
+ "week": 17,
+ "status": "informational: saved before kickoff, not official, not in the ledger",
+ "models": {
+  "QB2": "qb2-80f92bb7045b",
+  "B0": "mdl-af84bea4ab0af6973ade"
+ },
+ "margin_sd": 13.41,
+ "last_result_utc": "2026-12-29T01:15:00Z",
+ "code_commit": "1a9661ab7177fee75b9beec5119f1f508991dd15",
+ "code_changed_since_commit": false,
+ "code_sha256": "6a7928d0fa7f3581305425f3f7fd887f4a247ce32520371743e509601b29ef3a",
+ "data_sha256": {
+  "dim_game": "82035a027081c3e0a5dcfcee820669cc001ef293349d249f91519c713757d8bf",
+  "team_game": "c92f05649f3bdbf44bac121d514c1a22e530f80b7949b3d2dc644156097b5618",
+  "qb_game": "31dd55b2139663e341143195fb10ae3efe81615e70a493bde91ea8ce349394fd",
+  "depth_chart": "8633bc652be74c9edb8978f0e3aee5fd829f4e7684c8aeb80b7e05c5b8bbe429",
+  "injury_report": "02c7eb28a4e2eac553656e80654740f4b1990bf44cb2d33feb6ba6192ffd19c9"
+ },
+ "games": [
+  {
+   "game_id": "2026_17_BAL_CIN",
+   "kickoff_utc": "2027-01-01T01:15:00Z",
+   "home": "CIN",
+   "away": "BAL",
+   "stadium": "Paycor Stadium",
+   "neutral_site": false,
+   "division_game": true,
+   "p_home_win": {
+    "QB2": 0.737594,
+    "B0": 0.717576
+   },
+   "margin_home": 7.803,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": 0.46873,
+     "points": 10.0
+    },
+    {
+     "factor": "Quarterback",
+     "logit": 0.3515,
+     "points": 7.34
+    },
+    {
+     "factor": "Rest",
+     "logit": 0.01978,
+     "points": 0.38
+    },
+    {
+     "factor": "Setting",
+     "logit": -0.05862,
+     "points": -1.12
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 5.16
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": 1.0,
+   "inputs": {
+    "elo_diff": 184.2818126569307,
+    "rest_diff": 1.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 1.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": 5.031247955945103,
+    "qb_exp_value_diff": 1.297511245914584,
+    "qb_change_diff": 0.7929607115915263
+   },
+   "teams": {
+    "home": {
+     "team": "CIN",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "IND",
+       "home": false,
+       "for": 41,
+       "against": 23
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "CAR",
+       "home": false,
+       "for": 20,
+       "against": 45
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "KC",
+       "home": true,
+       "for": 30,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "CLE",
+       "home": false,
+       "for": 10,
+       "against": 27
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "NO",
+       "home": true,
+       "for": 19,
+       "against": 9
+      }
+     ],
+     "quarterback": {
+      "name": "Joe Burrow",
+      "chance_to_start": 0.967,
+      "source": "depth chart",
+      "injury_status": "listed_ok",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Joe Burrow"
+     },
+     "injuries": {
+      "known": true,
+      "final_status": false,
+      "listed": 11,
+      "players": [
+       {
+        "name": "Cedric Johnson",
+        "position": "DL",
+        "status": "Did not practice",
+        "injury": "Shoulder"
+       },
+       {
+        "name": "Dalton Risner",
+        "position": "OL",
+        "status": "Did not practice",
+        "injury": "Illness"
+       },
+       {
+        "name": "Daxton Hill",
+        "position": "DB",
+        "status": "Did not practice",
+        "injury": "Concussion"
+       },
+       {
+        "name": "Jonathan Allen",
+        "position": "DL",
+        "status": "Did not practice",
+        "injury": "Not injury related - resting player"
+       },
+       {
+        "name": "Shemar Stewart",
+        "position": "DL",
+        "status": "Did not practice",
+        "injury": "Knee"
+       },
+       {
+        "name": "Swayze Bozeman",
+        "position": "LB",
+        "status": "Did not practice",
+        "injury": "Neck"
+       }
+      ]
+     }
+    },
+    "away": {
+     "team": "BAL",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "CLE",
+       "home": true,
+       "for": 23,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "PIT",
+       "home": false,
+       "for": 13,
+       "against": 13
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "TB",
+       "home": true,
+       "for": 32,
+       "against": 33
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "HOU",
+       "home": false,
+       "for": 23,
+       "against": 26
+      },
+      {
+       "season": 2026,
+       "week": 11,
+       "opponent": "CAR",
+       "home": false,
+       "for": 33,
+       "against": 35
+      }
+     ],
+     "quarterback": {
+      "name": "Jacoby Brissett",
+      "chance_to_start": 0.938,
+      "source": "depth chart",
+      "injury_status": "not_listed",
+      "starts_this_season": 6,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Jacoby Brissett"
+     },
+     "injuries": {
+      "known": true,
+      "final_status": false,
+      "listed": 14,
+      "players": [
+       {
+        "name": "Jaylinn Hawkins",
+        "position": "DB",
+        "status": "Did not practice",
+        "injury": "Back"
+       },
+       {
+        "name": "Kyle Hamilton",
+        "position": "DB",
+        "status": "Did not practice",
+        "injury": "Groin"
+       },
+       {
+        "name": "Marlon Humphrey",
+        "position": "DB",
+        "status": "Did not practice",
+        "injury": "Stinger"
+       },
+       {
+        "name": "Ronnie Stanley",
+        "position": "OL",
+        "status": "Did not practice",
+        "injury": "Ankle"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_WAS_JAX",
+   "kickoff_utc": "2027-01-02T21:30:00Z",
+   "home": "JAX",
+   "away": "WAS",
+   "stadium": "EverBank Stadium",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.758632,
+    "B0": 0.765081
+   },
+   "margin_home": 9.328,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": 0.88594,
+     "points": 19.42
+    },
+    {
+     "factor": "Quarterback",
+     "logit": -0.01653,
+     "points": -0.3
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.02159,
+     "points": -0.39
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.04527,
+     "points": 0.84
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 4.91
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": -1.0,
+   "inputs": {
+    "elo_diff": 221.06637602612705,
+    "rest_diff": -1.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": 10.565301468832903,
+    "qb_exp_value_diff": 0.05803216981967191,
+    "qb_change_diff": -0.04930226559565032
+   },
+   "teams": {
+    "home": {
+     "team": "JAX",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "DAL",
+       "home": false,
+       "for": 30,
+       "against": 24
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "HOU",
+       "home": false,
+       "for": 16,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "PIT",
+       "home": true,
+       "for": 27,
+       "against": 9
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "CHI",
+       "home": false,
+       "for": 9,
+       "against": 27
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "TEN",
+       "home": true,
+       "for": 37,
+       "against": 20
+      }
+     ],
+     "quarterback": {
+      "name": "Trevor Lawrence",
+      "chance_to_start": 0.938,
+      "source": "depth chart",
+      "injury_status": "not_listed",
+      "starts_this_season": 14,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Trevor Lawrence"
+     },
+     "injuries": {
+      "known": true,
+      "final_status": false,
+      "listed": 12,
+      "players": [
+       {
+        "name": "Brian Thomas Jr.",
+        "position": "WR",
+        "status": "Did not practice",
+        "injury": "Hamstring"
+       },
+       {
+        "name": "Jessie Bates",
+        "position": "DB",
+        "status": "Did not practice",
+        "injury": "Concussion"
+       },
+       {
+        "name": "Wyatt Milum",
+        "position": "OL",
+        "status": "Did not practice",
+        "injury": "Ankle"
+       }
+      ]
+     }
+    },
+    "away": {
+     "team": "WAS",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "MIN",
+       "home": false,
+       "for": 17,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "ATL",
+       "home": true,
+       "for": 21,
+       "against": 22
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "HOU",
+       "home": true,
+       "for": 22,
+       "against": 19
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "TEN",
+       "home": false,
+       "for": 20,
+       "against": 27
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "ARI",
+       "home": false,
+       "for": 27,
+       "against": 17
+      }
+     ],
+     "quarterback": {
+      "name": "Jayden Daniels",
+      "chance_to_start": 0.967,
+      "source": "depth chart",
+      "injury_status": "listed_ok",
+      "starts_this_season": 13,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Jayden Daniels"
+     },
+     "injuries": {
+      "known": true,
+      "final_status": false,
+      "listed": 15,
+      "players": [
+       {
+        "name": "Charles Omenihu",
+        "position": "DL",
+        "status": "Did not practice",
+        "injury": "Calf"
+       },
+       {
+        "name": "Percy Butler",
+        "position": "DB",
+        "status": "Did not practice",
+        "injury": "Hamstring"
+       },
+       {
+        "name": "Quan Martin",
+        "position": "DB",
+        "status": "Did not practice",
+        "injury": "Groin"
+       },
+       {
+        "name": "Stefon Diggs",
+        "position": "WR",
+        "status": "Did not practice",
+        "injury": "Illness"
+       },
+       {
+        "name": "Treylon Burks",
+        "position": "WR",
+        "status": "Did not practice",
+        "injury": "Quadricep"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_KC_LAC",
+   "kickoff_utc": "2027-01-03T01:00:00Z",
+   "home": "LAC",
+   "away": "KC",
+   "stadium": "SoFi Stadium",
+   "neutral_site": false,
+   "division_game": true,
+   "p_home_win": {
+    "QB2": 0.260758,
+    "B0": 0.273558
+   },
+   "margin_home": -7.257,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -1.10664,
+     "points": -25.54
+    },
+    {
+     "factor": "Quarterback",
+     "logit": -0.096,
+     "points": -1.89
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.0009,
+     "points": -0.02
+    },
+    {
+     "factor": "Setting",
+     "logit": -0.0906,
+     "points": -1.78
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 4.56
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": 0.0,
+   "inputs": {
+    "elo_diff": -167.40242813198392,
+    "rest_diff": 0.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 1.0,
+    "indoor_prior": 1.0,
+    "score_margin_edge": -7.561229147856952,
+    "qb_exp_value_diff": -0.8736749685987968,
+    "qb_change_diff": -0.008372670122112957
+   },
+   "teams": {
+    "home": {
+     "team": "LAC",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "MIA",
+       "home": false,
+       "for": 22,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "SF",
+       "home": true,
+       "for": 21,
+       "against": 31
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "LV",
+       "home": false,
+       "for": 41,
+       "against": 18
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "TB",
+       "home": false,
+       "for": 12,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "NE",
+       "home": true,
+       "for": 10,
+       "against": 35
+      }
+     ],
+     "quarterback": {
+      "name": "Justin Herbert",
+      "chance_to_start": 0.938,
+      "source": "depth chart",
+      "injury_status": "not_listed",
+      "starts_this_season": 14,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Justin Herbert"
+     },
+     "injuries": {
+      "known": true,
+      "final_status": false,
+      "listed": 5,
+      "players": [
+       {
+        "name": "Daiyan Henley",
+        "position": "LB",
+        "status": "Did not practice",
+        "injury": "Knee"
+       },
+       {
+        "name": "Teair Tart",
+        "position": "DL",
+        "status": "Did not practice",
+        "injury": "Hamstring"
+       }
+      ]
+     }
+    },
+    "away": {
+     "team": "KC",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "SF",
+       "home": true,
+       "for": 20,
+       "against": 9
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "NE",
+       "home": true,
+       "for": 20,
+       "against": 23
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "CIN",
+       "home": false,
+       "for": 20,
+       "against": 30
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "LA",
+       "home": false,
+       "for": 17,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "BUF",
+       "home": false,
+       "for": 10,
+       "against": 13
+      }
+     ],
+     "quarterback": {
+      "name": "Patrick Mahomes",
+      "chance_to_start": 0.967,
+      "source": "depth chart",
+      "injury_status": "listed_ok",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Patrick Mahomes"
+     },
+     "injuries": {
+      "known": true,
+      "final_status": false,
+      "listed": 13,
+      "players": [
+       {
+        "name": "Felix Anudike-Uzomah",
+        "position": "DL",
+        "status": "Did not practice",
+        "injury": "Elbow"
+       },
+       {
+        "name": "Jadon Canady",
+        "position": "DB",
+        "status": "Did not practice",
+        "injury": "Shoulder"
+       },
+       {
+        "name": "Justin Fields",
+        "position": "QB",
+        "status": "Did not practice",
+        "injury": "Not injury related - personal matter"
+       },
+       {
+        "name": "Xavier Worthy",
+        "position": "WR",
+        "status": "Did not practice",
+        "injury": "Shoulder"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_BUF_MIA",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "MIA",
+   "away": "BUF",
+   "stadium": "Hard Rock Stadium",
+   "neutral_site": false,
+   "division_game": true,
+   "p_home_win": {
+    "QB2": 0.107717,
+    "B0": 0.101433
+   },
+   "margin_home": -15.122,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -1.94984,
+     "points": -35.13
+    },
+    {
+     "factor": "Quarterback",
+     "logit": -0.31565,
+     "points": -3.43
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.04227,
+     "points": -0.41
+    },
+    {
+     "factor": "Setting",
+     "logit": -0.05862,
+     "points": -0.58
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 2.19
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": -2.0,
+   "inputs": {
+    "elo_diff": -393.1646514359636,
+    "rest_diff": -2.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 1.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": -12.836768429938203,
+    "qb_exp_value_diff": -1.9277107849695305,
+    "qb_change_diff": -0.4056229135386492
+   },
+   "teams": {
+    "home": {
+     "team": "MIA",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "LAC",
+       "home": true,
+       "for": 20,
+       "against": 22
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "GB",
+       "home": false,
+       "for": 7,
+       "against": 28
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "CHI",
+       "home": true,
+       "for": 23,
+       "against": 29
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "DEN",
+       "home": false,
+       "for": 10,
+       "against": 41
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "NYJ",
+       "home": true,
+       "for": 12,
+       "against": 23
+      }
+     ],
+     "quarterback": {
+      "name": "Kyle McCord",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 5,
+      "team_games": 15,
+      "started_last_game": false,
+      "last_starter": "Malik Willis",
+      "if_starts": [
+       {
+        "name": "Kyle McCord",
+        "p_home_win": 0.1064
+       },
+       {
+        "name": "Malik Willis",
+        "p_home_win": 0.1305
+       }
+      ]
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "BUF",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "DEN",
+       "home": false,
+       "for": 24,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "CHI",
+       "home": true,
+       "for": 34,
+       "against": 28
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "GB",
+       "home": false,
+       "for": 40,
+       "against": 37
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "NE",
+       "home": false,
+       "for": 24,
+       "against": 26
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "KC",
+       "home": true,
+       "for": 13,
+       "against": 10
+      }
+     ],
+     "quarterback": {
+      "name": "Josh Allen",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Josh Allen"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_IND_CLE",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "CLE",
+   "away": "IND",
+   "stadium": "Huntington Bank Field",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.633571,
+    "B0": 0.687757
+   },
+   "margin_home": 4.149,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": 0.25605,
+     "points": 6.12
+    },
+    {
+     "factor": "Quarterback",
+     "logit": 0.01573,
+     "points": 0.37
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.02159,
+     "points": -0.5
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.04527,
+     "points": 1.06
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 6.02
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": -1.0,
+   "inputs": {
+    "elo_diff": 147.03779494004812,
+    "rest_diff": -1.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": 2.9318643842807566,
+    "qb_exp_value_diff": 0.22663103691314146,
+    "qb_change_diff": 0.004428753916456363
+   },
+   "teams": {
+    "home": {
+     "team": "CLE",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "BAL",
+       "home": false,
+       "for": 20,
+       "against": 23
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "NYG",
+       "home": false,
+       "for": 13,
+       "against": 21
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "ATL",
+       "home": true,
+       "for": 27,
+       "against": 13
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "CIN",
+       "home": true,
+       "for": 27,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "LV",
+       "home": true,
+       "for": 13,
+       "against": 16
+      }
+     ],
+     "quarterback": {
+      "name": "Shedeur Sanders",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 5,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Shedeur Sanders"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "IND",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "CIN",
+       "home": true,
+       "for": 23,
+       "against": 41
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "TEN",
+       "home": false,
+       "for": 14,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "PHI",
+       "home": false,
+       "for": 27,
+       "against": 0
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "NYG",
+       "home": true,
+       "for": 30,
+       "against": 34
+      },
+      {
+       "season": 2026,
+       "week": 11,
+       "opponent": "HOU",
+       "home": false,
+       "for": 3,
+       "against": 26
+      }
+     ],
+     "quarterback": {
+      "name": "Anthony Richardson",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 4,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Anthony Richardson"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_LA_TB",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "TB",
+   "away": "LA",
+   "stadium": "Raymond James Stadium",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.405784,
+    "B0": 0.392929
+   },
+   "margin_home": -2.506,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -0.61739,
+     "points": -15.29
+    },
+    {
+     "factor": "Quarterback",
+     "logit": -0.01914,
+     "points": -0.46
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.04227,
+     "points": -1.02
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.04527,
+     "points": 1.09
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 5.91
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": -2.0,
+   "inputs": {
+    "elo_diff": -80.78641707904785,
+    "rest_diff": -2.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": -2.768422593256327,
+    "qb_exp_value_diff": -0.752298315735473,
+    "qb_change_diff": 0.21365883431657356
+   },
+   "teams": {
+    "home": {
+     "team": "TB",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "ATL",
+       "home": false,
+       "for": 26,
+       "against": 9
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "NO",
+       "home": true,
+       "for": 20,
+       "against": 32
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "BAL",
+       "home": false,
+       "for": 33,
+       "against": 32
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "LAC",
+       "home": true,
+       "for": 20,
+       "against": 12
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "CAR",
+       "home": true,
+       "for": 20,
+       "against": 38
+      }
+     ],
+     "quarterback": {
+      "name": "Baker Mayfield",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 12,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Baker Mayfield"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "LA",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "SEA",
+       "home": false,
+       "for": 13,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "DAL",
+       "home": true,
+       "for": 30,
+       "against": 23
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "SF",
+       "home": false,
+       "for": 12,
+       "against": 27
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "KC",
+       "home": true,
+       "for": 10,
+       "against": 17
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "GB",
+       "home": true,
+       "for": 26,
+       "against": 13
+      }
+     ],
+     "quarterback": {
+      "name": "Matthew Stafford",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Matthew Stafford"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_MIN_NYJ",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "NYJ",
+   "away": "MIN",
+   "stadium": "MetLife Stadium",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.38867,
+    "B0": 0.420781
+   },
+   "margin_home": -3.17,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -0.60798,
+     "points": -15.0
+    },
+    {
+     "factor": "Quarterback",
+     "logit": -0.12072,
+     "points": -2.9
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.02159,
+     "points": -0.51
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.04527,
+     "points": 1.07
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 5.8
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": -1.0,
+   "inputs": {
+    "elo_diff": -62.92351033391583,
+    "rest_diff": -1.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": -3.308179154269988,
+    "qb_exp_value_diff": -0.3487107979173939,
+    "qb_change_diff": -0.26900245602676226
+   },
+   "teams": {
+    "home": {
+     "team": "NYJ",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "NE",
+       "home": true,
+       "for": 34,
+       "against": 0
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "ARI",
+       "home": false,
+       "for": 35,
+       "against": 14
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "DEN",
+       "home": true,
+       "for": 22,
+       "against": 24
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "MIA",
+       "home": false,
+       "for": 23,
+       "against": 12
+      },
+      {
+       "season": 2026,
+       "week": 11,
+       "opponent": "LAC",
+       "home": false,
+       "for": 27,
+       "against": 24
+      }
+     ],
+     "quarterback": {
+      "name": "Geno Smith",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Geno Smith"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "MIN",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "WAS",
+       "home": true,
+       "for": 10,
+       "against": 17
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "DET",
+       "home": true,
+       "for": 24,
+       "against": 27
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "NE",
+       "home": false,
+       "for": 10,
+       "against": 9
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "CAR",
+       "home": true,
+       "for": 30,
+       "against": 17
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "ATL",
+       "home": true,
+       "for": 28,
+       "against": 14
+      }
+     ],
+     "quarterback": {
+      "name": "Kirk Cousins",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 7,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Kirk Cousins"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_NO_ATL",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "ATL",
+   "away": "NO",
+   "stadium": "Mercedes-Benz Stadium",
+   "neutral_site": false,
+   "division_game": true,
+   "p_home_win": {
+    "QB2": 0.428586,
+    "B0": 0.482628
+   },
+   "margin_home": -1.507,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -0.28085,
+     "points": -6.97
+    },
+    {
+     "factor": "Quarterback",
+     "logit": -0.17527,
+     "points": -4.34
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.0009,
+     "points": -0.02
+    },
+    {
+     "factor": "Setting",
+     "logit": -0.0827,
+     "points": -2.04
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 6.03
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": 0.0,
+   "inputs": {
+    "elo_diff": 2.89831323692556,
+    "rest_diff": 0.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 1.0,
+    "indoor_prior": 0.7530864197530864,
+    "score_margin_edge": -0.4122330486094232,
+    "qb_exp_value_diff": -0.22390451655929833,
+    "qb_change_diff": -0.4973541194914447
+   },
+   "teams": {
+    "home": {
+     "team": "ATL",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "TB",
+       "home": true,
+       "for": 9,
+       "against": 26
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "WAS",
+       "home": false,
+       "for": 22,
+       "against": 21
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "CLE",
+       "home": false,
+       "for": 13,
+       "against": 27
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "DET",
+       "home": true,
+       "for": 12,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "MIN",
+       "home": false,
+       "for": 14,
+       "against": 28
+      }
+     ],
+     "quarterback": {
+      "name": "Daniel Jones",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 1,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Daniel Jones"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "NO",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "ARI",
+       "home": true,
+       "for": 41,
+       "against": 16
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "TB",
+       "home": false,
+       "for": 32,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "CAR",
+       "home": false,
+       "for": 35,
+       "against": 52
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "GB",
+       "home": true,
+       "for": 20,
+       "against": 33
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "CIN",
+       "home": false,
+       "for": 9,
+       "against": 19
+      }
+     ],
+     "quarterback": {
+      "name": "Tyler Shough",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 11,
+      "team_games": 15,
+      "started_last_game": false,
+      "last_starter": "Spencer Rattler",
+      "if_starts": [
+       {
+        "name": "Tyler Shough",
+        "p_home_win": 0.4246
+       },
+       {
+        "name": "Spencer Rattler",
+        "p_home_win": 0.4444
+       }
+      ]
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_NYG_DAL",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "DAL",
+   "away": "NYG",
+   "stadium": "AT&T Stadium",
+   "neutral_site": false,
+   "division_game": true,
+   "p_home_win": {
+    "QB2": 0.533806,
+    "B0": 0.475299
+   },
+   "margin_home": 1.71,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -0.16249,
+     "points": -4.01
+    },
+    {
+     "factor": "Quarterback",
+     "logit": 0.11474,
+     "points": 2.86
+    },
+    {
+     "factor": "Rest",
+     "logit": 0.01978,
+     "points": 0.49
+    },
+    {
+     "factor": "Setting",
+     "logit": -0.08871,
+     "points": -2.2
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 6.29
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": 1.0,
+   "inputs": {
+    "elo_diff": -5.581001197255773,
+    "rest_diff": 1.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 1.0,
+    "indoor_prior": 0.9407894736842105,
+    "score_margin_edge": 1.89589991813862,
+    "qb_exp_value_diff": 1.300175953985261,
+    "qb_change_diff": -0.01728506089044085
+   },
+   "teams": {
+    "home": {
+     "team": "DAL",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "JAX",
+       "home": true,
+       "for": 24,
+       "against": 30
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "LA",
+       "home": false,
+       "for": 23,
+       "against": 30
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "SEA",
+       "home": false,
+       "for": 10,
+       "against": 36
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "PHI",
+       "home": true,
+       "for": 38,
+       "against": 39
+      },
+      {
+       "season": 2026,
+       "week": 11,
+       "opponent": "TEN",
+       "home": true,
+       "for": 51,
+       "against": 30
+      }
+     ],
+     "quarterback": {
+      "name": "Dak Prescott",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Dak Prescott"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "NYG",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "DET",
+       "home": false,
+       "for": 10,
+       "against": 17
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "CLE",
+       "home": true,
+       "for": 21,
+       "against": 13
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "SEA",
+       "home": false,
+       "for": 10,
+       "against": 38
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "SF",
+       "home": true,
+       "for": 23,
+       "against": 33
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "IND",
+       "home": false,
+       "for": 34,
+       "against": 30
+      }
+     ],
+     "quarterback": {
+      "name": "J.J. McCarthy",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 9,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "J.J. McCarthy"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_PIT_TEN",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "TEN",
+   "away": "PIT",
+   "stadium": "Nissan Stadium",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.424536,
+    "B0": 0.311443
+   },
+   "margin_home": -2.222,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -0.94976,
+     "points": -23.15
+    },
+    {
+     "factor": "Quarterback",
+     "logit": 0.3491,
+     "points": 8.23
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.0009,
+     "points": -0.02
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.04527,
+     "points": 1.1
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 6.01
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": 0.0,
+   "inputs": {
+    "elo_diff": -156.60001661383035,
+    "rest_diff": 0.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": -5.362012616787117,
+    "qb_exp_value_diff": 0.5342015874996608,
+    "qb_change_diff": 1.0408516988462015
+   },
+   "teams": {
+    "home": {
+     "team": "TEN",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "LV",
+       "home": false,
+       "for": 10,
+       "against": 16
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "IND",
+       "home": true,
+       "for": 20,
+       "against": 14
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "DET",
+       "home": false,
+       "for": 24,
+       "against": 31
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "WAS",
+       "home": true,
+       "for": 27,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "JAX",
+       "home": false,
+       "for": 20,
+       "against": 37
+      }
+     ],
+     "quarterback": {
+      "name": "Cam Ward",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Cam Ward"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "PIT",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "CAR",
+       "home": true,
+       "for": 6,
+       "against": 16
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "BAL",
+       "home": true,
+       "for": 13,
+       "against": 13
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "JAX",
+       "home": false,
+       "for": 9,
+       "against": 27
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "HOU",
+       "home": true,
+       "for": 13,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "DEN",
+       "home": true,
+       "for": 27,
+       "against": 5
+      }
+     ],
+     "quarterback": {
+      "name": "Drew Allar",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 0,
+      "team_games": 15,
+      "started_last_game": false,
+      "last_starter": "Will Howard",
+      "if_starts": [
+       {
+        "name": "Drew Allar",
+        "p_home_win": 0.4223
+       },
+       {
+        "name": "Will Howard",
+        "p_home_win": 0.4742
+       }
+      ]
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_SEA_CAR",
+   "kickoff_utc": "2027-01-03T18:00:00Z",
+   "home": "CAR",
+   "away": "SEA",
+   "stadium": "Bank of America Stadium",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.369656,
+    "B0": 0.408134
+   },
+   "margin_home": -4.0,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -0.72157,
+     "points": -17.72
+    },
+    {
+     "factor": "Quarterback",
+     "logit": -0.06723,
+     "points": -1.58
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.04227,
+     "points": -0.99
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.04527,
+     "points": 1.05
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 5.66
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": -2.0,
+   "inputs": {
+    "elo_diff": -68.79863800341923,
+    "rest_diff": -2.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": -4.976453194121927,
+    "qb_exp_value_diff": -0.4492014750530444,
+    "qb_change_diff": -0.05244328545439609
+   },
+   "teams": {
+    "home": {
+     "team": "CAR",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "PIT",
+       "home": false,
+       "for": 16,
+       "against": 6
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "CIN",
+       "home": true,
+       "for": 45,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "NO",
+       "home": true,
+       "for": 52,
+       "against": 35
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "MIN",
+       "home": false,
+       "for": 17,
+       "against": 30
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "TB",
+       "home": false,
+       "for": 38,
+       "against": 20
+      }
+     ],
+     "quarterback": {
+      "name": "Bryce Young",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Bryce Young"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "SEA",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "LA",
+       "home": true,
+       "for": 20,
+       "against": 13
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "PHI",
+       "home": false,
+       "for": 25,
+       "against": 17
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "NYG",
+       "home": true,
+       "for": 38,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "DAL",
+       "home": true,
+       "for": 36,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "SF",
+       "home": false,
+       "for": 17,
+       "against": 20
+      }
+     ],
+     "quarterback": {
+      "name": "Sam Darnold",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 12,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Sam Darnold"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_LV_ARI",
+   "kickoff_utc": "2027-01-03T21:05:00Z",
+   "home": "ARI",
+   "away": "LV",
+   "stadium": "State Farm Stadium",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.406643,
+    "B0": 0.468734
+   },
+   "margin_home": -2.206,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -0.42863,
+     "points": -10.6
+    },
+    {
+     "factor": "Quarterback",
+     "logit": -0.21819,
+     "points": -5.35
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.0009,
+     "points": -0.02
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.01775,
+     "points": 0.43
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 5.91
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": 0.0,
+   "inputs": {
+    "elo_diff": -25.22564402359194,
+    "rest_diff": 0.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.8603351955307262,
+    "score_margin_edge": -1.7833458988139972,
+    "qb_exp_value_diff": -0.9285496718496522,
+    "qb_change_diff": -0.40766182789132377
+   },
+   "teams": {
+    "home": {
+     "team": "ARI",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "NO",
+       "home": false,
+       "for": 16,
+       "against": 41
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "NYJ",
+       "home": true,
+       "for": 14,
+       "against": 35
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "PHI",
+       "home": true,
+       "for": 39,
+       "against": 38
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "WAS",
+       "home": true,
+       "for": 17,
+       "against": 27
+      },
+      {
+       "season": 2026,
+       "week": 11,
+       "opponent": "KC",
+       "home": false,
+       "for": 7,
+       "against": 34
+      }
+     ],
+     "quarterback": {
+      "name": "Carson Beck",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 2,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Carson Beck"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "LV",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "TEN",
+       "home": true,
+       "for": 16,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "DEN",
+       "home": true,
+       "for": 30,
+       "against": 31
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "LAC",
+       "home": true,
+       "for": 18,
+       "against": 41
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "CLE",
+       "home": false,
+       "for": 16,
+       "against": 13
+      },
+      {
+       "season": 2026,
+       "week": 11,
+       "opponent": "DEN",
+       "home": false,
+       "for": 24,
+       "against": 38
+      }
+     ],
+     "quarterback": {
+      "name": "Fernando Mendoza",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 6,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Fernando Mendoza"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_DET_CHI",
+   "kickoff_utc": "2027-01-03T21:25:00Z",
+   "home": "CHI",
+   "away": "DET",
+   "stadium": "Soldier Field",
+   "neutral_site": false,
+   "division_game": true,
+   "p_home_win": {
+    "QB2": 0.555904,
+    "B0": 0.591752
+   },
+   "margin_home": 2.318,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -0.01126,
+     "points": -0.28
+    },
+    {
+     "factor": "Quarterback",
+     "logit": -0.01883,
+     "points": -0.46
+    },
+    {
+     "factor": "Rest",
+     "logit": 0.06115,
+     "points": 1.51
+    },
+    {
+     "factor": "Setting",
+     "logit": -0.05862,
+     "points": -1.44
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 6.28
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": 3.0,
+   "inputs": {
+    "elo_diff": 70.06415351467217,
+    "rest_diff": 3.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 1.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": 1.4702747485548873,
+    "qb_exp_value_diff": -0.9650551971991089,
+    "qb_change_diff": 0.2860964126280387
+   },
+   "teams": {
+    "home": {
+     "team": "CHI",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "GB",
+       "home": true,
+       "for": 21,
+       "against": 19
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "BUF",
+       "home": false,
+       "for": 28,
+       "against": 34
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "MIA",
+       "home": false,
+       "for": 29,
+       "against": 23
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "JAX",
+       "home": true,
+       "for": 27,
+       "against": 9
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "DET",
+       "home": false,
+       "for": 39,
+       "against": 35
+      }
+     ],
+     "quarterback": {
+      "name": "Caleb Williams",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 12,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Caleb Williams"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "DET",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "NYG",
+       "home": true,
+       "for": 17,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "MIN",
+       "home": false,
+       "for": 27,
+       "against": 24
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "TEN",
+       "home": true,
+       "for": 31,
+       "against": 24
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "ATL",
+       "home": false,
+       "for": 20,
+       "against": 12
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "CHI",
+       "home": true,
+       "for": 35,
+       "against": 39
+      }
+     ],
+     "quarterback": {
+      "name": "Jared Goff",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Jared Goff"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_PHI_SF",
+   "kickoff_utc": "2027-01-03T21:25:00Z",
+   "home": "SF",
+   "away": "PHI",
+   "stadium": "Levi's Stadium",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.885767,
+    "B0": 0.886925
+   },
+   "margin_home": 14.858,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": 1.3324,
+     "points": 21.41
+    },
+    {
+     "factor": "Quarterback",
+     "logit": 0.48139,
+     "points": 5.84
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.06295,
+     "points": -0.62
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.04527,
+     "points": 0.47
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 2.81
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": -3.0,
+   "inputs": {
+    "elo_diff": 395.42157809491573,
+    "rest_diff": -3.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": 11.219351811283955,
+    "qb_exp_value_diff": 2.4535701048715186,
+    "qb_change_diff": 0.8491421393398219
+   },
+   "teams": {
+    "home": {
+     "team": "SF",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "KC",
+       "home": false,
+       "for": 9,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "LAC",
+       "home": false,
+       "for": 31,
+       "against": 21
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "LA",
+       "home": true,
+       "for": 27,
+       "against": 12
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "NYG",
+       "home": false,
+       "for": 33,
+       "against": 23
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "SEA",
+       "home": true,
+       "for": 20,
+       "against": 17
+      }
+     ],
+     "quarterback": {
+      "name": "Brock Purdy",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 14,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Brock Purdy"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "PHI",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "HOU",
+       "home": true,
+       "for": 13,
+       "against": 17
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "SEA",
+       "home": true,
+       "for": 17,
+       "against": 25
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "IND",
+       "home": true,
+       "for": 0,
+       "against": 27
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "ARI",
+       "home": false,
+       "for": 38,
+       "against": 39
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "DAL",
+       "home": false,
+       "for": 39,
+       "against": 38
+      }
+     ],
+     "quarterback": {
+      "name": "Tanner McKee",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 4,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Tanner McKee"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_DEN_NE",
+   "kickoff_utc": "2027-01-04T01:20:00Z",
+   "home": "NE",
+   "away": "DEN",
+   "stadium": "Gillette Stadium",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.520237,
+    "B0": 0.460149
+   },
+   "margin_home": 0.814,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": -0.33833,
+     "points": -8.31
+    },
+    {
+     "factor": "Quarterback",
+     "logit": 0.16421,
+     "points": 4.1
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.04227,
+     "points": -1.05
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.04527,
+     "points": 1.13
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 6.29
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": -2.0,
+   "inputs": {
+    "elo_diff": -28.68119401830495,
+    "rest_diff": -2.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": -0.13993282851832012,
+    "qb_exp_value_diff": 0.5013133318760583,
+    "qb_change_diff": 0.41984011856394504
+   },
+   "teams": {
+    "home": {
+     "team": "NE",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "NYJ",
+       "home": false,
+       "for": 0,
+       "against": 34
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "KC",
+       "home": false,
+       "for": 23,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "MIN",
+       "home": true,
+       "for": 9,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "BUF",
+       "home": true,
+       "for": 26,
+       "against": 24
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "LAC",
+       "home": false,
+       "for": 35,
+       "against": 10
+      }
+     ],
+     "quarterback": {
+      "name": "Drake Maye",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 10,
+      "team_games": 15,
+      "started_last_game": false,
+      "last_starter": "Tommy DeVito",
+      "if_starts": [
+       {
+        "name": "Drake Maye",
+        "p_home_win": 0.5372
+       },
+       {
+        "name": "Tommy DeVito",
+        "p_home_win": 0.3681
+       }
+      ]
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "DEN",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "BUF",
+       "home": true,
+       "for": 20,
+       "against": 24
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "LV",
+       "home": false,
+       "for": 31,
+       "against": 30
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "NYJ",
+       "home": false,
+       "for": 24,
+       "against": 22
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "MIA",
+       "home": true,
+       "for": 41,
+       "against": 10
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "PIT",
+       "home": false,
+       "for": 5,
+       "against": 27
+      }
+     ],
+     "quarterback": {
+      "name": "Bo Nix",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Bo Nix"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  },
+  {
+   "game_id": "2026_17_HOU_GB",
+   "kickoff_utc": "2027-01-05T01:15:00Z",
+   "home": "GB",
+   "away": "HOU",
+   "stadium": "Lambeau Field",
+   "neutral_site": false,
+   "division_game": false,
+   "p_home_win": {
+    "QB2": 0.580491,
+    "B0": 0.606869
+   },
+   "margin_home": 2.538,
+   "factors": [
+    {
+     "factor": "Team strength",
+     "logit": 0.02731,
+     "points": 0.67
+    },
+    {
+     "factor": "Quarterback",
+     "logit": 0.02169,
+     "points": 0.53
+    },
+    {
+     "factor": "Rest",
+     "logit": -0.02159,
+     "points": -0.52
+    },
+    {
+     "factor": "Setting",
+     "logit": 0.04527,
+     "points": 1.11
+    },
+    {
+     "factor": "Home field",
+     "logit": 0.25211,
+     "points": 6.23
+    }
+   ],
+   "games_before_this_one": {
+    "home": 0,
+    "away": 0
+   },
+   "missing_results": {
+    "home": 0,
+    "away": 0
+   },
+   "b0_status": "ok",
+   "rest_days_edge_home": -1.0,
+   "inputs": {
+    "elo_diff": 79.75000884027168,
+    "rest_diff": -1.0,
+    "neutral_site": 0.0,
+    "is_playoff": 0.0,
+    "div_game": 0.0,
+    "indoor_prior": 0.0,
+    "score_margin_edge": 1.7366352462316912,
+    "qb_exp_value_diff": 0.5357907517510765,
+    "qb_change_diff": -0.0789246199989212
+   },
+   "teams": {
+    "home": {
+     "team": "GB",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "CHI",
+       "home": false,
+       "for": 19,
+       "against": 21
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "MIA",
+       "home": true,
+       "for": 28,
+       "against": 7
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "BUF",
+       "home": true,
+       "for": 37,
+       "against": 40
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "NO",
+       "home": false,
+       "for": 33,
+       "against": 20
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "LA",
+       "home": false,
+       "for": 13,
+       "against": 26
+      }
+     ],
+     "quarterback": {
+      "name": "Jordan Love",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "Jordan Love"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    },
+    "away": {
+     "team": "HOU",
+     "form": [
+      {
+       "season": 2026,
+       "week": 16,
+       "opponent": "PHI",
+       "home": false,
+       "for": 17,
+       "against": 13
+      },
+      {
+       "season": 2026,
+       "week": 15,
+       "opponent": "JAX",
+       "home": true,
+       "for": 10,
+       "against": 16
+      },
+      {
+       "season": 2026,
+       "week": 14,
+       "opponent": "WAS",
+       "home": false,
+       "for": 19,
+       "against": 22
+      },
+      {
+       "season": 2026,
+       "week": 13,
+       "opponent": "PIT",
+       "home": false,
+       "for": 10,
+       "against": 13
+      },
+      {
+       "season": 2026,
+       "week": 12,
+       "opponent": "BAL",
+       "home": true,
+       "for": 26,
+       "against": 23
+      }
+     ],
+     "quarterback": {
+      "name": "C.J. Stroud",
+      "chance_to_start": 0.9,
+      "source": "depth chart",
+      "injury_status": "unknown",
+      "starts_this_season": 15,
+      "team_games": 15,
+      "started_last_game": true,
+      "last_starter": "C.J. Stroud"
+     },
+     "injuries": {
+      "known": false,
+      "players": []
+     }
+    }
+   }
+  }
+ ],
+ "teams": [
+  {
+   "team": "ARI",
+   "name": "Arizona Cardinals",
+   "rating": -8.71,
+   "elo": 1292.0,
+   "record": {
+    "won": 4,
+    "lost": 11,
+    "tied": 0,
+    "margin_per_game": -12.5
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "NO",
+     "home": false,
+     "for": 16,
+     "against": 41
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "NYJ",
+     "home": true,
+     "for": 14,
+     "against": 35
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "PHI",
+     "home": true,
+     "for": 39,
+     "against": 38
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "WAS",
+     "home": true,
+     "for": 17,
+     "against": 27
+    },
+    {
+     "season": 2026,
+     "week": 11,
+     "opponent": "KC",
+     "home": false,
+     "for": 7,
+     "against": 34
+    }
+   ],
+   "epa_season": {
+    "off": -0.074,
+    "def": 0.106
+   },
+   "epa_last5": {
+    "off": -0.132,
+    "def": 0.114
+   }
+  },
+  {
+   "team": "ATL",
+   "name": "Atlanta Falcons",
+   "rating": -4.9,
+   "elo": 1356.0,
+   "record": {
+    "won": 4,
+    "lost": 11,
+    "tied": 0,
+    "margin_per_game": -7.3
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "TB",
+     "home": true,
+     "for": 9,
+     "against": 26
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "WAS",
+     "home": false,
+     "for": 22,
+     "against": 21
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "CLE",
+     "home": false,
+     "for": 13,
+     "against": 27
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "DET",
+     "home": true,
+     "for": 12,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "MIN",
+     "home": false,
+     "for": 14,
+     "against": 28
+    }
+   ],
+   "epa_season": {
+    "off": -0.084,
+    "def": 0.046
+   },
+   "epa_last5": {
+    "off": -0.095,
+    "def": 0.064
+   }
+  },
+  {
+   "team": "BAL",
+   "name": "Baltimore Ravens",
+   "rating": -1.53,
+   "elo": 1439.0,
+   "record": {
+    "won": 5,
+    "lost": 9,
+    "tied": 1,
+    "margin_per_game": -3.5
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "CLE",
+     "home": true,
+     "for": 23,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "PIT",
+     "home": false,
+     "for": 13,
+     "against": 13
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "TB",
+     "home": true,
+     "for": 32,
+     "against": 33
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "HOU",
+     "home": false,
+     "for": 23,
+     "against": 26
+    },
+    {
+     "season": 2026,
+     "week": 11,
+     "opponent": "CAR",
+     "home": false,
+     "for": 33,
+     "against": 35
+    }
+   ],
+   "epa_season": {
+    "off": -0.024,
+    "def": 0.007
+   },
+   "epa_last5": {
+    "off": -0.063,
+    "def": -0.016
+   }
+  },
+  {
+   "team": "BUF",
+   "name": "Buffalo Bills",
+   "rating": 7.28,
+   "elo": 1736.0,
+   "record": {
+    "won": 13,
+    "lost": 2,
+    "tied": 0,
+    "margin_per_game": 7.9
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "DEN",
+     "home": false,
+     "for": 24,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "CHI",
+     "home": true,
+     "for": 34,
+     "against": 28
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "GB",
+     "home": false,
+     "for": 40,
+     "against": 37
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "NE",
+     "home": false,
+     "for": 24,
+     "against": 26
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "KC",
+     "home": true,
+     "for": 13,
+     "against": 10
+    }
+   ],
+   "epa_season": {
+    "off": 0.128,
+    "def": 0.024
+   },
+   "epa_last5": {
+    "off": 0.118,
+    "def": 0.123
+   }
+  },
+  {
+   "team": "CAR",
+   "name": "Carolina Panthers",
+   "rating": 0.91,
+   "elo": 1555.0,
+   "record": {
+    "won": 9,
+    "lost": 6,
+    "tied": 0,
+    "margin_per_game": 2.8
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "PIT",
+     "home": false,
+     "for": 16,
+     "against": 6
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "CIN",
+     "home": true,
+     "for": 45,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "NO",
+     "home": true,
+     "for": 52,
+     "against": 35
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "MIN",
+     "home": false,
+     "for": 17,
+     "against": 30
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "TB",
+     "home": false,
+     "for": 38,
+     "against": 20
+    }
+   ],
+   "epa_season": {
+    "off": 0.083,
+    "def": 0.017
+   },
+   "epa_last5": {
+    "off": 0.176,
+    "def": 0.021
+   }
+  },
+  {
+   "team": "CHI",
+   "name": "Chicago Bears",
+   "rating": 4.68,
+   "elo": 1669.0,
+   "record": {
+    "won": 12,
+    "lost": 3,
+    "tied": 0,
+    "margin_per_game": 5.9
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "GB",
+     "home": true,
+     "for": 21,
+     "against": 19
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "BUF",
+     "home": false,
+     "for": 28,
+     "against": 34
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "MIA",
+     "home": false,
+     "for": 29,
+     "against": 23
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "JAX",
+     "home": true,
+     "for": 27,
+     "against": 9
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "DET",
+     "home": false,
+     "for": 39,
+     "against": 35
+    }
+   ],
+   "epa_season": {
+    "off": 0.048,
+    "def": -0.025
+   },
+   "epa_last5": {
+    "off": 0.094,
+    "def": 0.019
+   }
+  },
+  {
+   "team": "CIN",
+   "name": "Cincinnati Bengals",
+   "rating": 1.98,
+   "elo": 1569.0,
+   "record": {
+    "won": 10,
+    "lost": 5,
+    "tied": 0,
+    "margin_per_game": 5.3
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "IND",
+     "home": false,
+     "for": 41,
+     "against": 23
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "CAR",
+     "home": false,
+     "for": 20,
+     "against": 45
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "KC",
+     "home": true,
+     "for": 30,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "CLE",
+     "home": false,
+     "for": 10,
+     "against": 27
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "NO",
+     "home": true,
+     "for": 19,
+     "against": 9
+    }
+   ],
+   "epa_season": {
+    "off": 0.101,
+    "def": 0.024
+   },
+   "epa_last5": {
+    "off": 0.003,
+    "def": 0.049
+   }
+  },
+  {
+   "team": "CLE",
+   "name": "Cleveland Browns",
+   "rating": -2.62,
+   "elo": 1459.0,
+   "record": {
+    "won": 8,
+    "lost": 7,
+    "tied": 0,
+    "margin_per_game": -1.0
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "BAL",
+     "home": false,
+     "for": 20,
+     "against": 23
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "NYG",
+     "home": false,
+     "for": 13,
+     "against": 21
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "ATL",
+     "home": true,
+     "for": 27,
+     "against": 13
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "CIN",
+     "home": true,
+     "for": 27,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "LV",
+     "home": true,
+     "for": 13,
+     "against": 16
+    }
+   ],
+   "epa_season": {
+    "off": -0.029,
+    "def": -0.021
+   },
+   "epa_last5": {
+    "off": 0.015,
+    "def": -0.043
+   }
+  },
+  {
+   "team": "DAL",
+   "name": "Dallas Cowboys",
+   "rating": -1.75,
+   "elo": 1422.0,
+   "record": {
+    "won": 5,
+    "lost": 10,
+    "tied": 0,
+    "margin_per_game": -1.0
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "JAX",
+     "home": true,
+     "for": 24,
+     "against": 30
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "LA",
+     "home": false,
+     "for": 23,
+     "against": 30
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "SEA",
+     "home": false,
+     "for": 10,
+     "against": 36
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "PHI",
+     "home": true,
+     "for": 38,
+     "against": 39
+    },
+    {
+     "season": 2026,
+     "week": 11,
+     "opponent": "TEN",
+     "home": true,
+     "for": 51,
+     "against": 30
+    }
+   ],
+   "epa_season": {
+    "off": 0.107,
+    "def": 0.125
+   },
+   "epa_last5": {
+    "off": 0.128,
+    "def": 0.137
+   }
+  },
+  {
+   "team": "DEN",
+   "name": "Denver Broncos",
+   "rating": 2.88,
+   "elo": 1612.0,
+   "record": {
+    "won": 11,
+    "lost": 4,
+    "tied": 0,
+    "margin_per_game": 2.3
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "BUF",
+     "home": true,
+     "for": 20,
+     "against": 24
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "LV",
+     "home": false,
+     "for": 31,
+     "against": 30
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "NYJ",
+     "home": false,
+     "for": 24,
+     "against": 22
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "MIA",
+     "home": true,
+     "for": 41,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "PIT",
+     "home": false,
+     "for": 5,
+     "against": 27
+    }
+   ],
+   "epa_season": {
+    "off": 0.004,
+    "def": -0.004
+   },
+   "epa_last5": {
+    "off": 0.006,
+    "def": -0.022
+   }
+  },
+  {
+   "team": "DET",
+   "name": "Detroit Lions",
+   "rating": 4.73,
+   "elo": 1654.0,
+   "record": {
+    "won": 12,
+    "lost": 3,
+    "tied": 0,
+    "margin_per_game": 5.9
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "NYG",
+     "home": true,
+     "for": 17,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "MIN",
+     "home": false,
+     "for": 27,
+     "against": 24
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "TEN",
+     "home": true,
+     "for": 31,
+     "against": 24
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "ATL",
+     "home": false,
+     "for": 20,
+     "against": 12
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "CHI",
+     "home": true,
+     "for": 35,
+     "against": 39
+    }
+   ],
+   "epa_season": {
+    "off": 0.111,
+    "def": 0.022
+   },
+   "epa_last5": {
+    "off": 0.055,
+    "def": -0.033
+   }
+  },
+  {
+   "team": "GB",
+   "name": "Green Bay Packers",
+   "rating": 2.57,
+   "elo": 1538.0,
+   "record": {
+    "won": 8,
+    "lost": 7,
+    "tied": 0,
+    "margin_per_game": 1.4
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "CHI",
+     "home": false,
+     "for": 19,
+     "against": 21
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "MIA",
+     "home": true,
+     "for": 28,
+     "against": 7
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "BUF",
+     "home": true,
+     "for": 37,
+     "against": 40
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "NO",
+     "home": false,
+     "for": 33,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "LA",
+     "home": false,
+     "for": 13,
+     "against": 26
+    }
+   ],
+   "epa_season": {
+    "off": 0.042,
+    "def": -0.014
+   },
+   "epa_last5": {
+    "off": 0.109,
+    "def": 0.023
+   }
+  },
+  {
+   "team": "HOU",
+   "name": "Houston Texans",
+   "rating": 2.35,
+   "elo": 1513.0,
+   "record": {
+    "won": 6,
+    "lost": 9,
+    "tied": 0,
+    "margin_per_game": 2.1
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "PHI",
+     "home": false,
+     "for": 17,
+     "against": 13
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "JAX",
+     "home": true,
+     "for": 10,
+     "against": 16
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "WAS",
+     "home": false,
+     "for": 19,
+     "against": 22
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "PIT",
+     "home": false,
+     "for": 10,
+     "against": 13
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "BAL",
+     "home": true,
+     "for": 26,
+     "against": 23
+    }
+   ],
+   "epa_season": {
+    "off": 0.009,
+    "def": -0.021
+   },
+   "epa_last5": {
+    "off": -0.067,
+    "def": -0.039
+   }
+  },
+  {
+   "team": "IND",
+   "name": "Indianapolis Colts",
+   "rating": -4.03,
+   "elo": 1367.0,
+   "record": {
+    "won": 4,
+    "lost": 11,
+    "tied": 0,
+    "margin_per_game": -5.8
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "CIN",
+     "home": true,
+     "for": 23,
+     "against": 41
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "TEN",
+     "home": false,
+     "for": 14,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "PHI",
+     "home": false,
+     "for": 27,
+     "against": 0
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "NYG",
+     "home": true,
+     "for": 30,
+     "against": 34
+    },
+    {
+     "season": 2026,
+     "week": 11,
+     "opponent": "HOU",
+     "home": false,
+     "for": 3,
+     "against": 26
+    }
+   ],
+   "epa_season": {
+    "off": -0.084,
+    "def": 0.035
+   },
+   "epa_last5": {
+    "off": -0.051,
+    "def": 0.011
+   }
+  },
+  {
+   "team": "JAX",
+   "name": "Jacksonville Jaguars",
+   "rating": 6.95,
+   "elo": 1653.0,
+   "record": {
+    "won": 11,
+    "lost": 4,
+    "tied": 0,
+    "margin_per_game": 9.9
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "DAL",
+     "home": false,
+     "for": 30,
+     "against": 24
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "HOU",
+     "home": false,
+     "for": 16,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "PIT",
+     "home": true,
+     "for": 27,
+     "against": 9
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "CHI",
+     "home": false,
+     "for": 9,
+     "against": 27
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "TEN",
+     "home": true,
+     "for": 37,
+     "against": 20
+    }
+   ],
+   "epa_season": {
+    "off": 0.067,
+    "def": -0.107
+   },
+   "epa_last5": {
+    "off": -0.04,
+    "def": -0.124
+   }
+  },
+  {
+   "team": "KC",
+   "name": "Kansas City Chiefs",
+   "rating": 4.88,
+   "elo": 1607.0,
+   "record": {
+    "won": 10,
+    "lost": 5,
+    "tied": 0,
+    "margin_per_game": 7.3
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "SF",
+     "home": true,
+     "for": 20,
+     "against": 9
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "NE",
+     "home": true,
+     "for": 20,
+     "against": 23
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "CIN",
+     "home": false,
+     "for": 20,
+     "against": 30
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "LA",
+     "home": false,
+     "for": 17,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "BUF",
+     "home": false,
+     "for": 10,
+     "against": 13
+    }
+   ],
+   "epa_season": {
+    "off": 0.091,
+    "def": -0.088
+   },
+   "epa_last5": {
+    "off": -0.012,
+    "def": -0.094
+   }
+  },
+  {
+   "team": "LA",
+   "name": "Los Angeles Rams",
+   "rating": 4.29,
+   "elo": 1586.0,
+   "record": {
+    "won": 8,
+    "lost": 7,
+    "tied": 0,
+    "margin_per_game": 3.5
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "SEA",
+     "home": false,
+     "for": 13,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "DAL",
+     "home": true,
+     "for": 30,
+     "against": 23
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "SF",
+     "home": false,
+     "for": 12,
+     "against": 27
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "KC",
+     "home": true,
+     "for": 10,
+     "against": 17
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "GB",
+     "home": true,
+     "for": 26,
+     "against": 13
+    }
+   ],
+   "epa_season": {
+    "off": 0.056,
+    "def": -0.044
+   },
+   "epa_last5": {
+    "off": -0.012,
+    "def": 0.07
+   }
+  },
+  {
+   "team": "LAC",
+   "name": "Los Angeles Chargers",
+   "rating": -4.2,
+   "elo": 1384.0,
+   "record": {
+    "won": 3,
+    "lost": 12,
+    "tied": 0,
+    "margin_per_game": -7.7
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "MIA",
+     "home": false,
+     "for": 22,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "SF",
+     "home": true,
+     "for": 21,
+     "against": 31
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "LV",
+     "home": false,
+     "for": 41,
+     "against": 18
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "TB",
+     "home": false,
+     "for": 12,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "NE",
+     "home": true,
+     "for": 10,
+     "against": 35
+    }
+   ],
+   "epa_season": {
+    "off": -0.105,
+    "def": 0.041
+   },
+   "epa_last5": {
+    "off": -0.046,
+    "def": 0.033
+   }
+  },
+  {
+   "team": "LV",
+   "name": "Las Vegas Raiders",
+   "rating": -5.4,
+   "elo": 1372.0,
+   "record": {
+    "won": 6,
+    "lost": 9,
+    "tied": 0,
+    "margin_per_game": -4.5
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "TEN",
+     "home": true,
+     "for": 16,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "DEN",
+     "home": true,
+     "for": 30,
+     "against": 31
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "LAC",
+     "home": true,
+     "for": 18,
+     "against": 41
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "CLE",
+     "home": false,
+     "for": 16,
+     "against": 13
+    },
+    {
+     "season": 2026,
+     "week": 11,
+     "opponent": "DEN",
+     "home": false,
+     "for": 24,
+     "against": 38
+    }
+   ],
+   "epa_season": {
+    "off": -0.003,
+    "def": 0.092
+   },
+   "epa_last5": {
+    "off": -0.009,
+    "def": 0.072
+   }
+  },
+  {
+   "team": "MIA",
+   "name": "Miami Dolphins",
+   "rating": -7.07,
+   "elo": 1288.0,
+   "record": {
+    "won": 1,
+    "lost": 14,
+    "tied": 0,
+    "margin_per_game": -10.9
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "LAC",
+     "home": true,
+     "for": 20,
+     "against": 22
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "GB",
+     "home": false,
+     "for": 7,
+     "against": 28
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "CHI",
+     "home": true,
+     "for": 23,
+     "against": 29
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "DEN",
+     "home": false,
+     "for": 10,
+     "against": 41
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "NYJ",
+     "home": true,
+     "for": 12,
+     "against": 23
+    }
+   ],
+   "epa_season": {
+    "off": -0.095,
+    "def": 0.081
+   },
+   "epa_last5": {
+    "off": -0.128,
+    "def": 0.108
+   }
+  },
+  {
+   "team": "MIN",
+   "name": "Minnesota Vikings",
+   "rating": 2.54,
+   "elo": 1570.0,
+   "record": {
+    "won": 10,
+    "lost": 5,
+    "tied": 0,
+    "margin_per_game": 2.9
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "WAS",
+     "home": true,
+     "for": 10,
+     "against": 17
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "DET",
+     "home": true,
+     "for": 24,
+     "against": 27
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "NE",
+     "home": false,
+     "for": 10,
+     "against": 9
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "CAR",
+     "home": true,
+     "for": 30,
+     "against": 17
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "ATL",
+     "home": true,
+     "for": 28,
+     "against": 14
+    }
+   ],
+   "epa_season": {
+    "off": -0.061,
+    "def": -0.06
+   },
+   "epa_last5": {
+    "off": -0.016,
+    "def": -0.029
+   }
+  },
+  {
+   "team": "NE",
+   "name": "New England Patriots",
+   "rating": 1.22,
+   "elo": 1529.0,
+   "record": {
+    "won": 8,
+    "lost": 7,
+    "tied": 0,
+    "margin_per_game": -1.7
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "NYJ",
+     "home": false,
+     "for": 0,
+     "against": 34
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "KC",
+     "home": false,
+     "for": 23,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "MIN",
+     "home": true,
+     "for": 9,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "BUF",
+     "home": true,
+     "for": 26,
+     "against": 24
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "LAC",
+     "home": false,
+     "for": 35,
+     "against": 10
+    }
+   ],
+   "epa_season": {
+    "off": 0.002,
+    "def": 0.025
+   },
+   "epa_last5": {
+    "off": -0.034,
+    "def": -0.038
+   }
+  },
+  {
+   "team": "NO",
+   "name": "New Orleans Saints",
+   "rating": -2.97,
+   "elo": 1408.0,
+   "record": {
+    "won": 5,
+    "lost": 10,
+    "tied": 0,
+    "margin_per_game": -3.0
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "ARI",
+     "home": true,
+     "for": 41,
+     "against": 16
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "TB",
+     "home": false,
+     "for": 32,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "CAR",
+     "home": false,
+     "for": 35,
+     "against": 52
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "GB",
+     "home": true,
+     "for": 20,
+     "against": 33
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "CIN",
+     "home": false,
+     "for": 9,
+     "against": 19
+    }
+   ],
+   "epa_season": {
+    "off": -0.012,
+    "def": 0.026
+   },
+   "epa_last5": {
+    "off": 0.046,
+    "def": 0.004
+   }
+  },
+  {
+   "team": "NYG",
+   "name": "New York Giants",
+   "rating": -2.13,
+   "elo": 1482.0,
+   "record": {
+    "won": 8,
+    "lost": 6,
+    "tied": 1,
+    "margin_per_game": -1.4
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "DET",
+     "home": false,
+     "for": 10,
+     "against": 17
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "CLE",
+     "home": true,
+     "for": 21,
+     "against": 13
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "SEA",
+     "home": false,
+     "for": 10,
+     "against": 38
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "SF",
+     "home": true,
+     "for": 23,
+     "against": 33
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "IND",
+     "home": false,
+     "for": 34,
+     "against": 30
+    }
+   ],
+   "epa_season": {
+    "off": 0.002,
+    "def": 0.015
+   },
+   "epa_last5": {
+    "off": 0.01,
+    "def": 0.08
+   }
+  },
+  {
+   "team": "NYJ",
+   "name": "New York Jets",
+   "rating": -2.29,
+   "elo": 1452.0,
+   "record": {
+    "won": 6,
+    "lost": 9,
+    "tied": 0,
+    "margin_per_game": 0.5
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "NE",
+     "home": true,
+     "for": 34,
+     "against": 0
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "ARI",
+     "home": false,
+     "for": 35,
+     "against": 14
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "DEN",
+     "home": true,
+     "for": 22,
+     "against": 24
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "MIA",
+     "home": false,
+     "for": 23,
+     "against": 12
+    },
+    {
+     "season": 2026,
+     "week": 11,
+     "opponent": "LAC",
+     "home": false,
+     "for": 27,
+     "against": 24
+    }
+   ],
+   "epa_season": {
+    "off": 0.017,
+    "def": 0.014
+   },
+   "epa_last5": {
+    "off": 0.065,
+    "def": -0.104
+   }
+  },
+  {
+   "team": "PHI",
+   "name": "Philadelphia Eagles",
+   "rating": -3.72,
+   "elo": 1347.0,
+   "record": {
+    "won": 4,
+    "lost": 11,
+    "tied": 0,
+    "margin_per_game": -7.3
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "HOU",
+     "home": true,
+     "for": 13,
+     "against": 17
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "SEA",
+     "home": true,
+     "for": 17,
+     "against": 25
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "IND",
+     "home": true,
+     "for": 0,
+     "against": 27
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "ARI",
+     "home": false,
+     "for": 38,
+     "against": 39
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "DAL",
+     "home": false,
+     "for": 39,
+     "against": 38
+    }
+   ],
+   "epa_season": {
+    "off": -0.095,
+    "def": 0.074
+   },
+   "epa_last5": {
+    "off": -0.063,
+    "def": 0.104
+   }
+  },
+  {
+   "team": "PIT",
+   "name": "Pittsburgh Steelers",
+   "rating": -0.18,
+   "elo": 1524.0,
+   "record": {
+    "won": 8,
+    "lost": 6,
+    "tied": 1,
+    "margin_per_game": 0.7
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "CAR",
+     "home": true,
+     "for": 6,
+     "against": 16
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "BAL",
+     "home": true,
+     "for": 13,
+     "against": 13
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "JAX",
+     "home": false,
+     "for": 9,
+     "against": 27
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "HOU",
+     "home": true,
+     "for": 13,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "DEN",
+     "home": true,
+     "for": 27,
+     "against": 5
+    }
+   ],
+   "epa_season": {
+    "off": -0.07,
+    "def": -0.064
+   },
+   "epa_last5": {
+    "off": -0.177,
+    "def": -0.136
+   }
+  },
+  {
+   "team": "SEA",
+   "name": "Seattle Seahawks",
+   "rating": 7.41,
+   "elo": 1679.0,
+   "record": {
+    "won": 10,
+    "lost": 5,
+    "tied": 0,
+    "margin_per_game": 7.6
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "LA",
+     "home": true,
+     "for": 20,
+     "against": 13
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "PHI",
+     "home": false,
+     "for": 25,
+     "against": 17
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "NYG",
+     "home": true,
+     "for": 38,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "DAL",
+     "home": true,
+     "for": 36,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "SF",
+     "home": false,
+     "for": 17,
+     "against": 20
+    }
+   ],
+   "epa_season": {
+    "off": 0.026,
+    "def": -0.076
+   },
+   "epa_last5": {
+    "off": 0.117,
+    "def": -0.069
+   }
+  },
+  {
+   "team": "SF",
+   "name": "San Francisco 49ers",
+   "rating": 5.98,
+   "elo": 1688.0,
+   "record": {
+    "won": 13,
+    "lost": 2,
+    "tied": 0,
+    "margin_per_game": 9.1
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "KC",
+     "home": false,
+     "for": 9,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "LAC",
+     "home": false,
+     "for": 31,
+     "against": 21
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "LA",
+     "home": true,
+     "for": 27,
+     "against": 12
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "NYG",
+     "home": false,
+     "for": 33,
+     "against": 23
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "SEA",
+     "home": true,
+     "for": 20,
+     "against": 17
+    }
+   ],
+   "epa_season": {
+    "off": 0.156,
+    "def": -0.041
+   },
+   "epa_last5": {
+    "off": 0.061,
+    "def": -0.064
+   }
+  },
+  {
+   "team": "TB",
+   "name": "Tampa Bay Buccaneers",
+   "rating": -0.0,
+   "elo": 1451.0,
+   "record": {
+    "won": 6,
+    "lost": 9,
+    "tied": 0,
+    "margin_per_game": 0.7
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "ATL",
+     "home": false,
+     "for": 26,
+     "against": 9
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "NO",
+     "home": true,
+     "for": 20,
+     "against": 32
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "BAL",
+     "home": false,
+     "for": 33,
+     "against": 32
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "LAC",
+     "home": true,
+     "for": 20,
+     "against": 12
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "CAR",
+     "home": true,
+     "for": 20,
+     "against": 38
+    }
+   ],
+   "epa_season": {
+    "off": -0.029,
+    "def": -0.049
+   },
+   "epa_last5": {
+    "off": 0.042,
+    "def": 0.015
+   }
+  },
+  {
+   "team": "TEN",
+   "name": "Tennessee Titans",
+   "rating": -7.06,
+   "elo": 1313.0,
+   "record": {
+    "won": 3,
+    "lost": 12,
+    "tied": 0,
+    "margin_per_game": -7.3
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "LV",
+     "home": false,
+     "for": 10,
+     "against": 16
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "IND",
+     "home": true,
+     "for": 20,
+     "against": 14
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "DET",
+     "home": false,
+     "for": 24,
+     "against": 31
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "WAS",
+     "home": true,
+     "for": 27,
+     "against": 20
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "JAX",
+     "home": false,
+     "for": 20,
+     "against": 37
+    }
+   ],
+   "epa_season": {
+    "off": -0.025,
+    "def": 0.102
+   },
+   "epa_last5": {
+    "off": 0.028,
+    "def": 0.051
+   }
+  },
+  {
+   "team": "WAS",
+   "name": "Washington Commanders",
+   "rating": -2.09,
+   "elo": 1487.0,
+   "record": {
+    "won": 7,
+    "lost": 7,
+    "tied": 1,
+    "margin_per_game": -0.9
+   },
+   "form": [
+    {
+     "season": 2026,
+     "week": 16,
+     "opponent": "MIN",
+     "home": false,
+     "for": 17,
+     "against": 10
+    },
+    {
+     "season": 2026,
+     "week": 15,
+     "opponent": "ATL",
+     "home": true,
+     "for": 21,
+     "against": 22
+    },
+    {
+     "season": 2026,
+     "week": 14,
+     "opponent": "HOU",
+     "home": true,
+     "for": 22,
+     "against": 19
+    },
+    {
+     "season": 2026,
+     "week": 13,
+     "opponent": "TEN",
+     "home": false,
+     "for": 20,
+     "against": 27
+    },
+    {
+     "season": 2026,
+     "week": 12,
+     "opponent": "ARI",
+     "home": false,
+     "for": 27,
+     "against": 17
+    }
+   ],
+   "epa_season": {
+    "off": 0.006,
+    "def": 0.011
+   },
+   "epa_last5": {
+    "off": 0.033,
+    "def": -0.033
+   }
+  }
+ ]
+}

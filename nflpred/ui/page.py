@@ -145,7 +145,7 @@ def payload(cfg: Config, captures: list[dict], ledger: dict, final: dict, track:
     last = rich[-1]
     return {"built_at_utc": now.isoformat(timespec="seconds"), "season": season, "weeks": weeks, "season_tally": {m: tally(every, m) for m in ("QB2", "B0")},
             "teams": last["teams"], "captured_at_utc": last["captured_at_utc"], "last_result_utc": last["last_result_utc"], "models": last["models"], "margin_sd": last["margin_sd"],
-            "scoreboard": scoreboard(judged), "line_model": market.MODEL, "both_model": combined.MODEL, "options": options(cfg.paths.root), "scores": about.get("scores", {}), "held": about.get("held", []), "figures": about.get("figures", []),
+            "scoreboard": scoreboard(judged), "line_model": max([market.MODEL, *(m.get("model", "") for m in lined.values())]), "both_model": max([combined.MODEL, *(b.get("model", "") for b in both.values())]), "options": options(cfg.paths.root), "scores": about.get("scores", {}), "held": about.get("held", []), "figures": about.get("figures", []),
             "track": track, "sources": last.get("sources", []), "old_sources": last.get("old_sources", []), "withheld": last.get("withheld", {})}
 
 

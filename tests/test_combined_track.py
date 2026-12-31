@@ -61,7 +61,7 @@ def test_nothing_that_makes_a_forecast_can_reach_the_combined_track():
 def test_saved_combined_files_follow_from_the_files_they_name():
     folder = C.record_dir(load_config())
     for c in C.load(folder) if folder.exists() else []:
-        assert c["track"] == "C" and c["model"] == C.MODEL and c["football_share"] == 0.1
+        assert c["track"] == "C" and c["model"] == (C.MODEL_BOOKS if any(g.get("model") == C.MODEL_BOOKS for g in c["games"]) else C.MODEL) and c["football_share"] == 0.1
         for g in c["games"]:
             assert g["kickoff_utc"] > c["captured_at_utc"][:19] + "Z"
             a = json.loads((ROOT / "experiments" / "forward" / g["football_file"]).read_text())

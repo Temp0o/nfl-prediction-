@@ -241,7 +241,7 @@ def test_betting_lines_that_cannot_be_saved_do_not_stop_the_football_forecast(fa
     assert out["result"] == "ok" and out["saved_file"] and "page" in calls and any("betting lines" in n for n in out["notes"])
 
 
-@pytest.mark.parametrize("step,word", [("market forecasts", "market-informed"), ("combined forecasts", "combined"), ("weather", "weather")])
+@pytest.mark.parametrize("step,word", [("odds", "fresh betting lines"), ("market forecasts", "market-informed"), ("combined forecasts", "combined"), ("weather", "weather")])
 def test_extras_that_fail_are_named_and_do_not_stop_the_page(fake, step, word):
     cfg, root, calls, st = fake
     st["fail"] = step

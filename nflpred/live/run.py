@@ -73,7 +73,7 @@ def shell(step: str, args: list[str], root: Path, steps: list[dict], tries: int 
             steps.append({"step": step, "ok": False, "seconds": 0.0, "detail": "not started: the run had already taken too long"})
             break
         try:
-            r = subprocess.run([sys.executable, *args], cwd=root, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(root)}, timeout=limit)
+            r = subprocess.run([sys.executable, *args], cwd=root, capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if k != "ODDS_API_KEY" or step == "odds"}, "PYTHONPATH": str(root)}, timeout=limit)
         except subprocess.TimeoutExpired:
             r = subprocess.CompletedProcess(args, 124, "", f"stopped after {limit:.0f} seconds without finishing")
         steps.append({"step": step, "ok": r.returncode == 0, "seconds": round(time.monotonic() - t0, 1), **({} if r.returncode == 0 else {"detail": _tail(r.stdout + "\n" + r.stderr)})})
@@ -198,6 +198,10 @@ def _run(cfg: Config, dcfg, season: int, now: datetime, trigger: str, before: di
                 step("betting lines", ["experiments/forward/save_lines.py", f"experiments/forward/{saved}"])
             except StepFailed:
                 notes.append("the betting lines could not be saved for comparison")
+        try:                                                                   # optional: without a key it does nothing; the only step given the key
+            step("odds", ["-m", "nflpred.market.odds", str(season)])
+        except StepFailed:
+            notes.append("the fresh betting lines could not be fetched")
         try:                                                                   # the market track runs in its own process, after the football forecasts are saved, and cannot stop them
             step("market forecasts", ["-m", "nflpred.market.live", str(season)])
         except StepFailed:

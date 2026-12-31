@@ -51,6 +51,7 @@ jobs:
         timeout-minutes: 19              # the routine stops itself after 15; this leaves time to save
         env:
           TRIGGER: ${{ github.event_name }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}   # optional: fresh betting lines; without it nothing changes
         run: python -m nflpred live run --force --trigger "$TRIGGER"
       - name: Save the result
         env:

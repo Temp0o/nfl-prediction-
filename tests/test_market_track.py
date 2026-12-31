@@ -41,7 +41,10 @@ def test_no_football_module_can_reach_the_market_track():
 def test_saved_market_files_say_what_they_are():
     folder = M.record_dir(load_config())
     for c in M.load(folder) if folder.exists() else []:
-        assert c["track"] == "B" and c["model"] == M.MODEL and c["lines_fetched_at_utc"] and c["lines_sha256"], c["file"]
-        lines = pd.DataFrame(c["games"]).set_index("game_id")
-        np.testing.assert_allclose(M.forecast(lines)["p_home_win"], lines["p_home_win"], atol=1e-6)
+        books = [g for g in c["games"] if g.get("model") == M.MODEL_BOOKS]
+        assert c["track"] == "B" and c["model"] == (M.MODEL_BOOKS if books else M.MODEL) and c["lines_fetched_at_utc"] and c["lines_sha256"], c["file"]
+        assert all(0 < g["p_home_win"] < 1 and g["bookmakers"] >= 3 and g["basis"] == f"median of {g['bookmakers']} bookmakers" and g["lines_fetched_at_utc"] for g in books), c["file"]
+        if unnamed := [g for g in c["games"] if g not in books]:
+            lines = pd.DataFrame(unnamed).set_index("game_id")
+            np.testing.assert_allclose(M.forecast(lines)["p_home_win"], lines["p_home_win"], atol=1e-6)
         assert all(g["kickoff_utc"] > c["captured_at_utc"][:19] + "Z" for g in c["games"]), c["file"]

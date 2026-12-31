@@ -19,6 +19,7 @@ from ..market import live as market
 from ..ui import forward
 
 MODEL = "combined-1"
+MODEL_BOOKS = "combined-2"        # the same mix, resting on a market-2 line
 FOOTBALL_SHARE = 0.1
 FOOTBALL = "QB2"
 
@@ -40,7 +41,7 @@ def combine(football: dict[str, dict], lines: dict[str, dict], now: datetime) ->
         if p is None or m is None or m["p_home_win"] is None or pd.Timestamp(f["kickoff_utc"]) <= pd.Timestamp(now):
             continue
         out.append({"game_id": gid, "week": f["week"], "kickoff_utc": f["kickoff_utc"], "home": f["home"], "away": f["away"], "p_home_win": round(blend(m["p_home_win"], p), 6),
-                    "p_football": p, "p_line": m["p_home_win"], "football_file": f["file"], "line_file": m["file"]})
+                    "p_football": p, "p_line": m["p_home_win"], "football_file": f["file"], "line_file": m["file"]} | ({"model": MODEL_BOOKS} if m.get("model") == market.MODEL_BOOKS else {}))
     return sorted(out, key=lambda g: (g["kickoff_utc"], g["game_id"]))
 
 
@@ -50,7 +51,7 @@ def of_record(files: list[dict]) -> dict[str, dict]:
     for c in sorted(files, key=lambda c: c["captured_at_utc"]):
         for g in c["games"]:
             if pd.Timestamp(c["captured_at_utc"]) < pd.Timestamp(g["kickoff_utc"]):
-                out[g["game_id"]] = g | {"captured_at_utc": c["captured_at_utc"], "file": c["file"]}
+                out[g["game_id"]] = g | {"captured_at_utc": c["captured_at_utc"], "model": g.get("model", MODEL), "file": c["file"]}
     return out
 
 
@@ -69,12 +70,12 @@ def capture(cfg: Config, season: int, now: datetime | None = None) -> Path | Non
     games = [g for g in games if g["week"] == week]
     folder = record_dir(cfg)
     before = [c for c in load(folder) if c["season"] == season and c["week"] == week] if folder.exists() else []
-    numbers = lambda g: (g["p_football"], g["p_line"], g["kickoff_utc"])  # noqa: E731
+    numbers = lambda g: (g["p_football"], g["p_line"], g["kickoff_utc"], g.get("model"))  # noqa: E731
     if before:
         last = {g["game_id"]: numbers(g) for g in before[-1]["games"]}
         if all(last.get(g["game_id"]) == numbers(g) for g in games):
             return None
-    body = {"schema": 1, "track": "C", "model": MODEL, "note": "combined: nine tenths betting line, one tenth football model (log-odds); level with the plain betting line in tests, not shown to beat it; for information only, not betting advice",
+    body = {"schema": 1, "track": "C", "model": MODEL_BOOKS if any("model" in g for g in games) else MODEL, "note": "combined: nine tenths betting line, one tenth football model (log-odds); level with the plain betting line in tests, not shown to beat it; for information only, not betting advice",
             "football_share": FOOTBALL_SHARE, "season": int(season), "week": int(week), "captured_at_utc": now.isoformat(timespec="seconds"), "games": games}
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{season}_w{week:02d}_{now:%Y%m%dT%H%M%SZ}.json"

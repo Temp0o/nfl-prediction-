@@ -2,7 +2,7 @@
 
 Updated 2026-12-31. Written so that a person or an AI advisor who has not seen the work can continue it. Repository: https://github.com/Temp0o/nfl-prediction-, branch `claude/serene-gauss-rviang` (`main` is the old version and has been left alone). Site: https://temp0o.github.io/nfl-prediction-/. Full report: `docs/FINAL_REPORT_2026-12-31.md`.
 
-**The short version.** The football-only model picks about **63 to 65 of 100 winners**. On the 2,181 games of 2016-2023, which tested it and never tuned it, it picked 64.6%; the older baseline 62.4%; the betting favorite 66.1%. 65% is about where it stands, **not something it has shown it beats**. Twenty-five more ideas were tested on 2026-12-31 (better quarterback ratings, injuries weighted by playing time, boosted trees, a neural net, averages, blends with the betting line). None helped by more than luck, so none was adopted. Everything runs without a person on GitHub, with **one switch left for the owner** (section A).
+**The short version.** The football-only model picks about **63 to 65 of 100 winners**. On the 2,181 games of 2016-2023, which tested it and never tuned it, it picked 64.6%; the older baseline 62.4%; the betting favorite 66.1%. 65% is about where it stands, **not something it has shown it beats**. Twenty-five more ideas were tested on 2026-12-31 (better quarterback ratings, injuries weighted by playing time, boosted trees, a neural net, averages, blends with the betting line). None helped by more than luck, so none was adopted. A later round of three (a model that learns from the betting line) gave slightly better percentages and no more winners (`docs/research/ROUND7_2026-12-31.md`). Everything runs without a person on GitHub, with **one switch left for the owner** (section A).
 
 ---
 
@@ -78,7 +78,7 @@ Reports: `docs/research/RESULTS_N1_2016_2021_2026-12-31.md`, `ROUND6_2026-12-31.
 - **No public football-only model was found that beats the closing line.** Self-reported figures are mostly 64 to 65%.
 - **Weak spot:** games after a large quarterback change (59.5% of 163 games in 2022-2023).
 
-Tested and rejected, about 185 variants in total: form over 3 to 10 games, home and road splits, strong and weak opponents, head-to-head, coaching changes, travel, late-season weighting, third downs, red zone, pressure, special teams, success rate, close-game efficiency, expected points on top of margins, state-space ratings, turnover luck, injuries (two ways), recent seasons only, recalibration, averages, stacking, boosted trees, neural nets, market blends.
+Tested and not used, 188 variants in total: form over 3 to 10 games, home and road splits, strong and weak opponents, head-to-head, coaching changes, travel, late-season weighting, third downs, red zone, pressure, special teams, success rate, close-game efficiency, expected points on top of margins, state-space ratings, turnover luck, injuries (two ways), recent seasons only, recalibration, averages, stacking, boosted trees, neural nets, market blends, weights learned from the closing spread, corrections of the line by situation.
 
 ---
 
@@ -101,7 +101,7 @@ Tested and rejected, about 185 variants in total: form over 3 to 10 games, home 
 | 1 | **Let the forward record run,** and compare football only, B0 and the line on games saved before kickoff | none by itself; the only clean proof left | certain: about 270 games a season | none | none |
 | 2 | **Learn the starter chance** from 2025-2027 depth charts instead of the fixed 90% | small overall, several points in about one team-game in ten | right direction on 47 cases, not proven | easy (`experiments/qb2/qb_chance.py`) | low: score starters, not games |
 | 3 | **A source for the inactive list** and late quarterback news before kickoff | up to about 0.002 log loss | the ceiling was measured | medium; no free permitted source found | licensing |
-| 4 | **Resting starters in weeks 17-18** from standings | small overall, large in a few games | plausible, never tested here | medium | few games, easy to overfit |
+| 4 | **Resting starters in weeks 17-18** from standings | small overall, large in a few games | only tried inside the wide model of round 7, never on its own | medium | few games, easy to overfit |
 | 5 | **Averaging six models** (best of round 6) | 0.0007 log loss, no winners | not separable from luck on 3,481 games | easy | more to maintain |
 | 6 | **Rookie quarterbacks** by draft position | about 5% of games | the present single starting value is crude | easy | low |
 | 7 | **Totals and team points** | none for winners | an extra output | medium | low |

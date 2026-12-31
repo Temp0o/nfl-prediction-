@@ -60,7 +60,7 @@ jobs:
           git commit -q -m "Live: $(python -c 'import json; s=json.load(open("site/status.json")); print(s["result"], "-", s.get("saved_file") or s.get("forecast") or s.get("failed_step"))')"
           for i in 1 2 3 4 5; do
             git push -q origin "HEAD:$BRANCH" && exit 0
-            sleep $((i * 5)); git fetch -q origin "$BRANCH" && git rebase -q -X theirs "origin/$BRANCH" || { git rebase --abort || true; }
+            sleep $((i * 5)); git fetch -q origin "$BRANCH" && git rebase -q --autostash -X theirs "origin/$BRANCH" || { git rebase --abort || true; }
           done
           echo "::error::the result could not be pushed"; exit 1
       - name: Publish the page

@@ -6,7 +6,7 @@
     expected to play   the FINAL report is in and gives the player no game status
     unknown            no final report yet, or no report at all
 
-A blank game status means "not decided yet" before the team's final report and "cleared" after it, so the time the report file was made decides which.
+A blank game status means "not decided yet" before the team's final report and "cleared" after it, so the time we first saw the team's latest row decides which.
 Sources and play rates: docs/research/INJURY_ROSTER_SOURCES_2026-12-31.md.
 """
 from __future__ import annotations
@@ -27,9 +27,10 @@ def final_report_due(kickoff_utc: datetime) -> datetime:
     return datetime.combine(local.date() - timedelta(days=DAYS_BEFORE[local.strftime("%A")]), time(16, 0), EASTERN)
 
 
-def is_final(kickoff_utc: datetime, report_file_made: datetime | None, team_has_rows: bool) -> bool:
-    """The team's final report is in: the file was made after the deadline and holds rows for the team this week."""
-    return bool(team_has_rows and report_file_made is not None and report_file_made > final_report_due(kickoff_utc))
+def is_final(kickoff_utc: datetime, team_last_change: datetime | None) -> bool:
+    """The team's own final report is in: something in THIS TEAM's rows for the week was first seen after the deadline. The age of the whole file proves nothing about one
+    team, whose report may be late or missing; when a final report changes nothing the state stays "unknown", the cautious side."""
+    return bool(team_last_change is not None and team_last_change == team_last_change and team_last_change > final_report_due(kickoff_utc))
 
 
 def state(report_status: str | None, roster_status: str | None, final: bool) -> tuple[str, str]:

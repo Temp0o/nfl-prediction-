@@ -1,2 +1,3 @@
-# What the unattended routine needs on top of requirements-lock.txt: a reader for the second injury source. Without it the forecasts still run and the page says that source is missing.
-pyarrow==27.0.0
+# What the unattended routine needs on top of requirements-lock.txt: a reader for the second injury source (parquet). Never add pyarrow here: its presence changes how pandas
+# stores text and the frozen data code fails. Without DuckDB the forecasts still run and the page says that source is missing.
+duckdb==2.0.1

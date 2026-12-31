@@ -26,8 +26,8 @@ def test_reports_are_due_on_the_leagues_days_at_4_pm_eastern():
 def test_a_blank_status_is_unknown_until_the_final_report_and_missing_is_never_healthy():
     due = A.final_report_due(SUNDAY)
     before, after = due - timedelta(hours=1), due + timedelta(hours=9)
-    assert not A.is_final(SUNDAY, before, True) and A.is_final(SUNDAY, after, True)
-    assert not A.is_final(SUNDAY, None, True) and not A.is_final(SUNDAY, after, False)
+    assert not A.is_final(SUNDAY, before) and A.is_final(SUNDAY, after)
+    assert not A.is_final(SUNDAY, None) and not A.is_final(SUNDAY, pd.NaT)
     assert A.state(None, "ACT", False)[0] == A.UNKNOWN and A.state(None, None, False)[0] == A.UNKNOWN
     assert A.state(None, "ACT", True)[0] == A.EXPECTED
 
@@ -167,7 +167,10 @@ def fake(tmp_path, monkeypatch):
     fake_state = {"fail": None}
     monkeypatch.setattr(run, "shell", shell)
 
-    def forecast(c, season, steps, notes):
+    monkeypatch.setattr(run, "gather", lambda c, s, n: None)
+    monkeypatch.setattr(run, "freshness", lambda c, e: {"sources": [{"source": "injuries"}], "last_result_utc": "2026-12-29T01:15:00Z"})
+
+    def forecast(c, season, steps, notes, extras):
         calls.append("forecast")
         p = tmp_path / "experiments" / "forward" / "2026_w17_x.json"
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -189,12 +192,44 @@ def test_a_failed_check_stops_everything_after_it_and_is_reported(fake):
     assert len((root / "experiments" / "live" / "runs_2026.jsonl").read_text().splitlines()) == 2
 
 
-def test_a_page_that_fails_its_check_is_not_published(fake):
+def test_a_page_that_fails_its_check_is_not_published_but_the_forecast_stays(fake):
     cfg, root, calls, st = fake
     st["fail"] = "check page"
     bad = run.run(cfg, force=True)
     assert bad["result"] == "failed" and (root / "site" / "index.html").read_text() == "last good page"
-    assert not (root / "experiments" / "forward" / "2026_w17_x.json").exists() and bad["saved_file"] is None
+    assert (root / "experiments" / "forward" / "2026_w17_x.json").exists() and bad["saved_file"] == "2026_w17_x.json"
+
+
+def test_betting_lines_that_cannot_be_saved_do_not_stop_the_football_forecast(fake):
+    cfg, root, calls, st = fake
+    st["fail"] = "betting lines"
+    out = run.run(cfg, force=True)
+    assert out["result"] == "ok" and out["saved_file"] and "page" in calls and any("betting lines" in n for n in out["notes"])
+
+
+def test_the_ages_shown_are_from_the_last_good_run(fake):
+    cfg, root, calls, st = fake
+    good = run.run(cfg, force=True)
+    st["fail"] = "download"
+    bad = run.run(cfg, force=True)
+    assert good["sources"] == bad["sources"] == [{"source": "injuries"}] and bad["last_result_utc"] == "2026-12-29T01:15:00Z"
+
+
+def test_an_unbelievable_forecast_is_never_written():
+    g = {"game_id": "g", "kickoff_utc": "2027-01-03T18:00:00Z", "p_home_win": {"QB2": 0.6}, "margin_home": 3.0}
+    body = {"captured_at_utc": "2026-12-31T00:00:00Z", "games": [g]}
+    forward.check(body)
+    for bad in ({"p_home_win": {"QB2": None}}, {"p_home_win": {"QB2": 0.999}}, {"margin_home": -6.0}, {"kickoff_utc": "2026-12-30T18:00:00Z"}):
+        with pytest.raises(ValueError):
+            forward.check({**body, "games": [{**g, **bad}]})
+    with pytest.raises(ValueError, match="twice"):
+        forward.check({**body, "games": [g, g]})
+
+
+def test_pyarrow_stays_out_of_the_routine():
+    """With pyarrow installed pandas changes its text type and the frozen table builder fails (first run on GitHub, 2026-12-31)."""
+    for f in ("requirements-live.txt", "requirements-lock.txt"):
+        assert not any(x.lower().startswith("pyarrow") for x in (load_config().paths.root / f).read_text().splitlines())
 
 
 # ------------------------------------------------------------------ what is in the repository

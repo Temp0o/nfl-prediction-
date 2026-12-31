@@ -163,7 +163,8 @@ def _injuries(status: pd.DataFrame, rows: pd.DataFrame, game_id: str, team: str,
     if st.empty or st["availability"].iloc[0] != "available":
         return {"known": False, "final": False, "due_utc": f"{pd.Timestamp(availability.final_report_due(kickoff)).tz_convert('UTC'):%Y-%m-%dT%H:%M:%SZ}", "players": []}
     r = rows[(rows["game_id"] == game_id) & (rows["team"] == team)]
-    final = availability.is_final(kickoff, extras.report_made, len(r) > 0)
+    seen = pd.to_datetime(r["known_at"], utc=True).max()
+    final = availability.is_final(kickoff, None if pd.isna(seen) else seen)
     order = {"Out": 0, "Doubtful": 1, "Questionable": 2, "Did not practice": 3}
     out = []
     for x in r.itertuples():
@@ -174,15 +175,14 @@ def _injuries(status: pd.DataFrame, rows: pd.DataFrame, game_id: str, team: str,
             out.append({"name": x.full_name, "position": x.position_group, "status": label, "injury": injury if isinstance(injury, str) else None, "state": state, "why": why,
                         "second_source": extras.espn.get((team, name_key(x.full_name)))})
     return {"known": True, "final": final, "final_status": bool(r["report_status"].notna().any()), "due_utc": f"{pd.Timestamp(availability.final_report_due(kickoff)).tz_convert('UTC'):%Y-%m-%dT%H:%M:%SZ}",
-            "first_seen_utc": f"{pd.to_datetime(r['known_at'], utc=True).max():%Y-%m-%dT%H:%M:%SZ}", "listed": int(len(r)), "players": sorted(out, key=lambda p: (order[p["status"]], str(p["name"])))}
+            "first_seen_utc": None if pd.isna(seen) else f"{seen:%Y-%m-%dT%H:%M:%SZ}", "listed": int(len(r)), "players": sorted(out, key=lambda p: (order[p["status"]], str(p["name"])))}
 
 
 @dataclass(frozen=True)
 class Extras:
-    """Context that is shown but never fed to the model: this week's roster statuses, ESPN's dated injury list, and when the injury file was made."""
+    """Context that is shown but never fed to the model: this week's roster statuses and ESPN's dated injury list."""
     roster: dict = field(default_factory=dict)              # gsis_id -> ACT, RES, INA ...
     espn: dict = field(default_factory=dict)                # (team, name key) -> Out, Questionable ...
-    report_made: datetime | None = None
     sources: tuple = ()
 
 
@@ -260,6 +260,23 @@ def reasons(parts: pd.Series, p: float, neutral: bool) -> list[dict]:
     return [{"factor": k, "logit": round(v, 5), "points": round(100 * (p - 1.0 / (1.0 + np.exp(-(total - v)))), 2)} for k, v in c.items()]
 
 
+def check(body: dict) -> None:
+    """The file's own sanity, before it is written: it can never be corrected afterwards."""
+    made = pd.Timestamp(body["captured_at_utc"])
+    if not body["games"]:
+        raise ValueError("no game in the forecast")
+    for g in body["games"]:
+        p = g["p_home_win"]["QB2"]
+        if not (isinstance(p, float) and 0.02 < p < 0.98):
+            raise ValueError(f"{g['game_id']}: probability {p} is missing or not believable")
+        if (g["margin_home"] > 0) != (p > 0.5) and abs(g["margin_home"]) > 3:
+            raise ValueError(f"{g['game_id']}: margin {g['margin_home']} and probability {p} point to different teams")
+        if pd.Timestamp(g["kickoff_utc"]) <= made:
+            raise ValueError(f"{g['game_id']}: already kicked off")
+    if len({g["game_id"] for g in body["games"]}) != len(body["games"]):
+        raise ValueError("a game appears twice")
+
+
 def capture(cfg: Config, season: int, week: int | None = None, out: Path | None = None, extras: Extras | None = None, only_if_changed: bool = False) -> Path:
     """Save one file for the games of `week` (default: the next week) that have not kicked off. With `only_if_changed`, raise NothingToSave when the last file says the same."""
     now, extras = datetime.now(timezone.utc), extras or Extras()
@@ -330,6 +347,7 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
     body["changes"] = differences(last[-1] if last else None, body)
     if only_if_changed and not body["changes"]:
         raise NothingToSave("unchanged", f"no new file: nothing has changed since {last[-1]['file']}")
+    check(body)
     path = folder / f"{season}_w{head['week']:02d}_{now:%Y%m%dT%H%M%SZ}.json"
     text = json.dumps(body, separators=(",", ":"), allow_nan=False) + "\n"
     with open(path, "x") as fh:

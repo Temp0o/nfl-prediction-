@@ -17,6 +17,7 @@ from ..data.settings import DataCfg
 from .state import folder
 
 ROSTERS = "https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_{season}.csv"
+ESPN_COLUMNS = ("as_of_date", "team_display_name", "athlete_display_name", "status")
 ESPN = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nfl_injuries/injuries_{season}.parquet"
 
 
@@ -77,9 +78,14 @@ def name_key(name: str) -> str:
 
 
 def espn(dcfg: DataCfg, season: int, team_of: dict) -> dict:
-    """{'by_player': {(team, name key): status}, 'as_of'} from the latest dated snapshot. Needs pyarrow (requirements-live.txt). `team_of`: full team name -> our code."""
+    """{'by_player': {(team, name key): status}, 'as_of'} from the latest dated snapshot. `team_of`: full team name -> our code.
+
+    The file is parquet. It is read with DuckDB (requirements-live.txt), not with pyarrow: with pyarrow installed pandas changes its text type everywhere, and the frozen
+    data code does not work with that."""
+    import duckdb
     path, updated = fetch(ESPN.format(season=season), dcfg)
-    return {**latest_espn(pd.read_parquet(path, columns=["as_of_date", "team_display_name", "athlete_display_name", "status"]), team_of), "updated_utc": updated}
+    rows = duckdb.connect().execute(f"SELECT {', '.join(ESPN_COLUMNS)} FROM read_parquet(?)", [str(path)]).fetchall()
+    return {**latest_espn(pd.DataFrame(rows, columns=list(ESPN_COLUMNS)), team_of), "updated_utc": updated}
 
 
 def latest_espn(d: pd.DataFrame, team_of: dict) -> dict:

@@ -1,6 +1,6 @@
 """One unattended run: put the injury record back, refresh, build, validate, save forecasts if anything changed, save the betting lines apart, rebuild the page, write the status.
 
-Every step runs in its own process and is timed. The first failing step stops the run: nothing after it happens, the page keeps the last good forecasts, and
+Every step runs in its own process and is timed. The first failing step stops the run: nothing after it happens, the page keeps the last good forecasts, a forecast already saved is kept, and
 `site/status.json` says what failed and since when, so old information is never presented as current. Trains nothing; never touches the ledgers or an earlier file.
 """
 from __future__ import annotations
@@ -99,23 +99,36 @@ def gather(cfg: Config, season: int, notes: list[str]):
                       "covers": f"snapshot of {e['as_of']}"})
     except Exception as ex:
         notes.append(f"the second injury source could not be read ({_line(ex)})")
-    meta = dcfg.raw_dir / "injuries" / f"injuries_{season}.csv.meta.json"
-    made = extra.to_utc_text(json.loads(meta.read_text()).get("last_modified")) if meta.exists() else None
-    return forward.Extras(roster=roster, espn=espn, report_made=None if made is None else datetime.fromisoformat(made.replace("Z", "+00:00")), sources=tuple(found))
+    return forward.Extras(roster=roster, espn=espn, sources=tuple(found))
 
 
-def forecast(cfg: Config, season: int, steps: list[dict], notes: list[str]) -> tuple[str, str | None, list[str]]:
+def freshness(cfg: Config, extras) -> dict:
+    """Ages of the sources as of THIS run, whether or not it saved a forecast; the page shows these."""
+    import pandas as pd
+    from ..data.pregame import PregameData
+    from ..ui import forward
+    dcfg = load_data_cfg(cfg)
+    pg = PregameData(cfg, dcfg)
+    games = pg.table("dim_game")
+    done = games[games["is_played"].fillna(False).astype(bool)]
+    return {"sources": forward.sources(dcfg, games, pg.depth_asof("final")[1]) + list(extras.sources), "last_result_utc": f"{pd.to_datetime(done['kickoff_utc'], utc=True).max():%Y-%m-%dT%H:%M:%SZ}"}
+
+
+def forecast(cfg: Config, season: int, steps: list[dict], notes: list[str], extras) -> tuple[str, str | None, list[str]]:
     """('ok' | 'unchanged' | 'waiting' | 'idle', file name or None, what changed)"""
     from ..serving.preview import PreviewError
-    from ..ui import forward
+    from ..ui import forward, model_store
     t0 = time.monotonic()
+    if not model_store.model_path(cfg, season).exists():
+        notes.append(f"no model has been fitted for {season} yet, so there are no forecasts for it (python -m nflpred ui fit --season {season})")
+        return "idle", None, []
     try:
-        path = forward.capture(cfg, season, extras=gather(cfg, season, notes), only_if_changed=True)
+        path = forward.capture(cfg, season, extras=extras, only_if_changed=True)
     except forward.NothingToSave as ex:
         steps.append({"step": "forecast", "ok": True, "seconds": round(time.monotonic() - t0, 1), "detail": str(ex)[:300]})
         print(f"[forecast] {ex}", flush=True)
         return ex.kind, None, []
-    except (PreviewError, FileNotFoundError) as ex:                            # no game left to forecast, or next season's model is not fitted yet
+    except PreviewError as ex:                                                 # no game left to forecast
         notes.append(_line(ex))
         steps.append({"step": "forecast", "ok": True, "seconds": round(time.monotonic() - t0, 1), "detail": str(ex)[:300]})
         print(f"[forecast] {ex}", flush=True)
@@ -152,7 +165,7 @@ def _run(cfg: Config, dcfg, season: int, now: datetime, trigger: str, before: di
     saved, forecast_state = None, None
     page = root / "site" / "index.html"
     last_page = page.read_bytes() if page.exists() else None
-    new_files: list[Path] = []
+    fresh = {k: before[k] for k in ("sources", "last_result_utc") if k in before}
     try:
         try:
             print(f"[injury record] {state.restore(cfg, dcfg, season)}", flush=True)
@@ -163,24 +176,24 @@ def _run(cfg: Config, dcfg, season: int, now: datetime, trigger: str, before: di
         shell("build tables", ["-m", "nflpred", "data", "build"], root, steps)
         shell("validate", ["-m", "nflpred", "data", "validate"], root, steps)
         print(f"[injury record] {state.save(cfg, dcfg, season)}", flush=True)
-        forecast_state, saved, changes = forecast(cfg, season, steps, notes)
-        if saved:
-            path = root / "experiments" / "forward" / saved
-            new_files += [path, path.with_name(f"{path.stem}_market_benchmark.json")]
-            shell("betting lines", ["experiments/forward/save_lines.py", f"experiments/forward/{saved}"], root, steps)
+        extras = gather(cfg, season, notes)
+        fresh = freshness(cfg, extras)
+        forecast_state, saved, changes = forecast(cfg, season, steps, notes, extras)
+        if saved:                                                              # checked before it was written, so it stays whatever happens next
+            try:
+                shell("betting lines", ["experiments/forward/save_lines.py", f"experiments/forward/{saved}"], root, steps)
+            except StepFailed:
+                notes.append("the betting lines could not be saved for comparison")
         shell("page", ["-m", "nflpred", "ui", "build"], root, steps)
         shell("check page", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_ui.py"], root, steps)
         out |= {"result": "ok", "forecast": forecast_state}
     except StepFailed as ex:
-        for f in new_files:                                                    # made seconds ago by this run and never published: a file that fails its check is not kept
-            f.unlink(missing_ok=True)
-        if last_page is not None:
+        if last_page is not None:                                              # only the page goes back to the last good one; a saved forecast is never deleted
             page.write_bytes(last_page)
-        saved, changes = None, []
         out |= {"result": "failed", "failed_step": ex.step, "message": ex.detail, "forecast": forecast_state}
     done = stamp()
     good = out["result"] == "ok"
-    out |= {"finished_utc": done, "steps": steps, "notes": notes, "saved_file": saved, "changes": changes[:60],
+    out |= {**fresh, "finished_utc": done, "steps": steps, "notes": notes, "saved_file": saved, "changes": changes[:60],
             "last_good_utc": done if good else before.get("last_good_utc"), "last_saved_file": saved or before.get("last_saved_file"),
             "last_saved_utc": done if saved else before.get("last_saved_utc"), "failures_in_a_row": 0 if good else int(before.get("failures_in_a_row", 0)) + 1}
     p = status_path(cfg)

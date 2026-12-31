@@ -278,13 +278,14 @@ $('tsort').addEventListener('change',teams);
 
 // ---- shell
 // Ages are worked out in the reader's browser, so an old page says that it is old even if the updates have stopped.
-const S=D.sources||[],ago=t=>{const m=Math.max(0,(Date.now()-new Date(t))/6e4);return m<90?`${Math.round(m)} minute${Math.round(m)===1?'':'s'} ago`:m<2880?`${Math.round(m/60)} hours ago`:`${Math.round(m/1440)} days ago`};
+let S=D.sources||[];const ago=t=>{const m=Math.max(0,(Date.now()-new Date(t))/6e4);return m<90?`${Math.round(m)} minute${Math.round(m)===1?'':'s'} ago`:m<2880?`${Math.round(m/60)} hours ago`:`${Math.round(m/1440)} days ago`};
 const season=()=>{const m=new Date().getUTCMonth()+1;return m>=9||m<=2};
-const fresh=st=>{const good=st?.last_good_utc||D.built_at_utc,bad=[],i=S.find(x=>x.source==='injuries'),out=[`<span>Last checked ${ago(good)} (${when(good,full)})</span>`];
+const fresh=st=>{if(st?.sources)S=st.sources;const last=st?.last_result_utc||D.last_result_utc,good=st?.last_good_utc||D.built_at_utc,bad=[],i=S.find(x=>x.source==='injuries'),out=[`<span>Last checked ${ago(good)} (${when(good,full)})</span>`];
 if(st&&st.result!=='ok')bad.push(`The last update failed on ${when(st.finished_utc,full)}. The picks shown are the last good ones.`);
 if(season()&&Date.now()-new Date(good)>30*36e5)bad.push(`This page has not been updated for ${ago(good).replace(' ago','')}. Treat it as out of date.`);
 if(i?.updated_utc){out.push(`<span>Injury reports published ${ago(i.updated_utc)}</span>`);if(season()&&Date.now()-new Date(i.updated_utc)>36*36e5)bad.push('The injury reports are more than a day and a half old. A player may have been ruled out since.')}
-out.push(`<span>Results through ${when(D.last_result_utc,{weekday:'short',month:'short',day:'numeric'})}</span>`);
+out.push(`<span>Results through ${when(last,{weekday:'short',month:'short',day:'numeric'})}</span>`);
+const held=Object.entries(D.withheld||{});if(held.length)bad.push(`No pick yet for ${list(held.map(([g])=>g.split('_').slice(2).join(' at ')))}: ${held[0][1]}.`);
 for(const n of st?.notes||[])bad.push(n[0].toUpperCase()+n.slice(1)+'.');
 $('fresh').firstElementChild.innerHTML=bad.map(b=>`<span class="bad">${esc(b)}</span>`).join('')+out.join('');
 $('srcn').textContent=`Everything here was last checked ${when(good,full)}. A new pick is saved only when something changed.`;

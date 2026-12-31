@@ -43,7 +43,7 @@ The live version adds two things that could not be tested on 2009-2015: the expe
 - **Research:** the recent misses (`docs/research/RECENT_GAMES_2026-12-30.md`), competing models and data sources (`docs/research/COMPETITORS_2026-12-30.md`).
 - **Experiments:** two rounds registered before running, 32 + 5 variants (`docs/research/PREREG_ROUND4_...`, `PREREG_ROUND5_...`, results in `RESULTS_ROUND4_5_2026-12-30.md`).
 - **One more registered experiment, not adopted:** a corrected starter chance (`docs/research/PREREG_STARTER_CHANCE_2026-12-30.md`).
-- **Two independent reviews** (method; page), by agents that wrote none of the code. The method review refitted every season, matched all figures and found no leakage; its criticisms are fixed or listed in E.
+- **Two independent reviews** (method; page), by agents that wrote none of the code. The method review refitted the seven test seasons and 2024-2025, matched the model figures, and found no leakage in what it tested. It did not check the 2009-2015 market figures, the margin error or whether the source's time stamps are true. Its criticisms are fixed or listed in E. The fixes themselves were not reviewed again.
 - **New feature:** `qb_change_diff` (`nflpred/features/qb_change.py`). **New model:** QB2 (`nflpred/models/qb2.py`), stored as plain numbers with a content hash, never refitted in-season.
 - **Web page** (new; there was none; prepared for GitHub Pages at https://temp0o.github.io/nfl-prediction-/ once the owner switches Pages on): weekly games with probability bars, projected margin, reasons, quarterback what-ifs, last five games and injuries; track record with comparison, seasons, calibration and error scores; team ratings; how it works. Works on phones and in dark mode, needs no server and loads nothing from other sites.
 - **Weekly pipeline:** `scripts/weekly.sh` (refresh, build, validate, save forecasts, save lines apart, rebuild page). Commands: `python -m nflpred ui fit|capture|build|serve`.
@@ -119,7 +119,7 @@ QB2 minus B0: log loss -0.0056 (-0.0169 to +0.0054), accuracy +1.4 points (-0.8 
 
 ## E. Current state
 
-- **Working and tested:** data pipeline, B0, QB2, weekly saving of forecasts, page, ledger and audit (provisional entries only).
+- **Working and tested:** data pipeline, B0, QB2, weekly saving of forecasts, page, ledger and audit (provisional entries only). About 1,100 automated tests; `python -m nflpred baseline verify` reproduces the original project's 28 results exactly.
 - **Partly done:** the official ledger is built but switched off by the owner. QB2 is not in the ledger; its record is the files in `experiments/forward/` plus the push time on GitHub.
 - **Not done:** projected scores for each team (a totals model exists but has not passed its test, so the page shows only the margin); automatic unattended runs (deliberately not enabled).
 - **Known problems:**
@@ -134,7 +134,7 @@ QB2 minus B0: log loss -0.0056 (-0.0169 to +0.0054), accuracy +1.4 points (-0.8 
 
 ## F. Best opportunities for improvement
 
-Ranked by likely effect on accuracy. Effects are the author's estimates unless a number is cited. For scale: 0.013 log loss, the gap between B0 and the market on 2009-2015, is worth about 1.4 points of accuracy.
+Ranked by likely effect on accuracy. Effects are the author's estimates unless a number is cited. For scale: on 2009-2015 the market leads B0 by 0.014 log loss and 0.8 points of accuracy; on 2024-2025 it leads QB2 by 0.025 and 1.4 points.
 
 | # | improvement | effect on accuracy | helps confidence? | difficulty | data available? |
 |---|---|---|---|---|---|

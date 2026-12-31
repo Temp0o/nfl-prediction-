@@ -261,7 +261,8 @@ def main(rehearse: bool) -> None:
     if not gap < 1e-6:
         raise SystemExit("VOID: the reference model does not reproduce its saved predictions; nothing was opened")
     why = "round 6 (docs/research/PREREG_ROUND6_2026-12-31.md): one primary and 16 secondary football-only variants against N1h on the development seasons 2009-2021"
-    tune, confirm = S.authorize(cfg, p2, p3, "tune", reason=why), S.authorize(cfg, p2, p3, "confirm", comparison=ID, reason=why)
+    confirm = S.authorize(cfg, p2, p3, "confirm", comparison=ID, reason=why)       # first: this one needs a fully committed window log
+    tune = S.authorize(cfg, p2, p3, "tune", reason=why)
     assert sorted([*tune.seasons, *confirm.seasons]) == list(SCORED)
     P = predict(df)
     r = report(P, "N1h", PRIMARY, SECONDARY, 9, 2011)

@@ -97,7 +97,8 @@ def main(rehearse: bool) -> None:
     else:
         P = pd.read_csv(HERE / "round6_per_game.csv.gz")
         why = "round 6 (docs/research/PREREG_ROUND6_2026-12-31.md): market-informed models and market/football blends against the plain betting line, development seasons 2009-2021"
-        a, b = S.authorize(cfg, p2, p3, "tune", reason=why), S.authorize(cfg, p2, p3, "confirm", comparison=ID, reason=why)
+        b = S.authorize(cfg, p2, p3, "confirm", comparison=ID, reason=why)          # first: this one needs a fully committed window log
+        a = S.authorize(cfg, p2, p3, "tune", reason=why)
         L = pd.concat([MK.load_market(cfg, a), MK.load_market(cfg, b, comparison=ID)])[["game_id", "spread_line", "home_moneyline", "away_moneyline"]]
     X, weights = predict(P, L)
     rb = report(X, REFERENCE, None, TRACK_B + TRACK_C, 8, 2013)

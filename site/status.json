@@ -1,96 +1,37 @@
 {
  "schema": 1,
- "run_id": "463b72369c1c",
- "trigger": "test",
+ "run_id": "2eddedbb0f48",
+ "trigger": "push",
  "season": 2026,
- "started_utc": "2026-12-31T02:00:01Z",
- "result": "ok",
- "forecast": "ok",
- "finished_utc": "2026-12-31T02:02:04Z",
+ "started_utc": "2026-12-31T02:05:50Z",
+ "result": "failed",
+ "failed_step": "build tables",
+ "message": "File \"/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pandas/core/arrays/arrow/array.py\", line 1037, in _evaluate_op_method | raise NotImplementedError(f\"{op.__name__} not implemented.\") | NotImplementedError: mod not implemented.",
+ "forecast": null,
+ "finished_utc": "2026-12-31T02:06:07Z",
  "steps": [
   {
    "step": "download",
    "ok": true,
-   "seconds": 9.1
+   "seconds": 11.3
   },
   {
    "step": "download again",
    "ok": true,
-   "seconds": 7.9
+   "seconds": 3.3
   },
   {
    "step": "build tables",
-   "ok": true,
-   "seconds": 6.4
-  },
-  {
-   "step": "validate",
-   "ok": true,
-   "seconds": 74.5
-  },
-  {
-   "step": "forecast",
-   "ok": true,
-   "seconds": 23.5,
-   "detail": "2026_w17_20261231T020141Z.json"
-  },
-  {
-   "step": "betting lines",
-   "ok": true,
-   "seconds": 0.5
-  },
-  {
-   "step": "page",
-   "ok": true,
-   "seconds": 1.4
+   "ok": false,
+   "seconds": 2.4,
+   "detail": "File \"/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pandas/core/arrays/arrow/array.py\", line 1037, in _evaluate_op_method | raise NotImplementedError(f\"{op.__name__} not implemented.\") | NotImplementedError: mod not implemented."
   }
  ],
  "notes": [],
- "saved_file": "2026_w17_20261231T020141Z.json",
- "changes": [
-  "BAL at CIN: Joe Burrow injury status unknown to listed_ok",
-  "BAL at CIN: CIN injury report",
-  "BAL at CIN: Jacoby Brissett injury status unknown to not_listed",
-  "BAL at CIN: BAL injury report",
-  "BAL at CIN: probability 73.1% to 73.8% for CIN",
-  "WAS at JAX: Trevor Lawrence injury status unknown to not_listed",
-  "WAS at JAX: JAX injury report",
-  "WAS at JAX: Jayden Daniels injury status unknown to listed_ok",
-  "WAS at JAX: WAS injury report",
-  "KC at LAC: Justin Herbert injury status unknown to not_listed",
-  "KC at LAC: LAC injury report",
-  "KC at LAC: Patrick Mahomes injury status unknown to listed_ok",
-  "KC at LAC: KC injury report",
-  "KC at LAC: probability 26.8% to 26.1% for LAC",
-  "BUF at MIA: MIA injury report",
-  "BUF at MIA: BUF injury report",
-  "IND at CLE: CLE injury report",
-  "IND at CLE: IND injury report",
-  "LA at TB: TB injury report",
-  "LA at TB: LA injury report",
-  "MIN at NYJ: NYJ injury report",
-  "MIN at NYJ: MIN injury report",
-  "NO at ATL: ATL injury report",
-  "NO at ATL: NO injury report",
-  "NYG at DAL: DAL injury report",
-  "NYG at DAL: NYG injury report",
-  "PIT at TEN: TEN injury report",
-  "PIT at TEN: PIT injury report",
-  "SEA at CAR: CAR injury report",
-  "SEA at CAR: SEA injury report",
-  "LV at ARI: ARI injury report",
-  "LV at ARI: LV injury report",
-  "DET at CHI: CHI injury report",
-  "DET at CHI: DET injury report",
-  "PHI at SF: SF injury report",
-  "PHI at SF: PHI injury report",
-  "DEN at NE: NE injury report",
-  "DEN at NE: DEN injury report",
-  "HOU at GB: GB injury report",
-  "HOU at GB: HOU injury report"
- ],
+ "saved_file": null,
+ "changes": [],
  "last_good_utc": "2026-12-31T02:02:04Z",
  "last_saved_file": "2026_w17_20261231T020141Z.json",
  "last_saved_utc": "2026-12-31T02:02:04Z",
- "failures_in_a_row": 0
+ "failures_in_a_row": 1
 }

@@ -137,7 +137,7 @@ Branch `claude/serene-gauss-rviang`, pushed without force. `main` untouched (`43
 
 ## 19. Deployment
 
-The site is built by GitHub Pages from this branch. The build of the routine's last commit (`8a57be6`) succeeded on GitHub, and the page files in that commit pass the browser tests. **The public address itself could not be opened from the development environment,** whose network does not allow it. The routine is installed and works when started by a push. **No timed run has been observed:** GitHub starts timers only from the default branch, which is still `main`.
+The site is built by GitHub Pages from this branch. Checked on 2026-12-31 at 03:13 UTC, for the routine's commit `8a57be6`: the build succeeded; the public address opens at desktop and phone size with all 16 games, no script errors and no requests to other sites; the page, its status file, manifest and icons are byte for byte the committed ones. The routine is installed and works when started by a push. **No timed run has been observed:** GitHub starts timers only from the default branch, which is still `main`.
 
 ## Commands
 

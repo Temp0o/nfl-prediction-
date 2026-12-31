@@ -1,0 +1,22 @@
+# Temporary: finds out what an Actions run may do in this repository (run at all, reach nflverse, push, read the Pages settings). Removed once answered.
+name: probe
+on:
+  push:
+    branches: [claude/serene-gauss-rviang]
+    paths: [.github/workflows/probe.yml]
+permissions:
+  contents: write
+  pages: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Does the data source answer
+        run: curl -s -L -o /dev/null -m 60 -w 'nflverse games.csv %{http_code} %{size_download} bytes\n' https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv
+      - name: May this run push and rebuild Pages
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git push --dry-run origin HEAD:claude/serene-gauss-rviang && echo "push: allowed"
+          gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{status,build_type,source,html_url}' || true

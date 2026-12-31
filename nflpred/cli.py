@@ -100,6 +100,8 @@ def main(argv=None) -> int:
     cli_predict.register(sub)
     from . import cli_ui
     cli_ui.register(sub)
+    from . import cli_live
+    cli_live.register(sub)
     a = p.parse_args(argv)
     return a.fn(a, load_config(a.config)) or 0
 

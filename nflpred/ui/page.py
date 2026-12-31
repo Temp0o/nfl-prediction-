@@ -18,7 +18,8 @@ from ..data.settings import load_data_cfg
 from . import forward
 
 HERE = Path(__file__).resolve().parent
-KEEP = ("game_id", "kickoff_utc", "home", "away", "stadium", "neutral_site", "division_game", "p_home_win", "margin_home", "factors", "teams", "games_before_this_one", "missing_results", "captured_at_utc")
+KEEP = ("game_id", "kickoff_utc", "home", "away", "stadium", "neutral_site", "division_game", "p_home_win", "margin_home", "factors", "teams", "games_before_this_one", "missing_results", "captured_at_utc",
+        "stage", "warnings")
 
 
 def page_path(cfg: Config) -> Path:
@@ -70,7 +71,7 @@ def payload(cfg: Config, captures: list[dict], ledger: dict, final: dict, track:
     last = rich[-1]
     return {"built_at_utc": now.isoformat(timespec="seconds"), "season": season, "weeks": weeks, "season_tally": {m: tally(every, m) for m in ("QB2", "B0")},
             "teams": last["teams"], "captured_at_utc": last["captured_at_utc"], "last_result_utc": last["last_result_utc"], "models": last["models"], "margin_sd": last["margin_sd"],
-            "track": track}
+            "track": track, "sources": last.get("sources", []), "old_sources": last.get("old_sources", []), "withheld": last.get("withheld", {})}
 
 
 def render(data: dict) -> str:

@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from ..config import Config
 from ..data.pregame import PregameData
 from ..data.settings import load_data_cfg
 from ..features import qb
+from ..live import availability
+from ..live.extra import name_key
 from ..models import qb2
 from ..provenance import sha256_file
 from ..serving import preview, registry
@@ -50,12 +53,58 @@ def code_state(root: Path) -> dict:
     return {"code_commit": git("rev-parse", "HEAD") or None, "code_changed_since_commit": bool(git("status", "--porcelain", "--", "nflpred")), "code_sha256": h.hexdigest()}
 
 
-def refuse_stale(rows: list[dict]) -> None:
-    """A team with a finished game that is not in the data has an out-of-date rating: refuse to save a forecast made from it."""
-    late = [r["game_id"] for r in rows if any((r["missing_results"] or {}).values())]
-    if late:
-        raise ValueError(f"nothing saved: {len(late)} of {len(rows)} games involve a team whose last result is not in the data yet ({', '.join(late[:4])}{', ...' if len(late) > 4 else ''}). "
-                         "Run `python -m nflpred data update` and `python -m nflpred data build`, then try again")
+class NothingToSave(ValueError):
+    """No forecast file was written, and that is not a fault. `kind`: 'waiting' (results or statistics are not in the data yet) or 'unchanged'."""
+
+    def __init__(self, kind: str, message: str):
+        super().__init__(message)
+        self.kind = kind
+
+
+def split_stale(rows: list[dict], no_stats: set | None = None) -> tuple[list[dict], dict]:
+    """(rows that may be forecast, {game_id: why it is withheld}). A team whose last finished game, or that game's play-by-play, is not in the data has an out-of-date
+    rating, so its next game is withheld. Refuses when no game is left."""
+    held = {}
+    for r in rows:
+        if any((r["missing_results"] or {}).values()):
+            held[r["game_id"]] = "a team's last result is not in the data yet"
+        elif no_stats and {r.get("home"), r.get("away")} & no_stats:
+            held[r["game_id"]] = "the statistics of a team's last game are not in the data yet"
+    if len(held) == len(rows):
+        raise NothingToSave("waiting", f"nothing saved: all {len(rows)} games wait for a team's last result or statistics ({', '.join(list(held)[:4])}{', ...' if len(held) > 4 else ''}). "
+                                       "Run `python -m nflpred data update` and `python -m nflpred data build` later")
+    return [r for r in rows if r["game_id"] not in held], held
+
+
+def without_statistics(done: pd.DataFrame, team_game: pd.DataFrame, season: int) -> set:
+    """Teams whose latest finished game of the season has no play-by-play in the tables."""
+    g = done[done["season"].astype(int) == season].sort_values("kickoff_utc")
+    last = pd.concat([g[["game_id", "home_team"]].rename(columns={"home_team": "team"}), g[["game_id", "away_team"]].rename(columns={"away_team": "team"})]).groupby("team")["game_id"].agg(lambda x: max(x, key=list(g["game_id"]).index))
+    have = set(zip(team_game["game_id"], team_game["team"]))
+    return {t for t, gid in last.items() if (gid, t) not in have}
+
+
+def sources(dcfg, dim_game: pd.DataFrame, depth: pd.DataFrame) -> list[dict]:
+    """How old the data behind this file are: when each source file was last changed by its publisher and when we last confirmed our copy."""
+    done = dim_game[dim_game["is_played"].fillna(False).astype(bool)]
+    season = int(dim_game["season"].astype(int).max())
+    covers = {"games": f"results through {pd.to_datetime(done['kickoff_utc'], utc=True).max():%Y-%m-%d}"}
+    if len(depth):
+        covers["depth_charts"] = f"charts through {pd.to_datetime(depth['known_at'], utc=True).max():%Y-%m-%d %H:%M} UTC"
+    checks = {}
+    if dcfg.source_checks.exists():
+        for line in dcfg.source_checks.read_text().splitlines():
+            c = json.loads(line)
+            checks[c["key"]] = c["at"]
+    out = []
+    for source, file, what in (("games", "games.csv", "schedule and scores"), ("pbp", f"play_by_play_{season}.csv.gz", "play-by-play statistics"), ("injuries", f"injuries_{season}.csv", "injury reports"),
+                               ("depth_charts", f"depth_charts_{season}.csv", "depth charts")):
+        meta = dcfg.raw_dir / source / f"{file}.meta.json"
+        m = json.loads(meta.read_text()) if meta.exists() else {}
+        stamp = pd.to_datetime(m.get("last_modified"), utc=True, errors="coerce", format="%a, %d %b %Y %H:%M:%S GMT")
+        out.append({"source": source, "what": what, "publisher": "nflverse", "updated_utc": None if pd.isna(stamp) else f"{stamp:%Y-%m-%dT%H:%M:%SZ}",
+                    "checked_utc": max(filter(None, (checks.get(f"{source}/{file}"), m.get("checked_at"), m.get("fetched_at"))), default=None), "covers": covers.get(source)})
+    return out
 
 
 def _num(x, digits=4):
@@ -108,20 +157,96 @@ def _if_starts(model: qb2.Fitted, row: pd.DataFrame, ctx, side: str, current: fl
     return {"name": names.get(who), "p_home_win": _num(model.predict(alt).iloc[0])}
 
 
-def _injuries(status: pd.DataFrame, rows: pd.DataFrame, game_id: str, team: str) -> dict:
+def _injuries(status: pd.DataFrame, rows: pd.DataFrame, game_id: str, team: str, extras: "Extras", kickoff: pd.Timestamp) -> dict:
     """Listed players who are out, doubtful or questionable, or missed practice. No usable report is "unknown", never "healthy"."""
     st = status[(status["game_id"] == game_id) & (status["team"] == team)]
     if st.empty or st["availability"].iloc[0] != "available":
-        return {"known": False, "players": []}
+        return {"known": False, "final": False, "due_utc": f"{pd.Timestamp(availability.final_report_due(kickoff)).tz_convert('UTC'):%Y-%m-%dT%H:%M:%SZ}", "players": []}
     r = rows[(rows["game_id"] == game_id) & (rows["team"] == team)]
+    final = availability.is_final(kickoff, extras.report_made, len(r) > 0)
     order = {"Out": 0, "Doubtful": 1, "Questionable": 2, "Did not practice": 3}
     out = []
     for x in r.itertuples():
         label = REPORT.get(x.report_status) or ("Did not practice" if x.practice_status == "DNP" else None)
         if label:
             injury = x.report_primary_injury if isinstance(x.report_primary_injury, str) else x.practice_primary_injury
-            out.append({"name": x.full_name, "position": x.position_group, "status": label, "injury": injury if isinstance(injury, str) else None})
-    return {"known": True, "final_status": bool(r["report_status"].notna().any()), "listed": int(len(r)), "players": sorted(out, key=lambda p: (order[p["status"]], str(p["name"])))}
+            state, why = availability.state(x.report_status if isinstance(x.report_status, str) else None, extras.roster.get(x.gsis_id), final)
+            out.append({"name": x.full_name, "position": x.position_group, "status": label, "injury": injury if isinstance(injury, str) else None, "state": state, "why": why,
+                        "second_source": extras.espn.get((team, name_key(x.full_name)))})
+    return {"known": True, "final": final, "final_status": bool(r["report_status"].notna().any()), "due_utc": f"{pd.Timestamp(availability.final_report_due(kickoff)).tz_convert('UTC'):%Y-%m-%dT%H:%M:%SZ}",
+            "first_seen_utc": f"{pd.to_datetime(r['known_at'], utc=True).max():%Y-%m-%dT%H:%M:%SZ}", "listed": int(len(r)), "players": sorted(out, key=lambda p: (order[p["status"]], str(p["name"])))}
+
+
+@dataclass(frozen=True)
+class Extras:
+    """Context that is shown but never fed to the model: this week's roster statuses, ESPN's dated injury list, and when the injury file was made."""
+    roster: dict = field(default_factory=dict)              # gsis_id -> ACT, RES, INA ...
+    espn: dict = field(default_factory=dict)                # (team, name key) -> Out, Questionable ...
+    report_made: datetime | None = None
+    sources: tuple = ()
+
+
+STALE_HOURS = {"injuries": 30, "depth_charts": 48, "weekly_rosters": 48, "pbp": 96}
+
+
+def stage(kickoff: pd.Timestamp, now: datetime) -> str:
+    """How close to kickoff this forecast was made."""
+    hours = (kickoff - pd.Timestamp(now)).total_seconds() / 3600
+    return "early" if hours > 72 else "midweek" if hours > 24 else "final"
+
+
+def old_sources(found: list[dict], now: datetime) -> list[str]:
+    """Sources whose newest file is older than it should be in season."""
+    out = []
+    for s in found:
+        limit, t = STALE_HOURS.get(s["source"]), s["updated_utc"]
+        if limit and t and (pd.Timestamp(now) - pd.Timestamp(t)).total_seconds() > 3600 * limit:
+            out.append(f"{s['what']}: the newest file is from {t[:16].replace('T', ' ')} UTC")
+    return out
+
+
+def warnings(game: dict) -> list[str]:
+    """What a reader should know is missing or in doubt about this game's inputs."""
+    out = []
+    for side in ("home", "away"):
+        t = game["teams"][side]
+        q, i = t["quarterback"], t["injuries"]
+        if not i["known"]:
+            out.append(f"{game[side]}: no injury report for this week yet")
+        if q["name"] is None:
+            out.append(f"{game[side]}: the quarterback is unknown")
+            continue
+        if not q["started_last_game"]:
+            out.append(f"{game[side]}: {q['name']} did not start the last game")
+        if q.get("roster_status") not in (None, "ACT") or q.get("second_source") in ("Out", "Injured Reserve", "Doubtful"):
+            out.append(f"{game[side]}: another source lists {q['name']} as {q.get('second_source') or q.get('roster_status')}")
+    return out
+
+
+def differences(old: dict | None, new: dict) -> list[str]:
+    """What a reader would want to know changed since the last saved file for these games; empty when nothing did."""
+    if old is None:
+        return ["first forecast for this week"]
+    before, out = {g["game_id"]: g for g in old["games"]}, []
+    for g in new["games"]:
+        b, tag = before.get(g["game_id"]), f"{g['away']} at {g['home']}"
+        if b is None:
+            out.append(f"{tag}: first forecast")
+            continue
+        if b["kickoff_utc"] != g["kickoff_utc"]:
+            out.append(f"{tag}: kickoff moved")
+        for side in ("home", "away"):
+            q0, q1 = b["teams"][side]["quarterback"], g["teams"][side]["quarterback"]
+            if q0["name"] != q1["name"]:
+                out.append(f"{tag}: {g[side]} quarterback {q0['name']} to {q1['name']}")
+            elif q0["injury_status"] != q1["injury_status"]:
+                out.append(f"{tag}: {q1['name']} injury status {q0['injury_status']} to {q1['injury_status']}")
+            i0, i1 = b["teams"][side]["injuries"], g["teams"][side]["injuries"]
+            if (i0["known"], i0.get("final"), [(p["name"], p["status"], p.get("state")) for p in i0["players"]]) != (i1["known"], i1.get("final"), [(p["name"], p["status"], p.get("state")) for p in i1["players"]]):
+                out.append(f"{tag}: {g[side]} injury report")
+        if any(abs((b["p_home_win"].get(m) or 0) - (p or 0)) >= 0.0005 for m, p in g["p_home_win"].items()):
+            out.append(f"{tag}: probability {100 * b['p_home_win']['QB2']:.1f}% to {100 * g['p_home_win']['QB2']:.1f}% for {g['home']}")
+    return out
 
 
 def reasons(parts: pd.Series, p: float, neutral: bool) -> list[dict]:
@@ -135,14 +260,15 @@ def reasons(parts: pd.Series, p: float, neutral: bool) -> list[dict]:
     return [{"factor": k, "logit": round(v, 5), "points": round(100 * (p - 1.0 / (1.0 + np.exp(-(total - v)))), 2)} for k, v in c.items()]
 
 
-def capture(cfg: Config, season: int, week: int | None = None, out: Path | None = None) -> Path:
-    """Save one file for the games of `week` (default: the next week) that have not kicked off."""
-    now = datetime.now(timezone.utc)
+def capture(cfg: Config, season: int, week: int | None = None, out: Path | None = None, extras: Extras | None = None, only_if_changed: bool = False) -> Path:
+    """Save one file for the games of `week` (default: the next week) that have not kicked off. With `only_if_changed`, raise NothingToSave when the last file says the same."""
+    now, extras = datetime.now(timezone.utc), extras or Extras()
     dcfg = load_data_cfg(cfg)
     pg = PregameData(cfg, dcfg)
     dg, tg, qg = pg.table("dim_game"), pg.table("team_game"), pg.table("qb_game")
     base = preview.preview_rows(cfg, baseline_artifact(cfg), dg, tg, now=now, season=season, week=week)
-    refuse_stale(base)
+    done = dg[dg["is_played"].fillna(False).astype(bool)]
+    base, held = split_stale(base, without_statistics(done, tg, season))
     base = {r["game_id"]: r for r in base}
     model, model_id = model_store.load(cfg, season)
     frame, ctx = model_store.build_frame(cfg, pg)
@@ -158,7 +284,6 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
     players = pg.table("dim_player")
     names = dict(zip(players["gsis_id"], players["display_name"]))
     starts = qg[qg["started"].fillna(False).astype(bool)]
-    done = dg[dg["is_played"].fillna(False).astype(bool)]
     sched = dg.set_index("game_id")
     full = dict(zip(pg.table("dim_team")["team"], pg.table("dim_team")["team_name"]))
 
@@ -168,17 +293,20 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
         why = reasons(parts.loc[g], float(p[g]), bool(b["neutral_site"]))
         s = sched.loc[g]
         row = {"game_id": g, "kickoff_utc": b["kickoff_utc"], "home": b["home"], "away": b["away"], "stadium": s["stadium"] if isinstance(s["stadium"], str) else None,
-               "neutral_site": bool(b["neutral_site"]), "division_game": bool(r["div_game"] == 1), "p_home_win": {"QB2": round(float(p[g]), 6), "B0": _num(b["p_home_win"], 6)},
+               "neutral_site": bool(b["neutral_site"]), "division_game": bool(r["div_game"] == 1), "stage": stage(pd.Timestamp(b["kickoff_utc"]), now), "p_home_win": {"QB2": round(float(p[g]), 6), "B0": _num(b["p_home_win"], 6)},
                "margin_home": round(float(margin[g]), 3), "factors": why, "games_before_this_one": b["games_ahead"], "missing_results": b["missing_results"], "b0_status": b["status"],
                "rest_days_edge_home": _num(r["rest_diff"], 0), "inputs": {c: None if pd.isna(r[c]) else float(r[c]) for c in qb2.spec().features}, "teams": {}}
         for side in ("home", "away"):
             t = b[side]
             row["teams"][side] = {"team": t, "form": _form(done, t), "quarterback": _quarterback({**state.loc[(g, side)].to_dict(), "game_id": g}, prob[(g, side)], chart, names, starts, t, season),
-                                  "injuries": _injuries(inj_status, inj_rows, g, t)}
+                                  "injuries": _injuries(inj_status, inj_rows, g, t, extras, pd.Timestamp(b["kickoff_utc"]))}
+            row["teams"][side]["quarterback"] |= {"roster_status": extras.roster.get(state.loc[(g, side), "c1"]), "second_source": extras.espn.get((t, name_key(names.get(state.loc[(g, side), "c1"], ""))))}
             q, mine = row["teams"][side]["quarterback"], starts[(starts["team"] == t) & (starts["season"] == season)].sort_values("week")["qb_id"]
             if q["name"] and len(mine) and not q["started_last_game"]:                   # the chart and the last game disagree: show both cases
                 q["if_starts"] = [_if_starts(model, f.loc[[g]], ctx, side, float(mix.loc[(g, side), "e_value"]), who, names) for who in (state.loc[(g, side), "c1"], mine.iloc[-1])]
+        row["warnings"] = warnings(row)
         games.append(row)
+    found = sources(dcfg, dg, pg.depth_asof("final")[1]) + list(extras.sources)
 
     latest = frame[frame["season"] == season].sort_values("kickoff_utc")
     upcoming = latest[~latest["game_id"].isin(done["game_id"])]
@@ -191,13 +319,19 @@ def capture(cfg: Config, season: int, week: int | None = None, out: Path | None 
     head = {"schema": SCHEMA, "captured_at_utc": now.isoformat(timespec="seconds"), "season": int(season), "week": int(f["week"].iloc[0]),
             "status": "informational: saved before kickoff, not official, not in the ledger",
             "models": {"QB2": model_id, "B0": baseline_artifact(cfg).model_id}, "margin_sd": round(model.margin_sd, 3),
+            "withheld": held, "sources": found, "old_sources": old_sources(found, now),
             "last_result_utc": pd.to_datetime(done["kickoff_utc"], utc=True).max().strftime("%Y-%m-%dT%H:%M:%SZ"),
             **code_state(cfg.paths.root),
             "data_sha256": {n: sha256_file(dcfg.core_dir / f"{n}.csv.gz") for n in ("dim_game", "team_game", "qb_game", "depth_chart", "injury_report")}}
     folder = out or record_dir(cfg)
     folder.mkdir(parents=True, exist_ok=True)
+    body = {**head, "games": games, "teams": teams}
+    last = [c for c in load_captures(folder) if c.get("schema", 1) >= 2 and (c["season"], c["week"]) == (season, head["week"])]
+    body["changes"] = differences(last[-1] if last else None, body)
+    if only_if_changed and not body["changes"]:
+        raise NothingToSave("unchanged", f"no new file: nothing has changed since {last[-1]['file']}")
     path = folder / f"{season}_w{head['week']:02d}_{now:%Y%m%dT%H%M%SZ}.json"
-    text = json.dumps({**head, "games": games, "teams": teams}, indent=1, allow_nan=False) + "\n"
+    text = json.dumps(body, separators=(",", ":"), allow_nan=False) + "\n"
     with open(path, "x") as fh:
         fh.write(text)
     return path

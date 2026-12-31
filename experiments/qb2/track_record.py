@@ -1,12 +1,15 @@
 """Everything the performance page shows about past seasons, in one file, from the saved per-game predictions. Tunes nothing, opens nothing new.
 
-2009-2015: walk-forward, development window, also used to choose the model. 2024-2025: contaminated, descriptive (D6). 2016-2023: not scored with this model.
+2016-2021: the one registered test of the frozen model (experiments/phase3/confirm). 2009-2015: walk-forward, development window, also used to choose the model.
+2024-2025: contaminated, descriptive (D6). 2022-2023: kept closed for the final test.
 
-    PYTHONPATH=. python experiments/qb2/track_record.py
+    PYTHONPATH=. python experiments/qb2/track_record.py                  # everything, from the saved per-game predictions
+    PYTHONPATH=. python experiments/qb2/track_record.py --confirm-only   # add or refresh only the 2016-2021 window
 """
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -54,7 +57,34 @@ def margins() -> dict:
             "within_half_range": float((np.abs(e) <= 0.6745 * sd).mean())}
 
 
+def confirm_window() -> dict:
+    """2016-2021, copied from the registered test's own report; nothing is scored again."""
+    r = json.loads((P3 / "confirm" / "n1_confirm.json").read_text())
+    keep = ("games", "correct", "accuracy", "ci95", "logloss", "brier", "calibration", "by_season", "by_confidence")
+    pick = lambda m: {k: m[k] for k in keep if k in m}  # noqa: E731
+    fav, home = r["favorite"], r["always_home"]
+    m = r["n1_margin"]
+    return {"label": "One test on 2016-2021, declared before it was run and run once. Each season was predicted from earlier seasons only. This model had never been scored on these seasons, though two of its parts had been checked on some of them.",
+            "model_version": "N1: the live model without the depth-chart starter (no usable charts existed) and without the recent-seasons home adjustment",
+            "models": {"model": pick(r["models"]["N1"]), "baseline": pick(r["models"]["B0"]), "favourite": {**pick(r["models"]["market"]), **pick(fav), "probability_games": r["models"]["market"]["games"], "by_season": {k: {"accuracy": a} for k, a in fav["by_season"].items()}},
+                       "home": {**home, "ci95": list(clopper_pearson(round(home["accuracy"] * home["games"]), home["games"], 0.025, 0.025))}},
+            "model_minus_baseline": r["paired"]["N1 - B0"], "model_minus_favourite": r["paired"]["N1 - market"], "margin": m}
+
+
+NOT_SCORED = {"seasons": [2022, 2023], "why": "Kept closed for the final test. This model has never been scored on them."}
+
+
+def save(out: dict) -> None:
+    out["windows"] = {k: out["windows"][k] for k in ("2016-2021", "2009-2015", "2024-2025")}
+    out["not_scored"] = NOT_SCORED
+    (HERE / "track_record.json").write_text(json.dumps(out, indent=1, default=float) + "\n")
+
+
 def main() -> None:
+    if "--confirm-only" in sys.argv:
+        out = json.loads((HERE / "track_record.json").read_text())
+        out["windows"]["2016-2021"] = confirm_window()
+        return save(out)
     dev = pd.read_csv(P3 / "round4" / "round5_per_game.csv.gz")
     rec = pd.read_csv(P3 / "recent" / "recent_report_per_game.csv.gz")
     r5, rr = json.loads((P3 / "round4" / "round5.json").read_text()), json.loads((P3 / "recent" / "recent_report.json").read_text())
@@ -80,9 +110,9 @@ def main() -> None:
                                  "favourite": {**{k: rr["models"]["market"][k] for k in ("games", "correct", "accuracy", "ci95", "logloss", "brier", "calibration")},
                                                "by_season": rr["models"]["market"]["by_season"]},
                                  "home": {"games": rr["always_home"]["games"], "accuracy": rr["always_home"]["accuracy"], "ci95": ci(rr["always_home"]["accuracy"], rr["always_home"]["games"])}},
-                      "model_minus_baseline": rr["paired"]["QB2 - B0"], "model_minus_favourite": rr["paired"]["QB2 - market"]}},
-        "not_scored": {"seasons": [2016, 2023], "why": "Kept closed for the final test. This model has never been scored on them."}}
-    (HERE / "track_record.json").write_text(json.dumps(out, indent=1, default=float) + "\n")
+                      "model_minus_baseline": rr["paired"]["QB2 - B0"], "model_minus_favourite": rr["paired"]["QB2 - market"]},
+        "2016-2021": confirm_window()}}
+    save(out)
     for w, d in out["windows"].items():
         for k, m in d["models"].items():
             print(w, k, m["games"], round(m["accuracy"], 4), [round(x, 3) for x in m["ci95"]], round(m.get("logloss", np.nan), 4), round(m.get("brier", np.nan), 4))

@@ -32,6 +32,7 @@ a{color:inherit}button,select,input{font:inherit;color:inherit}
 nav{display:flex;gap:4px;overflow-x:auto;margin-left:-10px}
 nav a{padding:12px 10px;min-height:44px;text-decoration:none;color:#d3e4d9;white-space:nowrap;border-bottom:3px solid transparent}
 nav a[aria-current]{color:#fff;border-color:#fff;font-weight:600}
+.fresh{background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}.fresh .w{padding-block:9px;display:flex;flex-wrap:wrap;gap:2px 18px}.fresh .bad{flex-basis:100%;color:var(--bad);font-weight:600}
 .hero{padding-block:clamp(28px,4vw,48px)}.hero p{margin-top:12px;max-width:66ch;color:#dcebe1}
 .sec{padding-block:clamp(28px,4vw,48px)}.sec+.sec{background:linear-gradient(var(--line),var(--line)) center top/calc(100% - 2*max(16px,4vw)) 1px no-repeat}
 .lede{color:var(--soft);max-width:68ch;margin-top:8px}
@@ -111,6 +112,7 @@ footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
 <header class="top"><div class="w"><b>NFL game predictions</b>
 <nav aria-label="Pages"><a href="#games">Games</a><a href="#record">Track record</a><a href="#teams">Teams</a><a href="#about">How it works</a></nav></div></header>
 <main>
+<div class="fresh" id="fresh" role="status"><div class="w"></div></div>
 <div data-v="games">
 <div class="turf hero"><div class="w"><h1 id="gh">Loading the picks</h1><p id="gs"></p></div></div>
 <div class="w sec">
@@ -122,10 +124,10 @@ footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
 </div></div>
 
 <div data-v="record" hidden>
-<div class="turf hero"><div class="w"><h1>About two picks in three are right. The betting favorite does better.</h1><p>These are tests on past seasons. For every game the model saw only what was known before kickoff, and its weights came only from earlier seasons. A few settings were chosen on 2009 to 2015 itself.</p></div></div>
+<div class="turf hero"><div class="w"><h1>About two picks in three are right. The betting favorite does better.</h1><p>These are tests on past seasons. For every game the model saw only what was known before kickoff, and its weights came only from earlier seasons. The fairest test is 2016 to 2021: it was declared in advance and run once.</p></div></div>
 <div class="w sec"><div class="keys"><div><div class="big" id="k1"></div><p class="lede" id="k2"></p></div>
 <div><h2>Share of winners picked</h2><div class="seg" id="wins" role="group" aria-label="Test period" style="margin:12px 0 18px"></div><div class="ci" id="ci"></div><p class="note" id="cin" style="margin-top:12px"></p></div></div></div>
-<div class="w sec"><h2>Season by season</h2><p class="lede">One season is about 265 games, so swings of a few points are mostly luck. The gap is deliberate: this model has never been scored on 2016 to 2023. Those seasons are saved for a final test, although two of its parts were checked on some of them earlier.</p>
+<div class="w sec"><h2>Season by season</h2><p class="lede">One season is about 265 games, so swings of a few points are mostly luck. The gap is deliberate: 2022 and 2023 are saved for one final test.</p>
 <div class="key" id="skey"></div><div id="seasons"></div><details class="tb"><summary>Show the numbers</summary><div class="scroll" id="stab"></div></details></div>
 <div class="w sec cols"><div><h2>When it says 70%, is it right 70% of the time?</h2><p class="lede">Close to it. The bar is how often those picks were right; the line is what the model claimed.</p><div class="key"><span><i class="sq" style="--c:var(--s1)"></i>Picks that were right</span><span><i style="--c:var(--ink);width:14px;height:3px;vertical-align:4px;border-radius:0"></i>What the model claimed</span></div><div id="cal"></div></div>
 <div><h2>How good are the percentages?</h2><p class="lede">Lower is better for both error scores. They punish a confident miss more than a narrow one.</p><div class="scroll" id="qual" style="margin-top:14px"></div><p class="note" id="qn" style="margin-top:12px"></p></div></div>
@@ -144,7 +146,8 @@ footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
 <section><h2>What it leaves out</h2><ul><li><b>Other injuries.</b> They are listed here so you can judge them, but adding them did not improve the tests.</li><li><b>Weather.</b> Even perfect knowledge of the weather did not help pick winners.</li><li><b>A final score.</b> The projected margin is tested; projected points for each team have not passed their test, so they are not shown.</li><li><b>Betting odds.</b> They appear only on the track record page, as a yardstick.</li></ul></section>
 <section><h2>How to read a pick</h2><p>A 60% pick loses four times in ten. Half of all games end more than nine points away from the projected margin. The percentage is worth more than the pick itself.</p><p>Picks are saved in a file before kickoff and never changed afterwards. If picks are saved again later in the week, the last file before kickoff counts.</p></section>
 <section><h2>What to watch for</h2><p>The expected quarterback comes from the team's depth chart, which can lag the news. When the chart and the last game disagree, the game is marked and both cases are shown. In 2025 and 2026 the chart was right about seven times in ten when they disagreed; the model trusts it more than that, so treat those percentages with care.</p><p>If a team has no injury report yet, that means unknown, not healthy. In 2025 and most of 2026 the model had no usable reports at all, so it often did not know that a listed starter was out. Final reports usually come out one or two days before the game.</p></section>
-<section><h2>Updating the page</h2><p>Run <code>scripts/weekly.sh</code> once between the Monday and Thursday games, and again on the morning of the games. It fetches results, checks them, saves new picks and rebuilds this page.</p></section>
+<section><h2>How current the information is</h2><p id="srcn"></p><ul id="srcs"></ul></section>
+<section><h2>Updating the page</h2><p>One command does everything: <code>python -m nflpred live run</code>. It fetches the newest results, statistics, depth charts and injury reports, checks them, saves new picks if anything changed and rebuilds this page. If a check fails it stops, keeps the last good picks and says so at the top.</p></section>
 <section><h2>This version</h2><p id="ver"></p></section>
 </div></div>
 </main>
@@ -165,7 +168,7 @@ const rec=r=>r?`${r.won}-${r.lost}${r.tied?'-'+r.tied:''}`:'';
 const when=(s,o)=>new Intl.DateTimeFormat('en-US',o).format(new Date(s));
 const full={weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'},kt={weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'};
 const LAB={'Team strength':'Team strength',Quarterback:'Quarterback',Rest:'Rest days',Setting:'Setting','Home field':'Home field'};
-const dev=D.track.windows['2009-2015'],rc=D.track.windows['2024-2025'];
+const dev=D.track.windows['2009-2015'],mid=D.track.windows['2016-2021'],rc=D.track.windows['2024-2025'];
 
 // ---- games
 let W=D.weeks[D.weeks.length-1];
@@ -187,13 +190,13 @@ const inj=(i)=>{if(!i.known)return'<p>No report yet, so unknown.</p>';if(!i.play
 const a=i.players.map(p=>`<li><b>${esc(p.name)}</b>, ${esc(p.position)}: ${esc(p.status.toLowerCase())}${p.injury?' ('+esc(p.injury.toLowerCase().replace('not injury related - ',''))+')':''}</li>`);
 return`<ul class="inj">${a.slice(0,6).join('')}</ul>`+(a.length>6?`<details class="tb"><summary>${a.length-6} more</summary><ul class="inj">${a.slice(6).join('')}</ul></details>`:'')};
 const detail=g=>{const k=pick(g);
-const band=(W.model==='QB2'?dev.models.model:dev.models.baseline).by_confidence.find(b=>k.p>=b.from&&(k.p<b.to||b.to===1));
+const band=(W.model==='QB2'?mid.models.model:mid.models.baseline).by_confidence.find(b=>k.p>=b.from&&(k.p<b.to||b.to===1));
 let h='<div class="d"><div>';
 if(g.factors){const mx=Math.max(12,...g.factors.map(f=>Math.abs(f.points)));
 h+=`<h3>What moves this pick</h3><div class="ends"><span>${esc(g.away)}</span><span>${esc(g.home)}</span></div><ul class="why">`+[...g.factors].sort((a,b)=>Math.abs(b.points)-Math.abs(a.points)).map(f=>{const w=50*Math.abs(f.points)/mx,t=f.points>=0?g.home:g.away;
 return`<li><span>${LAB[f.factor]||esc(f.factor)}</span><span class="ax" style="${col(t)}"><i style="width:${w.toFixed(1)}%;${f.points>=0?'left:50%':'right:50%'}"></i></span><span class="v">${Math.abs(f.points)<.5?'0':esc(t)+' +'+Math.abs(f.points).toFixed(0)}</span></li>`}).join('')+'</ul><p class="note">How many percentage points the chance would drop without each fact. They overlap, so they do not add up to the total.</p>'}
 h+=`<div class="facts"><p><b>Projected margin:</b> ${marg(g,true)}. Half of games land within ${(0.6745*D.margin_sd).toFixed(0)} points of the projection.</p>`;
-if(band)h+=`<p><b>How such picks did:</b> at ${pc(band.from)} to ${pc(band.to)}, ${pc(band.accuracy)} were right in the 2009 to 2015 test (${band.games} games). Those seasons were also used to build the model.</p>`;
+if(band)h+=`<p><b>How such picks did:</b> at ${pc(band.from)} to ${pc(band.to)}, ${pc(band.accuracy)} were right in the 2016 to 2021 test (${band.games} games).</p>`;
 if(W.model==='QB2'&&g.p_home_win.B0!=null){const b=g.p_home_win.B0;h+=`<p><b>Older model:</b> ${esc(b>.5?g.home:g.away)} ${pc(Math.max(b,1-b))}.</p>`}
 if(W.model==='B0')h+=`<p>This week was picked by the older model, before the current one existed. It has no saved reasons.</p>`;
 const gb=g.games_before_this_one,early=gb?Math.max(gb.home,gb.away):0;if(early)h+=`<p><b>Early pick:</b> saved before ${early===1?'a game':early+' games'} one of these teams played first, so the pick does not know ${early===1?'that result':'those results'}.</p>`;
@@ -221,7 +224,7 @@ $('gs').textContent=(played?`${T.correct??0} of ${T.games} picks right so far.${
 else{const early=W.games.filter(g=>g.games_before_this_one&&(g.games_before_this_one.home||g.games_before_this_one.away)).length;
 $('gh').textContent=T.games?`Week ${W.week}: ${T.correct} of ${T.games} picks were right`:`Week ${W.week}: every game was a tie`;
 $('gs').textContent=`Picked by the ${W.model==='B0'?'older':'current'} model. ${saved}${ties}${early?` ${early===W.games.length?'All':early} of these picks were made a week or more early, without the teams' latest results.`:''}`}
-$('gk').textContent=`The colored side is the pick, and its length is the chance of winning. ${W.model==='QB2'?'Open a game for the reasons.':'These older picks were saved without reasons.'} In past tests the model got about ${pc(dev.models.model.accuracy)} of games right and the betting favorite about ${pc(dev.models.favourite.accuracy)}. Times are in your time zone.`;
+$('gk').textContent=`The colored side is the pick, and its length is the chance of winning. ${W.model==='QB2'?'Open a game for the reasons.':'These older picks were saved without reasons.'} In the fairest past test the model got ${pc(mid.models.model.accuracy)} of games right and the betting favorite ${pc(mid.models.favourite.accuracy)}. Times are in your time zone.`;
 const known=D.teams.some(t=>[t.team,t.name].some(x=>x.toLowerCase().includes(s)));
 $('board').innerHTML=sh.length?sh.map(row).join(''):`<p class="call">${known?`That team has no game in week ${W.week}.`:`No team matches “${esc($('find').value.trim())}”. Try a city, a nickname or letters like KC.`}</p>`;
 for(const d of $('board').querySelectorAll('details.g')){const fill=()=>{const x=d.querySelector('.slot');if(d.open&&!x.innerHTML)x.innerHTML=detail(W.games.find(g=>'g-'+g.game_id===d.id))};d.addEventListener('toggle',fill);if(was.has(d.id)){d.open=true;fill()}}};
@@ -230,24 +233,24 @@ $('sort').addEventListener('change',games);$('find').addEventListener('input',ga
 
 // ---- track record
 const M=[['model','This model','--s1'],['favourite','Betting favorite','--s2'],['baseline','Older model','--s3'],['home','Always the home team','--mute']];
-let win='2009-2015';
+let win='2016-2021';
 $('wins').innerHTML=Object.keys(D.track.windows).map(k=>`<button type="button" data-k="${k}">${k.replace('-',' to ')}</button>`).join('');
 const ci=()=>{const w=D.track.windows[win],lo=.45,hi=.75,x=v=>100*(v-lo)/(hi-lo);
 press('wins',b=>b.dataset.k===win);
 $('ci').innerHTML=M.map(([k,l,c],i)=>{const m=w.models[k];return`<div class="r${i?'':' x'}"><span>${l}<br><span class="note" style="font-weight:400">${pc(m.ci95[0])} to ${pc(m.ci95[1])}</span></span><div class="p" style="--c:var(${c})"><i style="left:${x(m.ci95[0])}%;width:${x(m.ci95[1])-x(m.ci95[0])}%"></i><u style="left:${x(m.accuracy)}%"></u></div><b>${pc(m.accuracy,1)}</b></div>`}).join('')+`<div class="axis"><span></span><div>${[.5,.6,.7].map(v=>`<span style="left:${x(v)}%">${pc(v)}</span>`).join('')}</div><span></span></div>`;
 $('cin').textContent=w.label+' The band around each dot, also written under each name, is the range the true rate probably lies in.';
-const m=w.models.model;$('k1').textContent=pc(m.accuracy);$('k2').textContent=`of winners picked in ${m.games.toLocaleString('en-US')} games, ${win.replace('-',' to ')}. The true rate is probably between ${pc(m.ci95[0])} and ${pc(m.ci95[1])}. ${win==='2009-2015'?'These seasons also helped choose the model, so expect a little less on new games.':'These seasons had been looked at before, so this is not proof.'}`;
+const m=w.models.model;$('k1').textContent=pc(m.accuracy);$('k2').textContent=`of winners picked in ${m.games.toLocaleString('en-US')} games, ${win.replace('-',' to ')}. The true rate is probably between ${pc(m.ci95[0])} and ${pc(m.ci95[1])}. ${{'2016-2021':'The test was declared before it was run and was run once.','2009-2015':'These seasons also helped choose the model, so expect a little less on new games.','2024-2025':'These seasons had been looked at before, so this is not proof.'}[win]}`;
 cal();qual()};
 $('wins').addEventListener('click',e=>{const b=e.target.closest('button');if(b){win=b.dataset.k;ci()}});
-const SE=[...Object.keys(dev.models.model.by_season).map(s=>[+s,dev]),...Object.keys(rc.models.model.by_season).map(s=>[+s,rc])];
+const SE=[...Object.keys(dev.models.model.by_season).map(s=>[+s,dev]),...Object.keys(mid.models.model.by_season).map(s=>[+s,mid]),...Object.keys(rc.models.model.by_season).map(s=>[+s,rc])];
 const S2=M.slice(0,2);
 const seasons=()=>{const el=$('seasons'),w=Math.max(300,el.clientWidth),h=Math.min(330,Math.max(230,w*.34)),l=44,r=16,t=14,b=30,y0=.55,y1=.75;
-const slot=[2009,2010,2011,2012,2013,2014,2015,null,null,2024,2025],X=i=>l+(w-l-r)*(i+.5)/slot.length,Y=v=>t+(h-t-b)*(1-(v-y0)/(y1-y0));
+const slot=[2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,null,null,2024,2025],X=i=>l+(w-l-r)*(i+.5)/slot.length,Y=v=>t+(h-t-b)*(1-(v-y0)/(y1-y0));
 let s='';for(const v of[.55,.6,.65,.7,.75])s+=`<line x1="${l}" x2="${w-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-8}" y="${Y(v)+5}" text-anchor="end">${pc(v)}</text>`;
-s+=`<rect x="${X(7)-(X(1)-X(0))/2+4}" y="${t}" width="${2*(X(1)-X(0))-8}" height="${h-t-b}" fill="var(--panel)" rx="6"/><text x="${(X(7)+X(8))/2}" y="${h/2-8}" text-anchor="middle">${w>560?'2016 to 2023':"'16-'23"}</text><text x="${(X(7)+X(8))/2}" y="${h/2+12}" text-anchor="middle">${w>560?'not scored':'closed'}</text>`;
-slot.forEach((q,i)=>{if(q)s+=`<text x="${X(i)}" y="${h-8}" text-anchor="middle">${w>560?q:"'"+String(q).slice(2)}</text>`});
+const gx=(X(13)+X(14))/2;s+=`<rect x="${X(13)-(X(1)-X(0))/2+3}" y="${t}" width="${2*(X(1)-X(0))-6}" height="${h-t-b}" fill="var(--panel)" rx="6"/><text x="${gx}" y="${h/2-8}" text-anchor="middle">${w>760?'2022, 2023':"'22-23"}</text><text x="${gx}" y="${h/2+12}" text-anchor="middle">${w>760?'not scored':'closed'}</text>`;
+slot.forEach((q,i)=>{if(q)s+=`<text x="${X(i)}" y="${h-8}" text-anchor="middle">${w>760?q:"'"+String(q).slice(2)}</text>`});
 const val=(q,k)=>{const e=SE.find(e=>e[0]===q);return e[1].models[k].by_season[q].accuracy};
-for(const[k,,c]of S2){const P=slot.map((q,i)=>q&&[X(i),Y(val(q,k))]);for(const seg of[P.slice(0,7),P.slice(9)])s+=`<polyline points="${seg.map(p=>p.map(n=>n.toFixed(1))).join(' ')}" fill="none" stroke="var(${c})" stroke-width="2"/>`;for(const p of P)if(p)s+=`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(${c})" stroke="var(--bg)" stroke-width="2"/>`}
+for(const[k,,c]of S2){const P=slot.map((q,i)=>q&&[X(i),Y(val(q,k))]);for(const seg of[P.slice(0,13),P.slice(15)])s+=`<polyline points="${seg.map(p=>p.map(n=>n.toFixed(1))).join(' ')}" fill="none" stroke="var(${c})" stroke-width="2"/>`;for(const p of P)if(p)s+=`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(${c})" stroke="var(--bg)" stroke-width="2"/>`}
 slot.forEach((q,i)=>{if(q)s+=`<rect x="${X(i)-(X(1)-X(0))/2}" y="0" width="${X(1)-X(0)}" height="${h}" fill="transparent" data-tip="${q}: ${S2.map(([k,n])=>n+' '+pc(val(q,k),1)).join(', ')}"/>`});
 el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Share of winners picked by season, this model and the betting favorite">${s}</svg>`};
 const stab=()=>{$('skey').innerHTML=S2.map(([,n,c])=>`<span><i style="--c:var(${c})"></i>${n}</span>`).join('');
@@ -274,6 +277,19 @@ return`<tr><td class="full" data-l=""><b>${esc(t.name)}</b></td><td class="full"
 $('tsort').addEventListener('change',teams);
 
 // ---- shell
+// Ages are worked out in the reader's browser, so an old page says that it is old even if the updates have stopped.
+const S=D.sources||[],ago=t=>{const m=Math.max(0,(Date.now()-new Date(t))/6e4);return m<90?`${Math.round(m)} minute${Math.round(m)===1?'':'s'} ago`:m<2880?`${Math.round(m/60)} hours ago`:`${Math.round(m/1440)} days ago`};
+const season=()=>{const m=new Date().getUTCMonth()+1;return m>=9||m<=2};
+const fresh=st=>{const good=st?.last_good_utc||D.built_at_utc,bad=[],i=S.find(x=>x.source==='injuries'),out=[`<span>Last checked ${ago(good)} (${when(good,full)})</span>`];
+if(st&&st.result!=='ok')bad.push(`The last update failed on ${when(st.finished_utc,full)}. The picks shown are the last good ones.`);
+if(season()&&Date.now()-new Date(good)>30*36e5)bad.push(`This page has not been updated for ${ago(good).replace(' ago','')}. Treat it as out of date.`);
+if(i?.updated_utc){out.push(`<span>Injury reports published ${ago(i.updated_utc)}</span>`);if(season()&&Date.now()-new Date(i.updated_utc)>36*36e5)bad.push('The injury reports are more than a day and a half old. A player may have been ruled out since.')}
+out.push(`<span>Results through ${when(D.last_result_utc,{weekday:'short',month:'short',day:'numeric'})}</span>`);
+for(const n of st?.notes||[])bad.push(n[0].toUpperCase()+n.slice(1)+'.');
+$('fresh').firstElementChild.innerHTML=bad.map(b=>`<span class="bad">${esc(b)}</span>`).join('')+out.join('');
+$('srcn').textContent=`Everything here was last checked ${when(good,full)}. A new pick is saved only when something changed.`;
+$('srcs').innerHTML=S.map(x=>`<li><b>${esc(x.what[0].toUpperCase()+x.what.slice(1))}</b> (${esc(x.publisher)}): ${x.updated_utc?'published '+when(x.updated_utc,full):'no publication time given'}${x.covers?', '+esc(x.covers):''}. Checked ${x.checked_utc?when(x.checked_utc,full):'at an unknown time'}.</li>`).join('')};
+fresh(null);fetch('status.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{if(s)fresh(s)}).catch(()=>{});
 const views=['games','record','teams','about'];
 const go=()=>{const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'games';for(const e of document.querySelectorAll('[data-v]'))e.hidden=e.dataset.v!==v;for(const a of document.querySelectorAll('nav a'))a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');scrollTo(0,0);if(v==='record')seasons()};
 addEventListener('hashchange',go);
@@ -281,7 +297,7 @@ let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!do
 const tip=$('tip'),hide=()=>{tip.style.display='none'};addEventListener('keydown',e=>{if(e.key==='Escape')hide()});addEventListener('scroll',hide,{passive:true});
 for(const ev of['pointermove','pointerdown'])addEventListener(ev,e=>{const t=e.target.closest?.('[data-tip]');if(!t){hide();return}tip.textContent=t.dataset.tip;tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+'px';tip.style.top=(e.clientY+18+h>innerHeight?e.clientY-h-12:e.clientY+18)+'px'});
 $('ver').textContent=`Current model ${D.models.QB2}, older model ${D.models.B0}. Data includes games up to ${when(D.last_result_utc,{month:'long',day:'numeric',year:'numeric'})}. Picks saved ${when(D.captured_at_utc,full)}.`;
-$('foot').textContent=`Picks saved ${when(D.captured_at_utc,full)}. Page built ${when(D.built_at_utc,full)}. Data: nflverse. For information only, not betting advice.`;
+$('foot').textContent=`Picks saved ${when(D.captured_at_utc,full)}. Page built ${when(D.built_at_utc,full)}. Data: nflverse; second injury list: ESPN, republished by sportsdataverse (CC BY 4.0). For information only, not betting advice.`;
 games();ci();stab();stal();teams();go();
 }
 </script>

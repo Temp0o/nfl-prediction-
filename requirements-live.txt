@@ -1,0 +1,2 @@
+# What the unattended routine needs on top of requirements-lock.txt: a reader for the second injury source. Without it the forecasts still run and the page says that source is missing.
+pyarrow==27.0.0

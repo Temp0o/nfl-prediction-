@@ -57,7 +57,8 @@ def test_values_cannot_close_the_script_element():
 
 def test_the_page_asks_no_other_site_for_anything():
     html = (ROOT / "nflpred" / "ui" / "template.html").read_text(encoding="utf-8")
-    assert not re.search(r"https?://|@import|<link|fetch\(|XMLHttpRequest", html)
+    assert not re.search(r"https?://|@import|<link|XMLHttpRequest", html)
+    assert re.findall(r"fetch\(([^,)]*)", html) == ["'status.json'"]                       # only its own status file, next to the page
 
 
 def test_saved_forecasts_are_internally_consistent_and_hold_no_market_number():
@@ -86,11 +87,21 @@ def test_reasons_are_the_same_as_the_saved_ones_and_a_neutral_field_has_no_home_
     assert parts["Setting"] == -0.25
 
 
-def test_a_forecast_from_missing_results_is_refused():
-    ok = {"game_id": "2026_17_BAL_CIN", "missing_results": {"home": 0, "away": 0}}
-    forward.refuse_stale([ok])
-    with pytest.raises(ValueError, match="nothing saved: 1 of 2"):
-        forward.refuse_stale([ok, {"game_id": "2026_17_KC_LAC", "missing_results": {"home": 1, "away": 0}}])
+def test_a_game_with_a_missing_result_is_withheld_and_a_week_of_them_is_refused():
+    ok = {"game_id": "2026_17_BAL_CIN", "home": "CIN", "away": "BAL", "missing_results": {"home": 0, "away": 0}}
+    late = {"game_id": "2026_17_KC_LAC", "home": "LAC", "away": "KC", "missing_results": {"home": 1, "away": 0}}
+    rows, held = forward.split_stale([ok, late])
+    assert rows == [ok] and list(held) == ["2026_17_KC_LAC"]
+    assert forward.split_stale([ok, {**late, "missing_results": {"home": 0, "away": 0}}], {"KC"})[1] == {"2026_17_KC_LAC": "the statistics of a team's last game are not in the data yet"}
+    with pytest.raises(forward.NothingToSave, match="all 1 games wait") as ex:
+        forward.split_stale([late])
+    assert ex.value.kind == "waiting"
+
+
+def test_a_team_whose_last_game_has_no_play_by_play_is_found():
+    done = pd.DataFrame({"game_id": ["g1", "g2"], "season": [2026, 2026], "home_team": ["A", "C"], "away_team": ["B", "A"], "kickoff_utc": ["2026-12-01T18:00:00Z", "2026-12-08T18:00:00Z"]})
+    tg = pd.DataFrame({"game_id": ["g1", "g1"], "team": ["A", "B"]})
+    assert forward.without_statistics(done, tg, 2026) == {"A", "C"}
 
 
 def test_a_saved_forecast_can_be_rebuilt_from_its_own_file_and_the_saved_model():
@@ -122,7 +133,7 @@ def test_the_built_page_shows_exactly_the_saved_numbers():
 def test_closed_seasons_have_no_score_on_the_page():
     for w in shown()["track"]["windows"].values():
         for m in w["models"].values():
-            assert not {str(s) for s in range(2016, 2024)} & set(m.get("by_season", {}))
+            assert not {str(s) for s in range(2022, 2024)} & set(m.get("by_season", {}))
 
 
 def test_a_changed_model_file_is_refused_and_a_saved_one_is_never_replaced(tmp_path, monkeypatch):

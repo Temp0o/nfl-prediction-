@@ -313,7 +313,7 @@ let ST_=null,broken=false;
 const fresh=()=>{const st=ST_;if(Array.isArray(st?.sources)&&st.sources.length)S=st.sources;const last=mark(st?.last_result_utc)?st.last_result_utc:D.last_result_utc,good=mark(st?.last_good_utc)?st.last_good_utc:D.built_at_utc,bad=[],i=S.find(x=>x.source==='injuries'),out=[`<span>Last checked ${ago(good)} (${when(good,full)})</span>`];
 if(broken)bad.push('The update status could not be read. The ages below are from when this page was built, and newer picks may exist.');
 if(st&&st.result!=='ok')bad.push(`The last update failed${mark(st.finished_utc)?' on '+when(st.finished_utc,full):''}. The picks shown are the last good ones.`);
-if(st&&new Date(good)-new Date(D.built_at_utc)>15*6e4)out.push('<a href="">Newer picks are out. Reload the page</a>');
+if(st&&new Date(good)-new Date(D.built_at_utc)>15*6e4)out.push('<a href="">This page has been updated since you opened it. Reload</a>');
 if(old(good,20))bad.push(`This page has not been updated for ${ago(good).replace(' ago','')}. Treat it as out of date.`);
 if(mark(i?.updated_utc)){out.push(`<span>Injury reports published ${ago(i.updated_utc)}</span>`);if(old(i.updated_utc,36))bad.push('The injury reports are more than a day and a half old. A player may have been ruled out since.')}
 else if(season())bad.push('It is not known how old the injury reports are.');

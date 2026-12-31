@@ -61,7 +61,7 @@ def test_failures_ages_and_newer_picks_are_said(seen):
     assert "last update failed on" in seen["failed"]["alerts"]
     assert "last update failed." in seen["failed_undated"]["alerts"] and "A note." in seen["failed_undated"]["alerts"]
     assert "more than a day and a half old" in seen["old_injuries"]["alerts"] and "not known how old" in seen["undated_injuries"]["alerts"]
-    assert "Newer picks are out" in seen["newer"]["ages"]
+    assert "Reload" in seen["newer"]["ages"] and "Reload" not in seen["good"]["ages"]
 
 
 def test_a_game_that_has_started_is_not_shown_as_upcoming(seen):

@@ -127,4 +127,20 @@ Not worth more time on current evidence: weather, travel, coaching, head-to-head
 
 > Read `NFL_NEXT_STEPS.md` and `docs/FINAL_REPORT_2026-12-31.md` on branch `claude/serene-gauss-rviang`. First check that the live routine is healthy: the last runs of the "live" workflow, `site/status.json`, and that every finished game since week 17 has a forecast saved before its kickoff. Then report the forward record of the football-only model, B0 and the betting line with intervals, and say plainly that it is too small to judge if it is. Do not tune anything on 2009-2025. If the season is over, fit and commit the next season's model with `python -m nflpred ui fit`. Then propose the single most valuable next step from section F, write its rule down, and wait for my yes before scoring anything.
 
-**For a second opinion from another AI:** "Review this handoff critically. Do not simply agree with the previous decisions. Is the reported accuracy trustworthy, what was overlooked, and what is the single most valuable next step?"
+---
+
+## I. Instructions for ChatGPT
+
+“ChatGPT: You are now acting as an independent NFL prediction system research advisor. Review this entire handoff document carefully. Evaluate the algorithm’s current state, its actual performance, its methodology, and the remaining opportunities for improvement.
+
+Do not simply agree with the development decisions made by the previous AI.
+
+Independently assess whether the model is genuinely good, whether its reported accuracy is trustworthy, and whether there are important improvements that have been overlooked.
+
+Your objective is to help determine the highest-value next steps for making this NFL prediction system as accurate and reliable as possible.
+
+Prioritize improvements based on evidence, expected predictive value, and implementation feasibility.
+
+Ask me questions only when important information is genuinely missing.
+
+Give me a clear, prioritized development plan that I can take back to Claude Opus to continue improving the project.”

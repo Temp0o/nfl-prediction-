@@ -118,14 +118,18 @@ https://temp0o.github.io/nfl-prediction-/, one page that works on phones and com
 
 Run in the main folder on 2026-12-31. The product code is that of `efeff98`; only the page template changed after it, and the page tests were run again.
 
-<!--T-->| part | result |
+**All 77 test files: 1,153 passed, 1 failed (known, explained below).**
+
+| check | result |
 |---|---|
-| full suite, part 1 (25 files) | 444 passed |
-| full suite, part 2 (25 files) | 420 passed |
-| page, in a real browser and as text, on the published copy | 27 passed |
-| page, routine and betting-line tests on fresh data | 58 passed |
+| 75 files, everything except the page | 1,126 passed, 1 failed |
+| page, as text and in a real browser, on the published copy | 27 passed |
+| page, routine and betting-line tests again on freshly downloaded data | 58 passed |
+| frozen baseline (`baseline verify`) | 28 of 28 original configurations reproduced exactly |
 | ledger audit (`predict audit`) | 0 errors, 0 warnings; both ledger files unchanged |
-| remaining files, and `baseline verify` | **still running when this was committed** |<!--/T-->
+| frozen files compared in git | original project, frozen models, reference results and ledgers unchanged; saved forecasts only added, none edited |
+
+The suite ran in several groups because one run takes too long; a first attempt at `baseline verify` hit a time limit while other tests ran, and the result above is from the complete second run.
 
 **One known failure.** `test_final_cutoff_features_equal_v0_for_every_game` fails in the main folder: its tables were built on 2026-12-23 and stamp the week 14 results with that day, later than the week 15 games. It passes on freshly downloaded data. The live routine builds fresh tables each time and is not affected.
 

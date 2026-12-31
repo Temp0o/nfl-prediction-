@@ -372,4 +372,6 @@ State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a
 - Market-informed forecast as its own track (`nflpred/market`). No combined model: four blends did not beat the line.
 - `python -m nflpred live run` and the GitHub workflow `live`. First run failed (pyarrow changes how pandas stores text; the frozen table builder cannot take it), fixed with DuckDB; two later runs succeeded, the last saved new forecasts of both tracks.
 - Three independent reviews by agents that wrote none of the code: leakage and validation, automation, website. No leak found. The findings were fixed or are listed as limits; the fixes were tested but not reviewed again.
+- **Tests:** 1,153 passed, 1 failed (`test_final_cutoff_features_equal_v0_for_every_game`, only with the main folder's tables of 2026-12-23; passes on fresh data). `baseline verify` 28/28, ledger audit 0 errors.
+- The public site was opened and matches the committed files. No timed run observed yet: the default branch is still `main`.
 - Full report: `docs/FINAL_REPORT_2026-12-31.md`.

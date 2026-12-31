@@ -1,9 +1,9 @@
 {
- "fetched_at_utc": "2026-12-31T06:39:30Z",
+ "fetched_at_utc": "2026-12-31T13:34:18Z",
  "games": {
   "2026_17_BAL_CIN": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T04:48:39Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T10:34:08Z",
    "kickoff_utc": "2027-01-01T01:15:00Z",
    "rain_chance": 0,
    "roof": "open",
@@ -15,47 +15,47 @@
    "wind_mph": 2
   },
   "2026_17_BUF_MIA": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T05:31:37Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T08:17:00Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "rain_chance": 1,
+   "rain_chance": 0,
    "roof": "open",
    "stadium_id": "MIA00",
    "state": "forecast",
-   "temperature_f": 74,
+   "temperature_f": 73,
    "text": "Sunny",
-   "wind_direction": "E",
-   "wind_mph": 8
+   "wind_direction": "NE",
+   "wind_mph": 7
   },
   "2026_17_DEN_NE": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T03:10:58Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T09:14:12Z",
    "kickoff_utc": "2027-01-04T01:20:00Z",
-   "rain_chance": 2,
+   "rain_chance": 1,
    "roof": "open",
    "stadium_id": "BOS00",
    "state": "forecast",
-   "temperature_f": 27,
+   "temperature_f": 28,
    "text": "Mostly Clear",
    "wind_direction": "N",
-   "wind_mph": 5
+   "wind_mph": 6
   },
   "2026_17_DET_CHI": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T05:40:57Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T12:00:48Z",
    "kickoff_utc": "2027-01-03T21:25:00Z",
-   "rain_chance": 9,
+   "rain_chance": 6,
    "roof": "open",
    "stadium_id": "CHI98",
    "state": "forecast",
-   "temperature_f": 46,
-   "text": "Mostly Cloudy",
+   "temperature_f": 45,
+   "text": "Partly Sunny",
    "wind_direction": "ESE",
    "wind_mph": 15
   },
   "2026_17_HOU_GB": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T06:21:09Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T11:01:16Z",
    "kickoff_utc": "2027-01-05T01:15:00Z",
    "rain_chance": 47,
    "roof": "open",
@@ -67,28 +67,28 @@
    "wind_mph": 10
   },
   "2026_17_IND_CLE": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-30T20:01:23Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T07:46:22Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
    "rain_chance": 0,
    "roof": "open",
    "stadium_id": "CLE00",
    "state": "forecast",
    "temperature_f": 40,
-   "text": "Mostly Sunny",
+   "text": "Sunny",
    "wind_direction": "E",
    "wind_mph": 7
   },
   "2026_17_KC_LAC": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-03T01:00:00Z",
    "roof": "fixed",
    "stadium_id": "LAX01",
    "state": "indoors"
   },
   "2026_17_LA_TB": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T05:01:43Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T08:12:22Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
    "rain_chance": 0,
    "roof": "open",
@@ -100,8 +100,8 @@
    "wind_mph": 6
   },
   "2026_17_LV_ARI": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T04:57:49Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T10:56:29Z",
    "kickoff_utc": "2027-01-03T21:05:00Z",
    "rain_chance": 0,
    "roof": "retractable",
@@ -113,73 +113,73 @@
    "wind_mph": 0
   },
   "2026_17_MIN_NYJ": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T01:20:22Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T06:44:49Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "rain_chance": 2,
+   "rain_chance": 0,
    "roof": "open",
    "stadium_id": "NYC01",
    "state": "forecast",
    "temperature_f": 39,
    "text": "Sunny",
    "wind_direction": "N",
-   "wind_mph": 9
+   "wind_mph": 10
   },
   "2026_17_NO_ATL": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T04:36:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T06:26:18Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
    "rain_chance": 2,
    "roof": "retractable",
    "stadium_id": "ATL97",
    "state": "forecast",
-   "temperature_f": 54,
+   "temperature_f": 51,
    "text": "Mostly Cloudy",
    "wind_direction": "E",
    "wind_mph": 10
   },
   "2026_17_NYG_DAL": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-30T23:06:20Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T11:06:30Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "rain_chance": 15,
+   "rain_chance": 7,
    "roof": "retractable",
    "stadium_id": "DAL00",
    "state": "forecast",
    "temperature_f": 69,
-   "text": "Slight Chance Rain Showers",
-   "wind_direction": "SW",
+   "text": "Mostly Sunny",
+   "wind_direction": "SSW",
    "wind_mph": 15
   },
   "2026_17_PHI_SF": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-30T23:57:10Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T11:51:59Z",
    "kickoff_utc": "2027-01-03T21:25:00Z",
-   "rain_chance": 99,
+   "rain_chance": 92,
    "roof": "open",
    "stadium_id": "SFO01",
    "state": "forecast",
    "temperature_f": 56,
    "text": "Light Rain",
    "wind_direction": "S",
-   "wind_mph": 18
+   "wind_mph": 12
   },
   "2026_17_PIT_TEN": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-30T18:31:22Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T09:51:45Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "rain_chance": 9,
+   "rain_chance": 6,
    "roof": "open",
    "stadium_id": "NAS00",
    "state": "forecast",
-   "temperature_f": 60,
+   "temperature_f": 59,
    "text": "Mostly Cloudy",
-   "wind_direction": "SSE",
+   "wind_direction": "SE",
    "wind_mph": 10
   },
   "2026_17_SEA_CAR": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-30T23:08:26Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T11:13:30Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
    "rain_chance": 0,
    "roof": "open",
@@ -191,125 +191,125 @@
    "wind_mph": 3
   },
   "2026_17_WAS_JAX": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
-   "issued_utc": "2026-12-31T04:21:26Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
+   "issued_utc": "2026-12-31T06:20:58Z",
    "kickoff_utc": "2027-01-02T21:30:00Z",
    "rain_chance": 0,
    "roof": "open",
    "stadium_id": "JAX00",
    "state": "forecast",
-   "temperature_f": 64,
+   "temperature_f": 66,
    "text": "Sunny",
    "wind_direction": "W",
-   "wind_mph": 3
+   "wind_mph": 5
   },
   "2026_18_ATL_CAR": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "CAR00",
    "state": "too early"
   },
   "2026_18_CHI_MIN": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "fixed",
    "stadium_id": "MIN01",
    "state": "indoors"
   },
   "2026_18_CLE_CIN": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "CIN00",
    "state": "too early"
   },
   "2026_18_DAL_WAS": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "WAS00",
    "state": "too early"
   },
   "2026_18_DET_GB": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "GNB00",
    "state": "too early"
   },
   "2026_18_JAX_IND": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "retractable",
    "stadium_id": "IND00",
    "state": "too early"
   },
   "2026_18_LAC_DEN": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "DEN00",
    "state": "too early"
   },
   "2026_18_LV_KC": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "KAN00",
    "state": "too early"
   },
   "2026_18_MIA_NE": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "BOS00",
    "state": "too early"
   },
   "2026_18_NYJ_BUF": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "BUF00",
    "state": "too early"
   },
   "2026_18_PHI_NYG": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "NYC01",
    "state": "too early"
   },
   "2026_18_PIT_BAL": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "open",
    "stadium_id": "BAL00",
    "state": "too early"
   },
   "2026_18_SEA_LA": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "fixed",
    "stadium_id": "LAX01",
    "state": "indoors"
   },
   "2026_18_SF_ARI": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "retractable",
    "stadium_id": "PHO00",
    "state": "too early"
   },
   "2026_18_TB_NO": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "fixed",
    "stadium_id": "NOR00",
    "state": "indoors"
   },
   "2026_18_TEN_HOU": {
-   "fetched_at_utc": "2026-12-31T06:39:28Z",
+   "fetched_at_utc": "2026-12-31T13:34:16Z",
    "kickoff_utc": "2027-01-10T18:00:00Z",
    "roof": "retractable",
    "stadium_id": "HOU00",

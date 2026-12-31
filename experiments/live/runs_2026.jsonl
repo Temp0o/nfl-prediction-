@@ -7,3 +7,4 @@
 {"run_id":"8576e444c111","trigger":"push","started_utc":"2026-12-31T05:04:03Z","finished_utc":"2026-12-31T05:08:18Z","result":"ok","forecast":"unchanged","failed_step":null,"message":null,"saved_file":null}
 {"run_id":"dcb807c027db","trigger":"push","started_utc":"2026-12-31T06:30:40Z","finished_utc":"2026-12-31T06:33:58Z","result":"ok","forecast":"ok","failed_step":null,"message":null,"saved_file":"2026_w17_20261231T063323Z.json"}
 {"run_id":"1769c5b7e7c0","trigger":"push","started_utc":"2026-12-31T06:35:35Z","finished_utc":"2026-12-31T06:39:44Z","result":"ok","forecast":"unchanged","failed_step":null,"message":null,"saved_file":null}
+{"run_id":"a2cf67700d2a","trigger":"schedule","started_utc":"2026-12-31T13:30:36Z","finished_utc":"2026-12-31T13:34:30Z","result":"ok","forecast":"ok","failed_step":null,"message":null,"saved_file":"2026_w17_20261231T133351Z.json"}

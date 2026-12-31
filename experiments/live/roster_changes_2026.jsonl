@@ -2631,3 +2631,41 @@
 {"seen_utc":"2026-12-31T02:01:40Z","source_utc":"2026-12-30T17:04:11Z","week":17,"id":"00-0041585","name":"Grant Finley","position":"RB","team":"NYG","status":"DEV","start":true}
 {"seen_utc":"2026-12-31T02:01:40Z","source_utc":"2026-12-30T17:04:11Z","week":17,"id":"00-0041587","name":"Daniel Rickert","position":"LB","team":"LA","status":"RES","start":true}
 {"seen_utc":"2026-12-31T02:01:40Z","source_utc":"2026-12-30T17:04:11Z","week":17,"id":"00-0041592","name":"Xavier Williams","position":"DB","team":"GB","status":"DEV","start":true}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0033571","name":"Matt Milano","position":"LB","team":"CHI","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0034446","name":"Jalen Davis","position":"DB","team":"CIN","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0034807","name":"Ogbo Okoronkwo","position":"DL","team":"SF","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0035345","name":"Chris Myarick","position":"TE","team":"LV","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0035710","name":"Daniel Jones","position":"QB","team":"ATL","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0036181","name":"Teair Tart","position":"DL","team":"LAC","status":"RES"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0036307","name":"Kindle Vildor","position":"DB","team":"JAX","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0036411","name":"Antoine Winfield Jr.","position":"DB","team":"TB","status":"RES"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0036551","name":"Aaron Banks","position":"OL","team":"GB","status":"RES"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0036856","name":"Trey Hill","position":"OL","team":"LV","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0037267","name":"Jerome Ford","position":"RB","team":"ARI","status":"TRD"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0037825","name":"Tyler Linderbaum","position":"OL","team":"LV","status":"RES"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0038404","name":"Titus Leo","position":"DL","team":"SF","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0038571","name":"Jon Gaines II","position":"OL","team":"ARI","status":"RES"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0038839","name":"Mitchell Tinsley","position":"WR","team":"CIN","status":"CUT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0038930","name":"Carlos Washington","position":"RB","team":"MIA","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0039066","name":"Michael Mayer","position":"TE","team":"LV","status":"RES"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0039071","name":"Tyrique Stevenson","position":"DB","team":"MIA","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0039107","name":"Stetson Bennett","position":"QB","team":"LA","status":"RES"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0039318","name":"Curtis Jacobs","position":"LB","team":"GB","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0039416","name":"Jaden Davis","position":"DB","team":"HOU","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0039544","name":"Will Putnam","position":"OL","team":"LV","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0040012","name":"Collin Oliver","position":"LB","team":"GB","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0040374","name":"Seth McLaughlin","position":"OL","team":"NO","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0040401","name":"Gus Hartwig","position":"OL","team":"DET","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0040423","name":"Roman Parodie","position":"DB","team":"TB","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0040527","name":"Sebastian Castro","position":"DB","team":"PIT","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0040743","name":"Tyler Shough","position":"QB","team":"NO","status":"RES"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0040902","name":"Brandon Cleveland","position":"DL","team":"LV","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0040962","name":"Bryce Phillips","position":"DB","team":"TB","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0041247","name":"Corey Robinson II","position":"OL","team":"ARI","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0041338","name":"Caden Fordham","position":"LB","team":"TB","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0041369","name":"Damonic Williams","position":"DL","team":"ARI","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0041372","name":"Lander Barton","position":"LB","team":"LAC","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0041419","name":"Nikhai Hill-Green","position":"LB","team":"LAC","status":"DEV"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0041434","name":"Yasir Holmes","position":"LB","team":"TB","status":"ACT"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0041502","name":"Josiah Trotter","position":"LB","team":"TB","status":"RES"}
+{"seen_utc":"2026-12-31T13:33:37Z","source_utc":"2026-12-31T07:02:33Z","week":17,"id":"00-0041556","name":"Romello Height","position":"DL","team":"SF","status":"RES"}

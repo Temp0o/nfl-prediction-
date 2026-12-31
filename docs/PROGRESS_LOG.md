@@ -394,3 +394,4 @@ State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a
 - **Older games** (round 8): 7,095 games of 1966-1998 from Spreadspoke (CC BY-NC-SA 4.0; rows not stored here). A state-space rating tuned on 1970-1989 did not beat the present ratings on the untouched seasons 1990-1998 (winners -0.09 points, log loss -0.0007, interval -0.0030 to +0.0014) and moved the football model on 2003-2008 by no more than chance. Not run on 2009-2021.
 - **Phone redesign:** one-row games, a page per game with tabs, a bottom bar, long texts folded.
 - The owner made this branch the default, so timed runs can start, and stored the odds key.
+- **Confidence score** out of 10 on every pick (list, game page, each of the three options): the pick's chance in whole tens, rounded down. On 2011-2021 (combined) picks scored 5, 6, 7 and 8-or-more were right 54, 63, 78 and 87 times in 100.

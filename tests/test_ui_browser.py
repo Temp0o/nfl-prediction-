@@ -118,6 +118,12 @@ def test_past_scores_can_be_searched(seen):
     assert "Won the Super Bowl" in seen["scores_phone"]["scores"] and "2005" in seen["scores_phone"]["scores"]
 
 
+def test_every_pick_carries_a_confidence_score_out_of_ten(seen):
+    n = seen["both"]["board"].count("Confidence ")
+    assert n >= 4 and "Confidence 8/10" in seen["both"]["board"] and "Confidence 9/10" in seen["line"]["board"]      # the first game: 88% combined, 90% on the line
+    assert "picks scored 8 or higher were right" in seen["both"]["board"]
+
+
 def test_a_tapped_game_opens_its_own_page_and_back_returns_to_the_same_place(seen):
     w = seen["walk"]["walk"]
     gid = w["id"][2:]

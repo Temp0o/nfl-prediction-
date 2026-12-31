@@ -71,8 +71,9 @@ min_official_paired_games = 1770            # no evaluation before this many off
 
 [family]
 # The Phase 3 comparison family (K3). Adding a comparison requires a commit BEFORE it is run.
+# Version 3 (2026-12-31): round 6 on the development seasons 2009-2021, football-only and market-informed kept apart (docs/research/PREREG_ROUND6_2026-12-31.md).
 # Version 2 (2026-12-31, owner's mission of that day): N1_vs_B0_2016_2021, the one registered test of the frozen N1 (docs/research/PREREG_N1_2016_2021_2026-12-31.md).
-version = 2
+version = 3
 comparisons = [
   "total_T1_vs_best_baseline",
   "home_score_vs_best_baseline",
@@ -81,6 +82,8 @@ comparisons = [
   "distribution_empirical_vs_gaussian_energy",
   "joint_dependence_vs_independent_energy",
   "N1_vs_B0_2016_2021",
+  "R6_football_2009_2021",
+  "R6_market_2009_2021",
 ]
 
 

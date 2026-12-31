@@ -1,0 +1,4 @@
+# Only for experiments (experiments/phase3/round6). Never install in the environment of the live routine.
+xgboost==3.5.0
+lightgbm==4.7.0
+catboost==1.2.10

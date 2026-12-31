@@ -131,7 +131,11 @@ def test_real_tables_satisfy_the_structural_invariants():
     dg = pg.table("dim_game")
     played = dg[dg.is_played]
     assert (played.result_available_at > played.kickoff_utc).all()
-    assert pg.prior_result_gaps("final").empty
+    # The previous result is known by the next game's cutoff. The one exception is recorded, not assumed: a result this computer itself downloaded late
+    # (`observed_ingest`) counts from the download, so weeks without a refresh show up here and nowhere else.
+    gaps, basis = pg.prior_result_gaps("final"), dg.set_index("game_id")
+    late = basis.loc[gaps["prev_game_id"]]
+    assert late["result_available_basis"].eq("observed_ingest").all() and (late["result_available_at"] > late["game_end_utc"] + pd.Timedelta(days=1)).all()
     assert dg.cutoff_early_utc.lt(dg.cutoff_final_utc).all()
     tg = pg.table("team_game")
     assert tg.groupby("game_id").size().eq(2).all()

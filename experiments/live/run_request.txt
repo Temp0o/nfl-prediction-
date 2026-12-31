@@ -4,3 +4,4 @@ Changing this file on the branch starts one live run (.github/workflows/live.yml
 2026-12-31T02:42:43Z after the review fixes: scoreboard, betting line beside the pick, first market forecast
 2026-12-31T02:58:00Z website review fixes: an open page now ages, unreadable status and started games are said
 2026-12-31T04:44:27Z three options on the page, team facts, all scores since 1999
+2026-12-31T05:03:24Z weather forecasts for the coming games

@@ -206,6 +206,10 @@ def _run(cfg: Config, dcfg, season: int, now: datetime, trigger: str, before: di
             step("combined forecasts", ["-m", "nflpred.combined.live", str(season)])
         except StepFailed:
             notes.append("the combined forecasts could not be updated")
+        try:                                                                   # shown on the page only; the file keeps the last forecast it got
+            step("weather", ["-m", "nflpred.live.weather", str(season)])
+        except StepFailed:
+            notes.append("the weather forecasts could not be updated")
         step("page", ["-m", "nflpred", "ui", "build"])
         step("check page", ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_ui.py"])
         out |= {"result": "ok", "forecast": forecast_state}

@@ -4,7 +4,8 @@ Kept short and current. Newest state first; history lives in git. Branch `claude
 
 ## Current milestone
 
-**Post-G3 R&D under the owner's 2026-12-15 directive: R1 and R2 done, both null; R3 not run (no candidate with a credible prior effect of 0.003 or more against F1); the tune window is spent for selection.** G3 waits for the owner's decisions (G3 report decisions 1-6, evaluation design section 5 decisions 1-10); `g3_cleared = false`, and only the owner changes it. R2 (non-QB injury burden, run `f022801fd561`) did not meet its pre-registered rule: -0.0011 (-0.0049 to +0.0026) against the frozen B0+F1, one-sided p 0.29. Full suite 996 passed on `c50fd50`; `baseline verify` 28/28 bitwise on `1c620c4`.
+**2026-12-30: model QB2 frozen and in use on a new web page; rounds 4 and 5 done; the search on 2009-2015 is over.** `g3_cleared = false`; only the owner changes it.
+The next decision is H1 in `docs/OWNER_DECISIONS.md` (open 2016-2021 once for N1 against B0). For a reader new to the project: `NFL_NEXT_STEPS.md`.
 
 ## Binding restrictions (from the owner; they override any performance target)
 
@@ -295,6 +296,22 @@ Agent outputs are data for the lead. Each is integrated into the repo only after
 5. **Timestamped QB and injury capture:** the code exists. The cadence is the owner's decision 10. R2 suggests the historical non-QB injury report adds little, so the case for capture rests on the quarterback.
 
 ## Handoff (kept current; read this first if the session ended)
+
+State on 2026-12-30. All work is on `claude/serene-gauss-rviang`; `main` (`4388a70`) is untouched.
+
+- **In use:** `scripts/weekly.sh` refreshes, checks, saves the week's forecasts (QB2 and B0) before kickoff, and rebuilds `site/index.html`. Commit and push
+  `experiments/forward` and `site` after each run. Official issuance, arming, rollout and automation are still off.
+- **Web address:** the root `index.html` forwards to `site/`, ready for GitHub Pages ("Deploy from a branch", this branch, `/ (root)`). Only the owner can switch it on.
+- **Model:** QB2 (`qb2-80f92bb7045b`, trained on 1999-2025) = B0 + margin rating + expected-quarterback value + quarterback change, with the depth-chart starter. Frozen by
+  `docs/research/FREEZE_QB2_2026-12-30.md`. Results: `docs/research/RESULTS_ROUND4_5_2026-12-30.md`.
+- **Spent:** the one 2024-2025 report (D6); the gate is closed again. **Untouched by B0, C1, N1 and QB2:** 2016-2023.
+- **Tried and not adopted after the freeze:** a corrected starter chance (`docs/research/PREREG_STARTER_CHANCE_2026-12-30.md`).
+- **Reviews:** two independent ones on `abfff52`, both finished; findings and fixes at the end of the results document. The fixes were not reviewed again.
+- **Main data folder:** still in the state described under F1 of the owner decisions, so two data tests fail there and saving a forecast from it is refused. A fresh
+  download works.
+- **Next, by value:** `NFL_NEXT_STEPS.md` section G.
+
+## Handoff of 2026-12-23 (older; where it differs, the section above counts)
 
 State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a70`) is untouched.
 

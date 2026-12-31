@@ -23,7 +23,7 @@ python -m nflpred ui serve  # then open http://127.0.0.1:8000
 | 2024-2025, one report after the model was fixed; seasons looked at before | 569 | **67.0%** (62.9-70.8) | 65.6% | 68.4% | 54.1% |
 | 2016-2023 | | closed | closed | | |
 
-- QB2's **probabilities** are better than B0's on 2009-2015 (log loss 0.6153 against 0.6213). Its share of winners is not measurably higher.
+- QB2's **probabilities** are better than B0's on 2009-2015 (log loss 0.6153 against 0.6213), but it was chosen on those seasons, so the true gain is probably smaller. Its share of winners is not measurably higher.
 - The betting favorite is still ahead, clearly so in probabilities (0.6074).
 - No unseen sample has been scored, so **65% is not demonstrated**. Seasons 2016-2023 are kept closed for that final test.
 - The 2009-2015 row is the model without depth charts, which did not exist then. Details: [docs/PERFORMANCE_COMPARISON.md](docs/PERFORMANCE_COMPARISON.md),

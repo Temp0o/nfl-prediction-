@@ -73,7 +73,12 @@ def cmd_serve(a, cfg) -> int:
         print("the page has not been built: run `python -m nflpred ui build` first")
         return 1
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(path.parent))
-    with http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler) as srv:
+    try:
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler)
+    except OSError as ex:
+        print(f"port {a.port} cannot be used ({ex.strerror}): try `--port {a.port + 1}`")
+        return 1
+    with srv:
         print(f"http://127.0.0.1:{a.port}  (Ctrl+C stops it)")
         try:
             srv.serve_forever()

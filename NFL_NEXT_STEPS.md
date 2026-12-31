@@ -2,7 +2,7 @@
 
 Written 2026-12-30 for an AI advisor (ChatGPT) that has not seen the work. Repository: https://github.com/Temp0o/nfl-prediction-, branch `claude/serene-gauss-rviang` (`main` is the old version and has been left alone).
 
-**The short version.** The system picks about 66% of NFL winners in honest backtests. The betting favorite picks about 67%. The newest model (QB2) gives clearly better *probabilities* than the frozen baseline (B0) on the development seasons, but it does not pick measurably more winners. No unseen sample has been scored. Of 37 new ideas tried in this session, one was kept.
+**The short version.** The system picks about 66% of NFL winners in honest backtests. The betting favorite picks about 67%. On the development seasons the newest model (QB2) gives better *probabilities* than the frozen baseline (B0), partly because it was chosen on those seasons; it does not pick measurably more winners. No unseen sample has been scored. Of 38 new ideas tried in this session, one was kept, and even that one is not statistically proven.
 
 ---
 
@@ -42,8 +42,10 @@ The live version adds two things that could not be tested on 2009-2015: the expe
 - **Saved forecasts before kickoff** for week 17 of 2026 (`experiments/forward/`), and scored the 46 picks recorded earlier for weeks 14-16.
 - **Research:** the recent misses (`docs/research/RECENT_GAMES_2026-12-30.md`), competing models and data sources (`docs/research/COMPETITORS_2026-12-30.md`).
 - **Experiments:** two rounds registered before running, 32 + 5 variants (`docs/research/PREREG_ROUND4_...`, `PREREG_ROUND5_...`, results in `RESULTS_ROUND4_5_2026-12-30.md`).
+- **One more registered experiment, not adopted:** a corrected starter chance (`docs/research/PREREG_STARTER_CHANCE_2026-12-30.md`).
+- **Two independent reviews** (method; page), by agents that wrote none of the code. The method review refitted every season, matched all figures and found no leakage; its criticisms are fixed or listed in E.
 - **New feature:** `qb_change_diff` (`nflpred/features/qb_change.py`). **New model:** QB2 (`nflpred/models/qb2.py`), stored as plain numbers with a content hash, never refitted in-season.
-- **Web page** (new; there was none): weekly games with probability bars, projected margin, reasons, quarterback what-ifs, last five games and injuries; track record with comparison, seasons, calibration and error scores; team ratings; how it works. Works on phones and in dark mode, needs no server and loads nothing from other sites.
+- **Web page** (new; there was none; prepared for GitHub Pages at https://temp0o.github.io/nfl-prediction-/ once the owner switches Pages on): weekly games with probability bars, projected margin, reasons, quarterback what-ifs, last five games and injuries; track record with comparison, seasons, calibration and error scores; team ratings; how it works. Works on phones and in dark mode, needs no server and loads nothing from other sites.
 - **Weekly pipeline:** `scripts/weekly.sh` (refresh, build, validate, save forecasts, save lines apart, rebuild page). Commands: `python -m nflpred ui fit|capture|build|serve`.
 - **Files changed:** new files above; small edits to `nflpred/cli.py`, `README.md` and the docs. **New dependencies: none.** New data source: none (only free nflverse data is used). One bundled open-license font.
 
@@ -74,8 +76,8 @@ Each season is predicted by a model trained only on earlier seasons (from 1999),
 | **N1 (= QB2 without the parts that need 2025+ data)** | **66.1% (63.9-68.3)** | **0.6153** | **0.2138** | **1.09** |
 | Betting favorite | 66.7% (64.5-68.8) | 0.6074 (1,852 games) | 0.2101 | |
 
-- N1 minus B0: log loss -0.0060 (95% CI -0.0095 to -0.0025); accuracy +0.3 points (-0.7 to +1.3). Better probabilities, no measurable gain in winners.
-- The newest step alone (N1 minus C1): -0.0020 (-0.0037 to -0.0001) before, and up to +0.0009 after correcting for 32 tries. **Not proven.**
+- N1 minus B0: log loss -0.0060 (95% CI -0.0095 to -0.0025); accuracy +0.3 points (-0.7 to +1.3). The interval is not corrected for having chosen N1's parts on these seasons, so the true gain is probably smaller.
+- The newest step alone (N1 minus C1): -0.0020 (-0.0037 to -0.0001) before correction. After correcting for 32 tries, p is about 0.30: **not proven**. The method reviewer puts the likely true gain of this step at about 0.001.
 - N1 by season, 2009 to 2015: 68.2, 63.3, 67.4, 62.4, 67.7, 68.8, 65.2. B0: 70.0, 61.4, 64.4, 63.2, 66.5, 68.8, 66.7. Market: 68.9, 65.9, 66.3, 64.7, 70.7, 67.3, 62.9.
 - By confidence (N1 claimed, then actual): 52%/53% (344 games), 57%/61% (342), 63%/61% (313), 68%/71% (290), 75%/73% (421), 84%/88% (156).
 - Projected margin: off by 10.8 points on average.
@@ -104,14 +106,14 @@ QB2 minus B0: log loss -0.0056 (-0.0169 to +0.0054), accuracy +1.4 points (-0.8 
 ## D. What was discovered
 
 - **Most predictive:** team strength from results (Elo) and from margins; home field; then the quarterback. Everything else is small.
-- **What helped:** margin rating, expected-quarterback value and quarterback change, together -0.006 log loss.
+- **What seemed to help:** margin rating, expected-quarterback value and quarterback change, together -0.006 log loss (before allowing for selection).
 - **What did not help** (all tested): form over 3, 5 and 8 games; home/road splits; record against strong and weak teams; head-to-head; coaching changes; travel and time zones; late-season weighting; third-down, red-zone and pressure rates; special teams; EPA ratings on top of points; a Bayesian state-space rating; turnover-luck and backup-game corrections; non-quarterback injuries; training only on recent seasons; averaging models. Form over 10 games looked slightly useful (-0.0015, 4 of 7 seasons) but failed the rule.
 - **Complex learners lost:** gradient boosting and random forests had *worse* log loss than logistic regression (by 0.004 to 0.008). About 250 games a season is too little data for them.
 - **Ceilings:** knowing the real starter in advance improves log loss by only another 0.0018 and accuracy not at all. Knowing the real weather adds nothing for winners.
 - **Weaknesses of the original project:** it used the actual starting quarterback (not known beforehand) and, in its best version, the betting spread as an input.
 - **Competitors:** no public model without betting lines was found that beats the closing line. Self-reported walk-forward results of similar models are 64% to 65%, with the line at 66% to 67%. nfelo's 66.8% leans on the line. Many repositories use the actual starter without saying so. Most of these figures come from search summaries.
-- **Recent games:** in 8 of the 18 misses of weeks 14-16 the picked team was without its main quarterback, and 12 of the 18 also beat the betting favorite. This anecdote suggested the new feature.
-- **Depth charts:** over 1,050 team-games in 2025-2026 they named the real starter 92-94% of the time, against 87-88% for "same as last week". When the two disagreed, the chart was right in 90 of 127 cases, but **the model assumes 90%**.
+- **Recent games:** in 8 of the 18 misses of weeks 14-16 the picked team was without its main quarterback, and 12 of the 18 also beat the betting favorite. This anecdote suggested the new feature, so weeks 14-16 can never count as evidence for it.
+- **Depth charts:** over 1,050 team-games in 2025-2026 they named the real starter 92-94% of the time, against 87-88% for "same as last week". When the two disagreed, the chart was right in 90 of 127 cases, but **the model assumes 90%**. Replacing that with the 2025 record was better on 2026 on average, but its lower bound was just below zero on 47 cases, so it was not adopted under the registered rule.
 
 ---
 
@@ -121,10 +123,11 @@ QB2 minus B0: log loss -0.0056 (-0.0169 to +0.0054), accuracy +1.4 points (-0.8 
 - **Partly done:** the official ledger is built but switched off by the owner. QB2 is not in the ledger; its record is the files in `experiments/forward/` plus the push time on GitHub.
 - **Not done:** projected scores for each team (a totals model exists but has not passed its test, so the page shows only the margin); automatic unattended runs (deliberately not enabled).
 - **Known problems:**
-  1. The 90% chance given to a depth-chart starter who did not start last week is too high (see D). In week 17 this affects NE, NO, PIT and MIA; the page flags them and shows both cases.
+  1. The 90% chance given to a depth-chart starter who did not start last week is too high (see D). In week 17 this affects NE, NO, PIT and MIA; the page flags them and shows both cases. When chart and last game agree, the model is a little too unsure instead (89% against 95-97%).
   2. If a weekly refresh is skipped, the data check fails until the data folder is rebuilt (`docs/OPERATOR_GUIDE.md`; owner decision F1). The development machine's main data folder is in that state, so two data tests fail there and pass on a clean download.
-  3. Injury reports have no reliable time stamps for 2025 and most of 2026. Missing means unknown.
-  4. Team ratings do not know about trades, injuries other than the quarterback, or resting starters in weeks 17-18.
+  3. Injury reports have no usable time stamps for 2025 and about 99% of 2026. Missing means unknown, so the live model rarely knows that a listed starter is out, although the 2009-2015 test had that information. **Live inputs are therefore weaker than tested ones.**
+  4. The data tables are not in git. Each saved forecast now holds its own inputs, so it can be rebuilt from git with the saved model; refitting the model needs a fresh download, whose source files may have been corrected since.
+  5. Team ratings do not know about trades, injuries other than the quarterback, or resting starters in weeks 17-18.
 - **Rules set by the owner that any next step must respect:** B0 stays frozen; no actual starters as inputs; no betting data in the independent model; protected seasons are opened only with permission; no paid services.
 
 ---
@@ -136,7 +139,7 @@ Ranked by likely effect on accuracy. Effects are the author's estimates unless a
 | # | improvement | effect on accuracy | helps confidence? | difficulty | data available? |
 |---|---|---|---|---|---|
 | 1 | **A second, clearly separate model that blends in the betting line.** The only step with strong evidence of a gain: the line leads by 0.008 (2009-2015) and 0.025 (2024-2025) log loss | +0.5 to +1.5 points, never above the line by much | yes, strongly | easy | yes, free. **Needs the owner's permission** and must be labeled as not independent |
-| 2 | **Correct the starter chance** when chart and last game disagree (90% down to about 70%), estimated from who started, never from results | small overall; several points of probability in about one team-game in eight | yes, in those games | easy | yes, 2025 on |
+| 2 | **Correct the starter chance** when chart and last game disagree (90% down to about 65-70%), and raise it when they agree. First attempt: right direction, not proven on 47 cases | small overall; several points of probability in about one team-game in ten | yes, in those games | easy (code exists: `experiments/qb2/qb_chance.py`) | yes, 2025 on; needs more weeks |
 | 3 | **Better quarterback availability:** weekly roster status (injured reserve, released), practice reports saved several times a week, inactives list 90 minutes before kickoff | at most about 0.002 log loss (the "real starter known" ceiling) | yes | medium | live yes; history without time stamps |
 | 4 | **Resting starters and motivation** in weeks 17-18, from standings (seed locked, eliminated) | small overall, large in a few games | yes, late season | medium | yes, computable for every season; not tested yet |
 | 5 | **Player-level value beyond the quarterback:** snap-weighted absences with position values, offensive line and pass rush together. A simple version gave -0.0011 and failed | up to 0.002 | a little | hard | snaps from 2012, injuries 2010-2024 |
@@ -154,7 +157,7 @@ Low value on current evidence: weather (for winners), travel, coaching, head-to-
 
 ## G. Recommended next actions
 
-**1. Save forecasts every week, twice, and correct the starter chance.** *Why:* forward games are the only truly clean evidence, and each skipped week is lost for good. *Evidence:* the 90-of-127 record above. *Test next:* estimate the chance from 2025 and score the *starter* forecast (not game results) on 2026; adopt it only if that forecast improves. Save it as a new model version beside QB2, not in place of it.
+**1. Save forecasts every week, twice, and find a dated source of quarterback news.** *Why:* forward games are the only truly clean evidence, and each skipped week is lost for good; and the live model currently runs almost without injury information. *Evidence:* injury status was unknown for 100% of 2025 and 99% of 2026 team-games; the chart was wrong in 37 of 127 disagreements. *Test next:* save the injury report with the time it was fetched on every run (the pipeline already does this when it is run); after the season, learn the starter chance from 2025 and 2026 together, write the rule first, and score the *starter* forecast (not game results) on the first weeks of 2027. Run any new version beside QB2, not in place of it.
 
 **2. Open 2016-2021 once for N1 against B0 and the market.** *Why:* it is the only existing sample that can say whether the 0.006 gain is real. *Evidence:* with about 1,600 games the interval would be about ±0.004, so a true gain of 0.006 would very probably show and one of 0.002 would not (author's calculation from the 2009-2015 spread). It cannot prove a gain of 0.3 points in winners. *Before running:* write down the comparison, the pass mark and what happens on failure; get the owner's yes; keep 2022-2023 closed.
 

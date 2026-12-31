@@ -1,0 +1,82 @@
+{
+ "label": "1990-1998, one run, settings fixed before",
+ "settings": {
+  "week": 0.002,
+  "summer": 0.05,
+  "carry": 0.72,
+  "start": 0.25,
+  "home_drift": 0.00015,
+  "home_start": 0.2,
+  "new_team": -0.5,
+  "cap": 2.0,
+  "win": 0.15
+ },
+ "games": 2177,
+ "models": {
+  "rating": {
+   "accuracy": 0.6522737712448323,
+   "winners": 1420.0,
+   "logloss": 0.6186959983492564
+  },
+  "baseline": {
+   "accuracy": 0.6531924666972898,
+   "winners": 1422.0,
+   "logloss": 0.6194329427438688
+  },
+  "line": {
+   "accuracy": 0.6717960496095544,
+   "winners": 1462.5,
+   "logloss": 0.6103393448449285
+  }
+ },
+ "pairs": {
+  "rating minus baseline": {
+   "logloss": {
+    "value": -0.0007369443946124589,
+    "ci_low": -0.0030080202185229,
+    "ci_high": 0.001421477711181875,
+    "level": 0.95
+   },
+   "accuracy": {
+    "value": -0.0009186954524575103,
+    "ci_low": -0.008784299404202991,
+    "ci_high": 0.006983811016102225,
+    "level": 0.95
+   },
+   "seasons_better": 4,
+   "seasons": 9
+  },
+  "rating minus line": {
+   "logloss": {
+    "value": 0.008356653504327845,
+    "ci_low": 0.0029002954503863426,
+    "ci_high": 0.013732072046176632,
+    "level": 0.95
+   },
+   "accuracy": {
+    "value": -0.019522278364722093,
+    "ci_low": -0.0325395444472753,
+    "ci_high": -0.006477869716921617,
+    "level": 0.95
+   },
+   "seasons_better": 0,
+   "seasons": 9
+  },
+  "baseline minus line": {
+   "logloss": {
+    "value": 0.009093597898940303,
+    "ci_low": 0.0033976415530408027,
+    "ci_high": 0.014699670108918036,
+    "level": 0.95
+   },
+   "accuracy": {
+    "value": -0.018603582912264584,
+    "ci_low": -0.03154014318035482,
+    "ci_high": -0.00533552705879937,
+    "level": 0.95
+   },
+   "seasons_better": 2,
+   "seasons": 9
+  }
+ }
+}

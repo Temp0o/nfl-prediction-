@@ -44,9 +44,12 @@ def seen(tmp_path_factory):
         "football": {"status": ok, "pick": "football", "open": 1}, "line": {"status": ok, "pick": "line", "open": 1, "reload": 1}, "both": {"status": ok, "pick": "both", "open": 1}, "phone_open": {"status": ok, "width": 360, "open": 1},
         "no_line": {"status": ok, "pick": "both", "data": swap(line=None, both=None)}, "no_line_football": {"status": ok, "pick": "football", "data": swap(line=None, both=None)}, "no_facts": {"status": ok, "open": 1, "data": {**swap(about=None), "scores": {}, "held": [], "figures": []}},
         "weather": {"status": ok, "open": 1, "find": first["home"], "data": swap(weather=sky)}, "old_week": {"status": ok, "week": d["weeks"][0]["week"], "open": 1},
-        "scores": {"status": ok, "hash": "#scores", "team": "KC", "against": "BUF"}, "scores_phone": {"status": ok, "width": 360, "hash": "#scores", "team": "PIT"}}
+        "scores": {"status": ok, "hash": "#scores", "team": "KC", "against": "BUF"}, "scores_phone": {"status": ok, "width": 360, "hash": "#scores", "team": "PIT"},
+        "walk": {"status": ok, "width": 390, "height": 700, "walk": 1}, "address": {"status": ok, "width": 360, "hash": "#game/" + week[2]["game_id"], "direct": 1},
+        "old_address": {"status": ok, "width": 360, "hash": "#game/" + d["weeks"][0]["games"][0]["game_id"]}, "unknown": {"status": ok, "width": 360, "hash": "#game/%3Cb%3Enope"},
+        "bar": {"status": ok, "width": 360, "height": 740, "bar": 1}}
     body = [{"now": iso(now), "data": data, **c} for c in cases.values()]
-    r = subprocess.run(["node", str(ROOT / "tests" / "page_check.js"), str(ROOT / "site")], cwd=ROOT, input=json.dumps(body), capture_output=True, text=True, timeout=110)
+    r = subprocess.run(["node", str(ROOT / "tests" / "page_check.js"), str(ROOT / "site")], cwd=ROOT, input=json.dumps(body), capture_output=True, text=True, timeout=150)
     assert r.returncode == 0, r.stderr[-1500:]
     return dict(zip(cases, json.loads(r.stdout)))
 
@@ -74,7 +77,7 @@ def test_failures_ages_and_newer_picks_are_said(seen):
 
 def test_a_game_that_has_started_is_not_shown_as_upcoming(seen):
     x = seen["kicked_off"]
-    assert "Kicked off, no result here yet" in x["board"] and "1 game has kicked off without a result" in x["sub"] and x["title"].startswith("Week")
+    assert "Kicked off, no result here yet" in x["board"] and "1 game has kicked off without a result" in x["line"] and x["title"].startswith("Week")
 
 
 def test_a_withheld_game_and_letters_are_found(seen):
@@ -83,12 +86,13 @@ def test_a_withheld_game_and_letters_are_found(seen):
 
 
 def test_nothing_runs_off_the_side(seen):
-    assert all(x["wide"] <= 0 and x["cut"] == 0 for x in seen.values()), {k: (x["wide"], x["cut"]) for k, x in seen.items()}
+    assert all(x["wide"] <= 0 and x["cut"] == 0 for x in seen.values()), str({k: (x["wide"], x["cut"]) for k, x in seen.items() if x["wide"] > 0 or x["cut"]})
 
 
 def test_the_three_options_change_the_picks_and_the_choice_is_remembered(seen):
     assert [seen[k]["option"] for k in ("good", "football", "line", "both")] == ["both", "football", "line", "both"]
     assert "88%" in seen["both"]["title"] and "90%" in seen["line"]["title"] and seen["football"]["title"] not in (seen["line"]["title"], seen["both"]["title"])
+    assert all("small enough to be luck" in seen[k]["line"] for k in ("good", "football", "line", "both"))
     assert "never sees betting odds" in seen["football"]["note"] and "Nine parts betting line" in seen["both"]["note"]
     for k in ("football", "line", "both"):
         assert all(x in seen[k]["board"] for x in ("What each option says", "Your choice", "How they compare this season", "Past meetings", "Conditions", "Expected quarterback")), k
@@ -101,7 +105,7 @@ def test_a_game_without_a_line_has_no_made_up_pick(seen):
 
 def test_a_week_with_only_the_older_model_says_so(seen):
     x = seen["old_week"]
-    assert x["option"] == "football" and x["closed"] == ["line", "both"] and "older football model" in x["note"]
+    assert x["option"] == "football" and x["closed"] == ["line", "both"] and "older football model" in x["line"]
 
 
 def test_missing_facts_do_not_hide_the_picks_and_weather_text_is_escaped(seen):
@@ -112,3 +116,30 @@ def test_missing_facts_do_not_hide_the_picks_and_weather_text_is_escaped(seen):
 def test_past_scores_can_be_searched(seen):
     assert re.match(r"Kansas City Chiefs against Buffalo Bills: \d+-\d+", seen["scores"]["past"]) and seen["scores"]["scores"].count("BUF") >= 24
     assert "Won the Super Bowl" in seen["scores_phone"]["scores"] and "2005" in seen["scores_phone"]["scores"]
+
+
+def test_a_tapped_game_opens_its_own_page_and_back_returns_to_the_same_place(seen):
+    w = seen["walk"]["walk"]
+    gid = w["id"][2:]
+    assert w["inside"]["game"] and not w["inside"]["list"] and w["inside"]["hash"] == "#game/" + gid and w["inside"]["y"] == 0
+    assert w["next"]["game"] and w["next"]["hash"].startswith("#game/") and w["next"]["hash"] != w["inside"]["hash"]
+    for back, row in ((w["back"], "g-" + w["next"]["hash"].split("/")[1]), (w["button"], w["id"])):        # the browser's back, then the page's own; focus goes to the game last seen
+        assert back["list"] and not back["game"] and w["from"] > 0 and abs(back["y"] - w["from"]) <= 2 and back["focus"] == row, back
+
+
+def test_a_game_has_an_address_of_its_own(seen):
+    x = seen["address"]
+    assert x["direct"]["before"]["game"] and "Previous" in x["direct"]["before"]["head"] and x["direct"]["after"]["list"] and x["direct"]["after"]["rows"] == seen["good"]["games"]
+    assert x["tabs"] and "What each option says" in x["board"] and "Expected quarterback" in x["board"] and "Past meetings" in x["board"] and "do not change the football model" in x["board"]
+    assert all(seen[k]["tabs"] for k in ("football", "line", "both", "phone_open", "no_facts", "weather", "old_week"))
+    assert "Older version" not in seen["good"]["board"] and "older football model" in seen["old_address"]["note"]
+
+
+def test_an_unknown_game_address_offers_a_way_back(seen):
+    assert "That game is not on this page" in seen["unknown"]["game"] and "See this week’s games" in seen["unknown"]["game"] and "nope" not in seen["unknown"]["game"]
+
+
+def test_the_bottom_bar_fits_a_small_phone(seen):
+    bar = seen["bar"]["bar"]
+    assert [a["label"] for a in bar] == ["Games", "Teams", "Scores", "Accuracy", "About"]
+    assert all(a["h"] >= 44 and a["w"] >= 44 and a["left"] >= 0 and a["right"] <= 360.5 and abs(a["bottom"] - a["view"]) < 1 and 20 <= a["icon"] <= 28 for a in bar), bar

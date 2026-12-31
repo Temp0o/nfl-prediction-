@@ -391,3 +391,6 @@ State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a
 
 - `nflpred/market/odds.py`: the median of at least three US bookmakers from The Odds API, one request per run (2 of the 500 free credits a month). Only derived values are stored. Records made from it are `market-2` and `combined-2`; without a key, or when the service fails for more than 12 hours, everything is as before (`market-1`, `combined-1`). The key is a GitHub secret, reaches only this step, and never a log or a file (tried against the real service with a false key).
 - Not tested on past seasons: past lines by hour are not free. Reason to expect a gain: published studies disagree, from about two points of winners between the first and the last line of the week to no clear difference.
+- **Older games** (round 8): 7,095 games of 1966-1998 from Spreadspoke (CC BY-NC-SA 4.0; rows not stored here). A state-space rating tuned on 1970-1989 did not beat the present ratings on the untouched seasons 1990-1998 (winners -0.09 points, log loss -0.0007, interval -0.0030 to +0.0014) and moved the football model on 2003-2008 by no more than chance. Not run on 2009-2021.
+- **Phone redesign:** one-row games, a page per game with tabs, a bottom bar, long texts folded.
+- The owner made this branch the default, so timed runs can start, and stored the odds key.

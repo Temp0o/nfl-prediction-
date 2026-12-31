@@ -2,13 +2,13 @@
 
 Updated 2026-12-31. Written so that a person or an AI advisor who has not seen the work can continue it. Repository: https://github.com/Temp0o/nfl-prediction-, branch `claude/serene-gauss-rviang` (`main` is the old version and has been left alone). Site: https://temp0o.github.io/nfl-prediction-/. Full report: `docs/FINAL_REPORT_2026-12-31.md`.
 
-**The short version.** The football-only model picks about **63 to 65 of 100 winners**. On the 2,181 games of 2016-2023, which tested it and never tuned it, it picked 64.6%; the older baseline 62.4%; the betting favorite 66.1%. 65% is about where it stands, **not something it has shown it beats**. Twenty-five more ideas were tested on 2026-12-31 (better quarterback ratings, injuries weighted by playing time, boosted trees, a neural net, averages, blends with the betting line). None helped by more than luck, so none was adopted. A later round of three (a model that learns from the betting line) gave slightly better percentages and no more winners (`docs/research/ROUND7_2026-12-31.md`). Everything runs without a person on GitHub, with **one switch left for the owner** (section A).
+**The short version.** The football-only model picks about **63 to 65 of 100 winners**. On the 2,181 games of 2016-2023, which tested it and never tuned it, it picked 64.6%; the older baseline 62.4%; the betting favorite 66.1%. 65% is about where it stands, **not something it has shown it beats**. Twenty-five more ideas were tested on 2026-12-31 (better quarterback ratings, injuries weighted by playing time, boosted trees, a neural net, averages, blends with the betting line). None helped by more than luck, so none was adopted. A later round of three (a model that learns from the betting line) gave slightly better percentages and no more winners (`docs/research/ROUND7_2026-12-31.md`). Everything runs without a person on GitHub.
 
 ---
 
 ## A. What the owner has to do
 
-**1. Make `claude/serene-gauss-rviang` the default branch.** GitHub: Settings, General, Default branch. GitHub only runs timed jobs from the default branch, which is still `main`. Until then the routine runs only when someone pushes a change to `experiments/live/run_request.txt`. Nothing on `main` is changed by this.
+**1. Done on 2026-12-31:** `claude/serene-gauss-rviang` is the default branch, so GitHub starts the timed runs by itself, and the free key for fresh betting lines is stored as the secret `ODDS_API_KEY`. `main` was not changed.
 
 **2. Once a year, after the Super Bowl:** fit next season's model (`python -m nflpred ui fit --season 2027`), check it, commit it. The routine never trains by itself. Until this is done there are no forecasts for the new season, and the page says so.
 
@@ -22,8 +22,8 @@ Before each game it saves a home-win probability, a projected margin, the reason
 |---|---|---|---|
 | A, football only | QB2 | nine facts, never betting odds | `qb2-80f92bb7045b`, frozen for 2026 |
 | A, older model | B0 | Elo rating and schedule facts | `mdl-af84bea4ab0af6973ade`, frozen for good |
-| B, market-informed | market-1 | the listed moneylines without the bookmaker's cut; the spread when there are none | `market-1` |
-| C, combined | Both combined | nine tenths betting line, one tenth football model; nothing fitted | `combined-1` |
+| B, market-informed | betting line | the middle price of at least three bookmakers, read by the routine (`nflpred/market/odds.py`, since 2026-12-31); one listed line when that is missing | `market-2`, else `market-1` |
+| C, combined | Both combined | nine tenths betting line, one tenth football model; nothing fitted | `combined-2` on a `market-2` line, else `combined-1` |
 
 **The site lets the visitor choose** between the three (A, B or C). On the same 2,947 games of 2011-2021 they picked 65.5%, 66.1% and 66.2% of the winners: C is level with B, not shown to be better, and was not scored on 2022-2023. C was added on 2026-12-31 at the owner's request. Picks are grouped by how sure they are: 70% or more was right 80 times in 100 for C, 60 to 70% 63 times, below that 54 times.
 
@@ -43,7 +43,7 @@ python -m nflpred live status       # what the last run did
 python -m nflpred ui serve          # http://127.0.0.1:8000
 ```
 
-**Start it on GitHub by hand:** Actions, "live", Run workflow (after step A1). Before that: change `experiments/live/run_request.txt` on the branch and push.
+**Start it on GitHub by hand:** Actions, "live", Run workflow. Or change `experiments/live/run_request.txt` on the branch and push.
 
 ---
 
@@ -82,7 +82,7 @@ Reports: `docs/research/RESULTS_N1_2016_2021_2026-12-31.md`, `ROUND6_2026-12-31.
 - **No public football-only model was found that beats the closing line.** Self-reported figures are mostly 64 to 65%.
 - **Weak spot:** games after a large quarterback change (59.5% of 163 games in 2022-2023).
 
-Tested and not used, 188 variants in total: form over 3 to 10 games, home and road splits, strong and weak opponents, head-to-head, coaching changes, travel, late-season weighting, third downs, red zone, pressure, special teams, success rate, close-game efficiency, expected points on top of margins, state-space ratings, turnover luck, injuries (two ways), recent seasons only, recalibration, averages, stacking, boosted trees, neural nets, market blends, weights learned from the closing spread, a correction of the line by that model. Looked at on 1999-2008 only: corrections of the line by situation.
+Tested and not used, 188 variants in total: form over 3 to 10 games, home and road splits, strong and weak opponents, head-to-head, coaching changes, travel, late-season weighting, third downs, red zone, pressure, special teams, success rate, close-game efficiency, expected points on top of margins, state-space ratings, turnover luck, injuries (two ways), recent seasons only, recalibration, averages, stacking, boosted trees, neural nets, market blends, weights learned from the closing spread, a correction of the line by that model. Looked at on 1999-2008 only: corrections of the line by situation. Learned from 7,095 older games (1966-1998, `docs/research/PREREG_ROUND8_older.md`): a better-tuned score rating picked 1,420 of 2,177 winners of 1990-1998, the present ratings 1,422.
 
 ---
 

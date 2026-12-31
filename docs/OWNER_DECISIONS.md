@@ -2,6 +2,8 @@
 
 Kept current by the lead. Every item below blocks credible progress: without these decisions no unseen sample can be scored, so no model change can be shown to help and the 65% target cannot be tested. Full text and reasoning are in the linked sections; this page only collects them. Nothing here has been decided or acted on.
 
+**Update 2026-12-31.** The owner's mission of that day settled several items: **H1** and **B2** (2016-2021 opened, one registered test, passed), **D1** (2022-2023 used once), **G1** (the betting line is shown as its own forecast), **C3** (regular captures, by the GitHub routine). `docs/research/SEASON_POLICY_2026-12-31.md` says what each season may still be used for. **New and most urgent: make `claude/serene-gauss-rviang` the default branch**, or the routine's timer never starts. F1 does not affect the GitHub routine, which starts from an empty folder each time. Official issuance (C1) stays off.
+
 **Order that unblocks the most:** F1 (keeps the system usable), A (how a claim is judged), then B (confirm), then C (prospective 2027), then the rest.
 
 ## A. How any accuracy claim is judged (decide before anything is scored)

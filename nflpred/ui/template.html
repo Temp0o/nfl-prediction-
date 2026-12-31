@@ -15,8 +15,8 @@
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(data:font/woff2;base64,@@FONT700@@) format("woff2")}
 :root{color-scheme:light dark;
 --bg:light-dark(#fff,#0e1411);--ink:light-dark(#12201a,#eef3ef);--soft:light-dark(#53625a,#a3b2a9);--line:light-dark(#d9e1dc,#2a362f);--panel:light-dark(#f3f6f4,#151e19);
---turf:#14532f;--turf2:#0f4326;--track:light-dark(#e3ebe6,#223029);--yard:light-dark(#fff,#0e1411);--pylon:light-dark(#c9430b,#ff8a4c);
---s1:light-dark(#257de0,#338ced);--s2:light-dark(#d9571a,#e76624);--s3:light-dark(#00977a,#00a888);--mute:light-dark(#b9c5be,#4a5a51);
+--turf:#14532f;--turf2:#0f4326;--track:light-dark(#e3ebe6,#223029);--yard:light-dark(#fff,#0e1411);--pylon:light-dark(#bf3f09,#ff8a4c);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#d9571a,#e76624);--s3:light-dark(#00977a,#00a888);--mute:light-dark(#b9c5be,#4a5a51);--edge:light-dark(#82918a,#6f8177);
 --good:light-dark(#0b7a34,#4cc979);--bad:light-dark(#b3261e,#ff8b80);
 --num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -30,21 +30,22 @@ a{color:inherit}button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--pylon);outline-offset:2px;border-radius:4px}
 .w{max-width:1200px;margin:0 auto;padding-inline:max(16px,4vw)}
 .turf{background:repeating-linear-gradient(90deg,var(--turf) 0 10%,var(--turf2) 10% 20%);color:#fff}
-.turf :focus-visible{outline-color:#fff}
+.turf :focus-visible,.top :focus-visible{outline-color:#fff}
 .top{position:sticky;top:0;z-index:5;background:var(--turf2);color:#fff}
 .top .w{display:flex;align-items:center;gap:4px 28px;min-height:56px;flex-wrap:wrap}
 .top b{font:700 22px/1 var(--num)}
 nav{display:flex;gap:4px;overflow-x:auto;margin-left:-10px}
 nav a{padding:12px 10px;min-height:44px;text-decoration:none;color:#d3e4d9;white-space:nowrap;border-bottom:3px solid transparent}
 nav a[aria-current]{color:#fff;border-color:#fff;font-weight:600}
-.fresh{background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}.fresh .w{padding-block:9px;display:flex;flex-wrap:wrap;gap:2px 18px}.fresh .bad{flex-basis:100%;color:var(--bad);font-weight:600}
+.fresh{background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}.fresh .w{padding-block:9px}#ages{display:flex;flex-wrap:wrap;gap:2px 18px}.fresh .bad{display:block;color:var(--bad);font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.meta .late{color:var(--ink);font-weight:600}
 .hero{padding-block:clamp(28px,4vw,48px)}.hero p{margin-top:12px;max-width:66ch;color:#dcebe1}
 .sec{padding-block:clamp(28px,4vw,48px)}.sec+.sec{background:linear-gradient(var(--line),var(--line)) center top/calc(100% - 2*max(16px,4vw)) 1px no-repeat}
 .lede{color:var(--soft);max-width:68ch;margin-top:8px}
 .bar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;margin-bottom:12px}
 .bar label,.bar .lab{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
-.seg button,select,input{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 14px;font-size:16px}
+.seg button,select,input{min-height:44px;border:1px solid var(--edge);background:var(--bg);border-radius:8px;padding:0 14px;font-size:16px}
 .seg button{min-width:48px;font:600 19px var(--num);cursor:pointer}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .note{font-size:14px;color:var(--soft)}
 /* a game */
@@ -108,11 +109,11 @@ details.tb{margin-top:14px}details.tb summary{cursor:pointer;min-height:44px;dis
 code{background:var(--panel);padding:2px 6px;border-radius:4px;font-size:14px;overflow-wrap:anywhere}
 footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
 [hidden]{display:none!important}
-@media(max-width:900px){.d,.cols,.keys,.prose{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.d,.cols,.keys,.prose{grid-template-columns:minmax(0,1fr)}
+.stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding-block:12px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;text-align:left}.stack td::before{content:attr(data-l);display:block;font-size:13px;color:var(--soft)}.stack td.full{grid-column:1/-1}}
 @media(max-width:760px){
 .g summary{grid-template-columns:1fr 1fr;gap:8px 14px}.g .f{grid-column:1/-1;order:3}.g .meta{grid-column:1/-1;order:5}.g .m{grid-column:1/-1;order:4;text-align:left;display:flex;gap:10px;align-items:baseline}
-.ci .r,.axis{grid-template-columns:104px minmax(0,1fr) 48px;gap:10px}.ci .r{font-size:14px}
-.stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding-block:12px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;text-align:left}.stack td::before{content:attr(data-l);display:block;font-size:13px;color:var(--soft)}.stack td.full{grid-column:1/-1}}
+.ci .r,.axis{grid-template-columns:104px minmax(0,1fr) 48px;gap:10px}.ci .r{font-size:14px}}
 @media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}.why li{grid-template-columns:100px minmax(0,1fr) 48px;gap:8px}.ends{padding:0 56px 2px 108px}.top b{padding-top:10px}.top .w{gap:0 20px}nav a{padding-inline:8px;font-size:15px}}
 @media(max-width:380px){nav{margin-left:-6px;gap:0}nav a{padding-inline:6px;font-size:14px}}
 @media(prefers-reduced-motion:no-preference){.f>i{transition:width .3s}}
@@ -122,14 +123,14 @@ footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
 <header class="top"><div class="w"><b>NFL game predictions</b>
 <nav aria-label="Pages"><a href="#games">Games</a><a href="#record">Track record</a><a href="#teams">Teams</a><a href="#about">How it works</a></nav></div></header>
 <main>
-<div class="fresh" id="fresh" role="status"><div class="w"></div></div>
+<div class="fresh"><div class="w"><div id="alerts" role="status"></div><div id="ages"></div></div></div>
 <div data-v="games">
 <div class="turf hero"><div class="w"><h1 id="gh">Loading the picks</h1><p id="gs"></p></div></div>
 <div class="w sec">
 <div class="bar"><div><span class="lab" id="wl">Week</span><div class="seg" id="weeks" role="group" aria-labelledby="wl"></div></div>
 <div><label for="sort">Order</label><select id="sort"><option value="time">Kickoff time</option><option value="sure">Surest pick first</option><option value="close">Closest game first</option></select></div>
 <div><label for="find">Team</label><input id="find" type="search" placeholder="Name or letters" autocomplete="off"></div></div>
-<p class="note" id="gk"></p>
+<p class="note" id="gk"></p><p class="sr" id="cnt" role="status"></p>
 <div id="board" style="margin-top:14px"></div>
 </div></div>
 
@@ -172,13 +173,14 @@ footer{background:var(--turf2);color:#dcebe1;padding-block:24px;font-size:14px}
 const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // colour on a light page, colour on a dark page
-const C={ARI:['#97233f','#c4466a'],ATL:['#a71930','#d3445b'],BAL:['#241773','#7a6bd6'],BUF:['#00338d','#4a80dc'],CAR:['#0077b0','#1b93cf'],CHI:['#0b162a','#c83803'],CIN:['#d43f0f','#e8622f'],CLE:['#4b2a12','#d0521c'],DAL:['#003594','#5b86cf'],DEN:['#cf4412','#e8622f'],DET:['#0076b6','#1e90d0'],GB:['#203731','#4d8a78'],HOU:['#03202f','#c4304a'],IND:['#002c5f','#4a7fc0'],JAX:['#006778','#1c93a6'],KC:['#c8102e','#e0475c'],LA:['#003594','#4f7fe0'],LAC:['#0072b3','#1e93d6'],LV:['#1b1f22','#7d888d'],MIA:['#007a82','#18979f'],MIN:['#4f2683','#8a5cc9'],NE:['#002244','#c8304a'],NO:['#6d5a2c','#a68d52'],NYG:['#0b2265','#5674cc'],NYJ:['#125740','#33916f'],PHI:['#004c54','#2a8d97'],PIT:['#101820','#a37d00'],SEA:['#002244','#3f9a3a'],SF:['#aa0000','#d64545'],TB:['#b80a0a','#dc4848'],TEN:['#0c2340','#4a86c8'],WAS:['#5a1414','#b04a4a']};
+const C={ARI:['#97233f','#c64c6e'],ATL:['#a71930','#d3445b'],BAL:['#241773','#7a6bd6'],BUF:['#00338d','#4a80dc'],CAR:['#0077b0','#1b93cf'],CHI:['#0b162a','#cf4f20'],CIN:['#d43f0f','#e8622f'],CLE:['#4b2a12','#d0521c'],DAL:['#003594','#5b86cf'],DEN:['#cf4412','#e8622f'],DET:['#0076b6','#1e90d0'],GB:['#203731','#4d8a78'],HOU:['#03202f','#cc485e'],IND:['#002c5f','#4a7fc0'],JAX:['#006778','#1c93a6'],KC:['#c8102e','#e0475c'],LA:['#003594','#4f7fe0'],LAC:['#0072b3','#1e93d6'],LV:['#1b1f22','#7d888d'],MIA:['#007a82','#18979f'],MIN:['#4f2683','#8e61cb'],NE:['#002244','#cf485e'],NO:['#6d5a2c','#a68d52'],NYG:['#0b2265','#5674cc'],NYJ:['#125740','#33916f'],PHI:['#004c54','#2a8d97'],PIT:['#101820','#a37d00'],SEA:['#002244','#3f9a3a'],SF:['#aa0000','#d64545'],TB:['#b80a0a','#dc4848'],TEN:['#0c2340','#4a86c8'],WAS:['#5a1414','#b85e5e']};
 const col=t=>`--c:light-dark(${(C[t]||['#333','#999']).join(',')})`;
 const N=Object.fromEntries(D.teams.map(t=>[t.team,t]));
 const nm=t=>esc(N[t]?.name||t),nick=t=>esc((N[t]?.name||t).split(' ').pop()=='Team'?N[t].name:(N[t]?.name||t).split(' ').pop());
 const pc=(x,d=0)=>(100*x).toFixed(d)+'%';
 const rec=r=>r?`${r.won}-${r.lost}${r.tied?'-'+r.tied:''}`:'';
-const when=(s,o)=>new Intl.DateTimeFormat('en-US',o).format(new Date(s));
+const when=(s,o)=>s&&!isNaN(new Date(s))?new Intl.DateTimeFormat('en-US',o).format(new Date(s)):'an unknown time';
+const begun=g=>!g.final&&new Date(g.kickoff_utc)<=Date.now();
 const full={weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'},kt={weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'};
 const LAB={'Team strength':'Team strength',Quarterback:'Quarterback',Rest:'Rest days',Setting:'Setting','Home field':'Home field'};
 const dev=D.track.windows['2009-2015'],mid=D.track.windows['2016-2021'],fin=D.track.windows['2022-2023'],rc=D.track.windows['2024-2025'],late=D.track.seasons_2016_2023;
@@ -209,7 +211,7 @@ const band=(W.model==='QB2'?D.track.bands_2016_2023:mid.models.baseline.by_confi
 let h='<div class="d"><div>';
 if(g.factors){const mx=Math.max(12,...g.factors.map(f=>Math.abs(f.points)));
 h+=`<h3>What moves this pick</h3><div class="ends"><span>${esc(g.away)}</span><span>${esc(g.home)}</span></div><ul class="why">`+[...g.factors].sort((a,b)=>Math.abs(b.points)-Math.abs(a.points)).map(f=>{const w=50*Math.abs(f.points)/mx,t=f.points>=0?g.home:g.away;
-return`<li><span>${LAB[f.factor]||esc(f.factor)}</span><span class="ax" style="${col(t)}"><i style="width:${w.toFixed(1)}%;${f.points>=0?'left:50%':'right:50%'}"></i></span><span class="v">${Math.abs(f.points)<.5?'0':esc(t)+' +'+Math.abs(f.points).toFixed(0)}</span></li>`}).join('')+'</ul><p class="note">How many percentage points the chance would drop without each fact. They overlap, so they do not add up to the total.</p>'}
+return`<li><span>${LAB[f.factor]||esc(f.factor)}</span><span class="ax" style="${col(t)}"><i style="width:${w.toFixed(1)}%;${f.points>=0?'left:50%':'right:50%'}"></i></span><span class="v">${Math.abs(f.points)<.5?'0':esc(t)+' +'+Math.abs(f.points).toFixed(0)}</span></li>`}).join('')+'</ul><p class="note">How many percentage points the chance of the named team would drop without that fact. They overlap, so they do not add up to the total.</p>'}
 const say=(p,m)=>`<td class="n">${esc(p>.5?g.home:g.away)} ${pc(Math.max(p,1-p))}</td><td class="r">${m==null?'':Math.abs(m)<.5?'even':`${esc(m>0?g.home:g.away)} by ${Math.abs(m).toFixed(1).replace('.0','')}`}</td>`;
 h+=`<h3 style="margin-top:22px">Two separate forecasts</h3><table class="trk"><tbody><tr><td>Football only<span>${W.model==='QB2'?'This page’s pick':'Older model'}</span></td>${say(pm(g),g.margin_home)}</tr><tr><td>Betting line<span>${g.line?`Read ${when(g.line.lines_fetched_at_utc,kt)}`:'Not saved for this game'}</span></td>${g.line?say(g.line.p_home_win,g.line.margin_home):'<td></td><td></td>'}</tr></tbody></table>`;
 const SN={early:'Early',midweek:'Midweek',final:'Final'},H=g.history||[];
@@ -229,24 +231,25 @@ return`<details class="g" id="g-${esc(g.game_id)}"><summary>${tm(g.away,0)}
 <div class="f" style="${col(k.t)}" role="img" aria-label="${nm(k.t)} ${q.toFixed(0)} percent to win"><i style="width:${q.toFixed(1)}%;${k.home?'right:0':'left:0'}"></i><u></u><s></s><b style="${k.home?'right':'left'}:4px">${q.toFixed(0)}%</b><em style="${k.home?'left':'right'}:0">${100-+q.toFixed(0)}%</em></div>
 ${tm(g.home,1)}
 <div class="m">${r===null?`<div class="n">${esc(k.t)}</div><span>${marg(g)}</span>`:r==='tie'?'<div class="n">Tie</div><span>not counted</span>':`<div class="n ${r?'ok':'no'}">${r?'✓ Right':'✗ Wrong'}</div><span>picked ${esc(k.t)}</span>`}</div>
-<div class="meta"><span>${when(g.kickoff_utc,kt)}</span>${g.neutral_site?'<span>Neutral field</span>':''}${g.division_game?'<span>Division game</span>':''}${g.line?`<span class="bl">Betting line: ${esc(g.line.p_home_win>.5?g.home:g.away)} ${pc(Math.max(g.line.p_home_win,1-g.line.p_home_win))}</span>`:''}${z.map(x=>`<b>${esc(x)}</b>`).join('')}</div></summary><div class="slot"></div></details>`};
+<div class="meta"><span>${when(g.kickoff_utc,kt)}</span>${g.neutral_site?'<span>Neutral field</span>':''}${g.division_game?'<span>Division game</span>':''}${begun(g)?'<span class="late">Kicked off, no result here yet</span>':''}${g.line?`<span class="bl">Betting line: ${esc(g.line.p_home_win>.5?g.home:g.away)} ${pc(Math.max(g.line.p_home_win,1-g.line.p_home_win))}</span>`:''}${z.map(x=>`<b>${esc(x)}</b>`).join('')}</div></summary><div class="slot"></div></details>`};
 $('weeks').innerHTML=D.weeks.map(w=>`<button type="button" data-w="${w.week}">${w.week}</button>`).join('');
 const press=(id,on)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',on(b))};
 const games=()=>{press('weeks',b=>b.dataset.w==W.week);
 const was=new Set([...$('board').querySelectorAll('details.g[open]')].map(d=>d.id));
 const gs=[...W.games],by={time:(a,b)=>a.kickoff_utc<b.kickoff_utc?-1:a.kickoff_utc>b.kickoff_utc?1:0,sure:(a,b)=>pick(b).p-pick(a).p,close:(a,b)=>pick(a).p-pick(b).p}[$('sort').value];gs.sort(by);
-const s=$('find').value.trim().toLowerCase(),sh=gs.filter(g=>!s||[g.home,g.away,N[g.home]?.name,N[g.away]?.name].some(x=>(x||'').toLowerCase().includes(s)));
-const T=W.tally[W.model],left=W.games.filter(g=>!g.final).sort((a,b)=>pick(b).p-pick(a).p),low=left[left.length-1],name=t=>N[t]?.name||t;
+const s=$('find').value.trim().toLowerCase(),ab=D.teams.some(t=>t.team.toLowerCase()===s),hit=(...x)=>x.some(v=>ab?v.toLowerCase()===s:(v+' '+(N[v]?.name||'')).toLowerCase().includes(s)),sh=gs.filter(g=>!s||hit(g.home,g.away));
+const T=W.tally[W.model],wait=W.games.filter(begun).length,left=W.games.filter(g=>!g.final&&!begun(g)).sort((a,b)=>pick(b).p-pick(a).p),low=left[left.length-1],name=t=>N[t]?.name||t;
 const ties=T.ties?` ${T.ties} tie${T.ties===1?'':'s'} not counted.`:'',saved=`Picks saved ${when(W.games.map(g=>g.captured_at_utc).sort().pop(),full)}, before kickoff.`;
-if(left.length){const best=pc(pick(left[0]).p),same=left.filter(g=>pc(pick(g).p)===best).map(g=>name(pick(g).t)),played=W.games.length-left.length;
+if(left.length){const best=pc(pick(left[0]).p),same=left.filter(g=>pc(pick(g).p)===best).map(g=>name(pick(g).t)),played=W.games.length-left.length-wait;
 $('gh').textContent=`Week ${W.week}: ${list(same)} are the surest pick${same.length>1?'s':''}, at ${best}`;
-$('gs').textContent=(played?`${T.correct??0} of ${T.games} picks right so far.${ties} ${left.length} game${left.length===1?'':'s'} to go.`:`${left.length} game${left.length===1?'':'s'}.`)+(left.length>1?` The closest is ${name(low.away)} at ${name(low.home)}, where ${pick(low).t} has ${pc(pick(low).p)}.`:'')+' '+saved}
+$('gs').textContent=(T.games?`${T.correct??0} of ${T.games} picks right so far.`:'')+ties+(wait?` ${wait} game${wait===1?' has':'s have'} kicked off without a result here yet.`:'')+` ${left.length} game${left.length===1?'':'s'}${played||wait?' to go':''}.`+(left.length>1?` The closest is ${name(low.away)} at ${name(low.home)}, where ${pick(low).t} has ${pc(pick(low).p)}.`:'')+' '+saved}
+else if(wait){$('gh').textContent=`Week ${W.week}: waiting for ${wait} result${wait===1?'':'s'}`;$('gs').textContent=(T.games?`${T.correct} of ${T.games} picks right so far. `:'')+saved}
 else{const early=W.games.filter(g=>g.games_before_this_one&&(g.games_before_this_one.home||g.games_before_this_one.away)).length;
 $('gh').textContent=T.games?`Week ${W.week}: ${T.correct} of ${T.games} picks were right`:`Week ${W.week}: every game was a tie`;
 $('gs').textContent=`Picked by the ${W.model==='B0'?'older':'current'} model. ${saved}${ties}${early?` ${early===W.games.length?'All':early} of these picks were made a week or more early, without the teams' latest results.`:''}`}
-$('gk').textContent=`The colored side is the pick, and its length is the chance of winning. ${W.model==='QB2'?'Open a game for the reasons.':'These older picks were saved without reasons.'} On ${late.games.toLocaleString('en-US')} past games that did not decide how it was built, the model picked ${pc(late.accuracy)} of the winners. Times are in your time zone.`;
-const known=D.teams.some(t=>[t.team,t.name].some(x=>x.toLowerCase().includes(s)));
-$('board').innerHTML=sh.length?sh.map(row).join(''):`<p class="call">${known?`That team has no game in week ${W.week}.`:`No team matches “${esc($('find').value.trim())}”. Try a city, a nickname or letters like KC.`}</p>`;
+$('gk').textContent=`The colored side is the pick, and its length is the chance of winning. ${W.model==='QB2'?'Open a game for the reasons. On ':'These older picks come from an older model and were saved without reasons.'}${W.model==='QB2'?`${late.games.toLocaleString('en-US')} past games that tested the model and never tuned it, it picked ${pc(late.accuracy)} of the winners.`:''} Times are in your time zone.`;
+const known=D.teams.some(t=>hit(t.team)),kept=W===D.weeks[D.weeks.length-1]?Object.keys(D.withheld||{}).filter(g=>hit(...g.split('_').slice(2))):[];$('cnt').textContent=s?`${sh.length} game${sh.length===1?'':'s'} found`:'';
+$('board').innerHTML=sh.length?sh.map(row).join(''):`<p class="call">${kept.length?`No pick yet for ${kept.map(g=>g.split('_').slice(2).join(' at ')).join(', ')}: ${esc(D.withheld[kept[0]])}.`:known?`That team has no game in week ${W.week}.`:`No team matches “${esc($('find').value.trim())}”. Try a city, a nickname or letters like KC.`}</p>`;
 for(const d of $('board').querySelectorAll('details.g')){const fill=()=>{const x=d.querySelector('.slot');if(d.open&&!x.innerHTML)x.innerHTML=detail(W.games.find(g=>'g-'+g.game_id===d.id))};d.addEventListener('toggle',fill);if(was.has(d.id)){d.open=true;fill()}}};
 $('weeks').addEventListener('click',e=>{const b=e.target.closest('button');if(b){W=D.weeks.find(w=>w.week==b.dataset.w);games()}});
 $('sort').addEventListener('change',games);$('find').addEventListener('input',games);
@@ -255,7 +258,7 @@ $('sort').addEventListener('change',games);$('find').addEventListener('input',ga
 const M=[['model','This model','--s1'],['favourite','Betting favorite','--s2'],['baseline','Older model','--s3'],['elo','Original Elo model','--mute'],['home','Always the home team','--mute']];
 let win='2022-2023';
 $('rh').textContent='Expect 63 to 65 right picks in 100. The betting favorite does a little better.';
-$('rp').textContent=`On the ${late.games.toLocaleString('en-US')} games of 2016 to 2023, which did not decide how the model was built, it picked ${pc(late.accuracy,1)} of the winners; the true rate is probably between ${pc(late.ci95[0])} and ${pc(late.ci95[1])}. For every game it saw only what was known before kickoff, and its weights came only from earlier seasons. The last of these tests, 2022 and 2023, was its weakest. Early-week picks know less and should do a little worse.`;
+$('rp').textContent=`On the ${late.games.toLocaleString('en-US')} games of 2016 to 2023, which tested the model and never tuned it, it picked ${pc(late.accuracy,1)} of the winners, and ${pc(fin.models.model.accuracy,1)} in 2022 and 2023, the cleanest test. The true rate could be a couple of points higher or lower. For every game it saw only what was known before kickoff, and its weights came only from earlier seasons. Early-week picks know less and should do a little worse.`;
 $('wins').innerHTML=Object.keys(D.track.windows).map(k=>`<button type="button" data-k="${k}">${k.replace('-',' to ')}</button>`).join('');
 const ci=()=>{const w=D.track.windows[win],lo=.45,hi=.75,x=v=>100*(v-lo)/(hi-lo);
 press('wins',b=>b.dataset.k===win);
@@ -305,18 +308,25 @@ $('tsort').addEventListener('change',teams);
 // Ages are worked out in the reader's browser, so an old page says that it is old even if the updates have stopped.
 const OLD={depth_charts:48,weekly_rosters:72,pbp:120,games:48};let S=D.sources||[];const ago=t=>{const m=Math.max(0,(Date.now()-new Date(t))/6e4);return m<90?`${Math.round(m)} minute${Math.round(m)===1?'':'s'} ago`:m<2880?`${Math.round(m/60)} hours ago`:`${Math.round(m/1440)} days ago`};
 const season=()=>{const m=new Date().getUTCMonth()+1;return m>=9||m<=2};
-const fresh=st=>{if(st?.sources)S=st.sources;const last=st?.last_result_utc||D.last_result_utc,good=st?.last_good_utc||D.built_at_utc,bad=[],i=S.find(x=>x.source==='injuries'),out=[`<span>Last checked ${ago(good)} (${when(good,full)})</span>`];
-if(st&&st.result!=='ok')bad.push(`The last update failed on ${when(st.finished_utc,full)}. The picks shown are the last good ones.`);
-if(season()&&Date.now()-new Date(good)>20*36e5)bad.push(`This page has not been updated for ${ago(good).replace(' ago','')}. Treat it as out of date.`);
-if(i?.updated_utc){out.push(`<span>Injury reports published ${ago(i.updated_utc)}</span>`);if(season()&&Date.now()-new Date(i.updated_utc)>36*36e5)bad.push('The injury reports are more than a day and a half old. A player may have been ruled out since.')}
-for(const x of S)if(season()&&x.updated_utc&&OLD[x.source]&&Date.now()-new Date(x.updated_utc)>OLD[x.source]*36e5)bad.push(`The ${x.what} were last published ${ago(x.updated_utc)}. Something newer may be missing.`);
+const mark=t=>t&&!isNaN(new Date(t)),old=(t,h)=>season()&&Date.now()-new Date(t)>h*36e5;
+let ST_=null,broken=false;
+const fresh=()=>{const st=ST_;if(Array.isArray(st?.sources)&&st.sources.length)S=st.sources;const last=mark(st?.last_result_utc)?st.last_result_utc:D.last_result_utc,good=mark(st?.last_good_utc)?st.last_good_utc:D.built_at_utc,bad=[],i=S.find(x=>x.source==='injuries'),out=[`<span>Last checked ${ago(good)} (${when(good,full)})</span>`];
+if(broken)bad.push('The update status could not be read. The ages below are from when this page was built, and newer picks may exist.');
+if(st&&st.result!=='ok')bad.push(`The last update failed${mark(st.finished_utc)?' on '+when(st.finished_utc,full):''}. The picks shown are the last good ones.`);
+if(st&&new Date(good)-new Date(D.built_at_utc)>15*6e4)out.push('<a href="">Newer picks are out. Reload the page</a>');
+if(old(good,20))bad.push(`This page has not been updated for ${ago(good).replace(' ago','')}. Treat it as out of date.`);
+if(mark(i?.updated_utc)){out.push(`<span>Injury reports published ${ago(i.updated_utc)}</span>`);if(old(i.updated_utc,36))bad.push('The injury reports are more than a day and a half old. A player may have been ruled out since.')}
+else if(season())bad.push('It is not known how old the injury reports are.');
+for(const x of S)if(mark(x.updated_utc)&&OLD[x.source]&&old(x.updated_utc,OLD[x.source]))bad.push(`${x.what[0].toUpperCase()+x.what.slice(1)}: last published ${ago(x.updated_utc)}. Something newer may be missing.`);
 out.push(`<span>Results through ${when(last,{weekday:'short',month:'short',day:'numeric'})}</span>`);
-const held=Object.entries(D.withheld||{});if(held.length)bad.push(`No pick yet for ${list(held.map(([g])=>g.split('_').slice(2).join(' at ')))}: ${held[0][1]}.`);
-for(const n of st?.notes||[])bad.push(n[0].toUpperCase()+n.slice(1)+'.');
-$('fresh').firstElementChild.innerHTML=bad.map(b=>`<span class="bad">${esc(b)}</span>`).join('')+out.join('');
+for(const[g,why]of Object.entries(D.withheld||{}))bad.push(`No pick yet for ${g.split('_').slice(2).join(' at ')}: ${why}.`);
+for(const n of st?.notes||[])if(n)bad.push(n[0].toUpperCase()+n.slice(1)+'.');
+const h=bad.map(b=>`<span class="bad">${esc(b)}</span>`).join('');if(fresh.was!==h)$('alerts').innerHTML=fresh.was=h;$('ages').innerHTML=out.join('');
 $('srcn').textContent=`Everything here was last checked ${when(good,full)}. A new pick is saved only when something changed.`;
-$('srcs').innerHTML=S.map(x=>`<li><b>${esc(x.what[0].toUpperCase()+x.what.slice(1))}</b> (${esc(x.publisher)}): ${x.updated_utc?'published '+when(x.updated_utc,full):'no publication time given'}${x.covers?', '+esc(x.covers):''}. Checked ${x.checked_utc?when(x.checked_utc,full):'at an unknown time'}.</li>`).join('')};
-fresh(null);fetch('status.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{if(s)fresh(s)}).catch(()=>{});
+$('srcs').innerHTML=S.map(x=>`<li><b>${esc(x.what[0].toUpperCase()+x.what.slice(1))}</b> (${esc(x.publisher)}): ${mark(x.updated_utc)?'published '+when(x.updated_utc,full):'no publication time given'}${x.covers?', '+esc(x.covers):''}. Checked ${when(x.checked_utc,full)}.</li>`).join('')};
+const poll=()=>location.protocol==='file:'?fresh():fetch('status.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(s=>{if(!s||!s.result)throw 0;ST_=s;broken=false}).catch(()=>{broken=true}).then(fresh);
+let seen=0;const again=()=>{if(document.hidden)return;fresh();if(Date.now()-seen>5*6e4){seen=Date.now();poll()}const n=W.games.filter(begun).length;if(n!==again.n){again.n=n;games()}};
+fresh();poll();seen=Date.now();document.addEventListener('visibilitychange',again);setInterval(again,6e4);
 const views=['games','record','teams','about'];
 const go=()=>{const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'games';for(const e of document.querySelectorAll('[data-v]'))e.hidden=e.dataset.v!==v;for(const a of document.querySelectorAll('nav a'))a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');scrollTo(0,0);if(v==='record')seasons()};
 addEventListener('hashchange',go);
@@ -325,7 +335,7 @@ const tip=$('tip'),hide=()=>{tip.style.display='none'};addEventListener('keydown
 for(const ev of['pointermove','pointerdown'])addEventListener(ev,e=>{const t=e.target.closest?.('[data-tip]');if(!t){hide();return}tip.textContent=t.dataset.tip;tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+'px';tip.style.top=(e.clientY+18+h>innerHeight?e.clientY-h-12:e.clientY+18)+'px'});
 $('ver').textContent=`Football-only model ${D.models.QB2}, older football model ${D.models.B0}, betting line ${D.line_model}. Data includes games up to ${when(D.last_result_utc,{month:'long',day:'numeric',year:'numeric'})}. Picks saved ${when(D.captured_at_utc,full)}.`;
 $('foot').textContent=`Picks saved ${when(D.captured_at_utc,full)}. Page built ${when(D.built_at_utc,full)}. Data: nflverse; second injury list: ESPN, republished by sportsdataverse (CC BY 4.0). For information only, not betting advice.`;
-games();ci();stab();stal();board();teams();go();
+games();again.n=W.games.filter(begun).length;ci();stab();stal();board();teams();go();
 }
 </script>
 </body>

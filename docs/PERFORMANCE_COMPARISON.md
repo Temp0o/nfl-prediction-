@@ -4,6 +4,19 @@ Written 2026-12-15 by the lead.
 - Numbers come from `experiments/phase3/benchmarks/model_comparison_tune.json` (run `d36eb63ad5c3`; script beside it), `experiments/phase2/screening.md` and `tests/golden/baseline_v0.json`.
 - **All of these are development or historical numbers.** None is an out-of-sample result on unseen games, and none is evidence for the 65% target (`docs/EVALUATION_65_DESIGN.md`).
 
+## 00. Update of 2026-12-31: tests on 2016-2023
+
+The first results of this model on seasons that never tuned it (one part of it, the margin rating, had been checked against Elo on 2016-2021 before). N1h is QB2 without its depth-chart starter. Sources: `research/RESULTS_N1_2016_2021_2026-12-31.md`, `research/FINAL_TEST_2022_2023_2026-12-31.md`.
+
+| 2016-2023, same 2,181 games | winners | log loss | N1h minus it, winners | N1h minus it, log loss |
+|---|---|---|---|---|
+| betting line | 66.1% | 0.6114 | -1.5 (-3.0, 0.0) | +0.0191 (+0.0121, +0.0263) |
+| **N1h, football only** | **64.6%** | **0.6305** | | |
+| original Elo (knew the actual starters) | 64.0% | 0.6342 | +0.6 (-0.7, +2.0) | -0.0038 (-0.0089, +0.0014) |
+| B0 | 62.4% | 0.6382 | **+2.2 (+1.0, +3.3)** | **-0.0078 (-0.0124, -0.0032)** |
+
+In 2022-2023 alone (567 games): N1h 63.5%, B0 61.6%, original Elo 62.6%, betting line 66.8%.
+
 ## 0. Update of 2026-12-30: QB2 (N1) against the original and the baseline
 
 Same 1,866 games as section 1. **N1** is QB2 without its depth-chart starter, which cannot be tested on 2009-2015. Files: `experiments/qb2/track_record.json`, `experiments/phase3/round4/round5.json`.

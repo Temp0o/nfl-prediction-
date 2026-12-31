@@ -1,15 +1,17 @@
 # NFL Game Prediction
 
-> **Status (2026-12-30).** Weekly picks with win probabilities and reasons, on a web page: open [`site/index.html`](site/index.html) in a browser.
-> The current model is **QB2**; the frozen baseline is **B0**. To run it yourself, read [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
-> To pick up the work, read [NFL_NEXT_STEPS.md](NFL_NEXT_STEPS.md). The original pipeline in `src/` is kept unchanged (the "Legacy v0 pipeline" section below).
+> **Status (2026-12-31).** Weekly picks with win probabilities and reasons: **https://temp0o.github.io/nfl-prediction-/**
+> Two separate forecasts: **QB2** (football facts only) and the **betting line**. The frozen baseline is **B0**. To pick up the work, read [NFL_NEXT_STEPS.md](NFL_NEXT_STEPS.md);
+> the full report is [docs/FINAL_REPORT_2026-12-31.md](docs/FINAL_REPORT_2026-12-31.md). The original pipeline in `src/` is kept unchanged (the "Legacy v0 pipeline" section below).
 
 ## Get this week's picks
 
+Open the page above. GitHub refreshes it (workflow "live") once this branch is the default one; see section A of [NFL_NEXT_STEPS.md](NFL_NEXT_STEPS.md). On your own computer:
+
 ```bash
 git checkout claude/serene-gauss-rviang      # until this work is merged into main
-pip install -r requirements-lock.txt && pip install -e . --no-deps   # verified on Python 3.13
-scripts/weekly.sh           # refresh the data (about 770 MB the first time), save the picks before kickoff, rebuild the page
+pip install -r requirements-lock.txt -r requirements-live.txt && pip install -e . --no-deps   # verified on Python 3.13; do not add pyarrow
+python -m nflpred live run  # refresh the data (about 770 MB the first time), check it, save the picks before kickoff, rebuild the page
 python -m nflpred ui serve  # then open http://127.0.0.1:8000
 ```
 
@@ -17,17 +19,16 @@ python -m nflpred ui serve  # then open http://127.0.0.1:8000
 
 ## How accurate it is
 
-| test | games | QB2 | B0 (baseline) | betting favorite | always home |
-|---|---|---|---|---|---|
-| 2009-2015, each season predicted from earlier ones; also used to choose the model | 1,866 | **66.1%** (63.9-68.3) | 65.9% | 66.7% | 57.0% |
-| 2024-2025, one report after the model was fixed; seasons looked at before | 569 | **67.0%** (62.9-70.8) | 65.6% | 68.4% | 54.1% |
-| 2016-2023 | | closed | closed | | |
+| test | games | football only | B0 (baseline) | betting favorite |
+|---|---|---|---|---|
+| **2022-2023**, frozen, scored once | 567 | **63.5%** (59.4-67.5) | 61.6% | 66.8% |
+| 2016-2021, registered test, once | 1,615 | 64.5% (62.1-66.8) | 62.8% | 65.7% |
+| 2009-2015, also used to choose the model | 1,866 | 66.1% (63.9-68.3) | 65.9% | 66.7% |
+| 2024-2025, looked at before; description only | 569 | 67.0% (62.9-70.8) | 65.6% | 68.4% |
 
-- QB2's **probabilities** are better than B0's on 2009-2015 (log loss 0.6153 against 0.6213), but it was chosen on those seasons, so the true gain is probably smaller. Its share of winners is not measurably higher. The original project's Elo model picked 66.4% of the same games (log loss 0.6211), using the actual starting quarterbacks, which nobody knows in advance.
-- The betting favorite is still ahead, clearly so in probabilities (0.6074).
-- No unseen sample has been scored, so **65% is not demonstrated**. Seasons 2016-2023 are kept closed for that final test.
-- The 2009-2015 row is the model without depth charts, which did not exist then. Details: [docs/PERFORMANCE_COMPARISON.md](docs/PERFORMANCE_COMPARISON.md),
-  [docs/research/RESULTS_ROUND4_5_2026-12-30.md](docs/research/RESULTS_ROUND4_5_2026-12-30.md).
+- **Expect 63 to 65 right picks in 100.** 65% is about where the model stands, not something it has shown it beats.
+- On 2016-2023, seasons that tested the model and never tuned it, it is better than B0 beyond luck (+2.2 points, +1.0 to +3.3). The betting line is better than both.
+- Details: [docs/PERFORMANCE_COMPARISON.md](docs/PERFORMANCE_COMPARISON.md), [docs/research/FINAL_TEST_2022_2023_2026-12-31.md](docs/research/FINAL_TEST_2022_2023_2026-12-31.md).
 
 Decisions waiting for the owner: [docs/OWNER_DECISIONS.md](docs/OWNER_DECISIONS.md). Working record: [docs/PROGRESS_LOG.md](docs/PROGRESS_LOG.md).
 
@@ -43,6 +44,8 @@ nflpred/            new package: data (snapshots, as-of), models, evaluation, tr
                     market benchmark reader (isolated), straight_up (the 65% report)
   predictions/      model artifacts, prediction engine, input guard, scenarios
   serving/          prospective ledger (append-only, hash-chained), issuance eligibility, audit, data horizon
+  live/             one unattended run: refresh, check, forecast, page, status (GitHub runs it: .github/workflows/live.yml)
+  market/           the market-informed forecast (betting line only), kept apart from the football models
   ui/               the web page: saved weekly forecasts (forward.py), the yearly model file (model_store.py), the page (page.py, template.html)
 config/default.toml season splits, evaluation + promotion rules, as-of cutoffs
 config/data.toml    Phase 1 data-layer settings (download, result availability, validation limits)

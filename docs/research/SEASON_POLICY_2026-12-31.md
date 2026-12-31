@@ -45,3 +45,14 @@ So 2016-2023 are **not untouched**. What is true: no quarterback-change feature,
 
 - The six older comparisons on 2016-2021 (family K3 of `docs/PHASE3_PLAN.md`) were never run. After step 1 those seasons are development data, so a later run of them is development evidence too.
 - `g3_cleared` becomes true for step 1. The one-use-per-declared-comparison lock and the public log stay on.
+
+## Status, end of 2026-12-31
+
+| window | used for | result |
+|---|---|---|
+| 2016-2021, step 1 | registered test of N1, once | confirmed against B0 (`RESULTS_N1_2016_2021`) |
+| 2009-2021, step 2 | round 6: 25 variants, each once | nothing adopted (`ROUND6`) |
+| 2022-2023 | final test, one frozen model for each of tracks A and B; there was no track C candidate | `FINAL_TEST_2022_2023`. **Used up** |
+| 2024-2025 | nothing new | unchanged |
+
+No past season is left for a clean test.

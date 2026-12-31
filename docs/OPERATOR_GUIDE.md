@@ -2,6 +2,11 @@
 
 How to run the system week to week. The picks are on a web page, `site/index.html`; the ledger and the checks are command-line tools.
 
+**The short way (2026-12-31).** `python -m nflpred live run` does the whole weekly routine, `python -m nflpred live status` says how the last run went. GitHub runs the same command by itself
+(`.github/workflows/live.yml`) once `claude/serene-gauss-rviang` is the default branch (Settings, General, Default branch). By hand on GitHub: Actions, "live", Run workflow; or push a change to
+`experiments/live/run_request.txt`. Only the GitHub routine should commit `experiments/live/injuries/`: it holds the times at which injury rows were first seen, and two writers would split that record.
+When a run fails, the page keeps the last good picks and says so; the red run on GitHub shows the step. `scripts/weekly.sh` below is the older, shorter form.
+
 ## What you get
 
 | Output | Command | Recorded? | Use it for |

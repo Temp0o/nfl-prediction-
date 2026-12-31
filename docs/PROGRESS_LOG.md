@@ -365,3 +365,11 @@ State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a
 - **Next, by value:** fix F1; start regular captures (C3); if E4 approves QB+, build its shadow serving before 2027 week 1; F5 and F6 before
   official issuance.
 - **Owner decisions** are on one page with recommendations, `docs/OWNER_DECISIONS.md`. The ones that matter soonest: F1, C3, E4, C1, F4.
+
+## 2026-12-31: owner's mission (tests on 2016-2023, two tracks, unattended routine, website)
+
+- Season policy written first; N1 tested once on 2016-2021 (64.5%, better than B0 beyond luck); round 6 (25 variants) adopted nothing; frozen candidates tested once on 2022-2023 (football only 63.5%, betting line 66.8%).
+- Market-informed forecast as its own track (`nflpred/market`). No combined model: four blends did not beat the line.
+- `python -m nflpred live run` and the GitHub workflow `live`. First run failed (pyarrow changes how pandas stores text; the frozen table builder cannot take it), fixed with DuckDB; two later runs succeeded, the last saved new forecasts of both tracks.
+- Three independent reviews by agents that wrote none of the code: leakage and validation, automation, website. No leak found. The findings were fixed or are listed as limits; the fixes were tested but not reviewed again.
+- Full report: `docs/FINAL_REPORT_2026-12-31.md`.

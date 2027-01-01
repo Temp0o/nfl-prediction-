@@ -8,7 +8,7 @@ Updated 2026-12-31. Written so that a person or an AI advisor who has not seen t
 
 ## A. What the owner has to do
 
-**1. Done on 2026-12-31:** `claude/serene-gauss-rviang` is the default branch, so GitHub starts the timed runs by itself, and the free key for fresh betting lines is stored as the secret `ODDS_API_KEY`. `main` was not changed.
+**1. Done on 2026-12-31:** `claude/serene-gauss-rviang` is the default branch, so GitHub starts the timed runs by itself (it asks every half hour, because GitHub starts them hours late; `scripts/run_due.py` skips the ones with nothing to do), and the free key for fresh betting lines is stored as the secret `ODDS_API_KEY`. `main` was not changed.
 
 **2. Once a year, after the Super Bowl:** fit next season's model (`python -m nflpred ui fit --season 2027`), check it, commit it. The routine never trains by itself. Until this is done there are no forecasts for the new season, and the page says so.
 

@@ -271,23 +271,44 @@ def test_a_command_that_hangs_is_stopped_and_a_late_run_starts_nothing_new(tmp_p
     assert [x["ok"] for x in steps] == [False, False]
 
 
-KICKOFFS = """0 13:30 S|0 14:30 W|0 17:00 S|0 18:00 W|0 20:05 S|0 20:25 S|0 21:05 W|0 21:25 W|0 23:30 F|1 00:20 S|1 01:20 W|2 00:15 S|2 01:15 W|1 23:00 W|2 00:00 S|4 00:20 S|4 01:00 W|4 18:00 W|4 21:30 W|5 00:15 S|5 01:20 W
-5 18:00 W|5 20:00 W|5 21:30 W|6 00:00 S|6 01:15 W|6 21:30 W|6 22:00 W|0 01:00 W|0 01:20 W"""                       # every weekday (0 = Sunday) and UTC time used in 2025-2026; S summer time, W winter time, F February
-
-
-def test_a_run_is_scheduled_one_to_five_hours_before_every_kickoff_window():
+def test_in_season_a_run_is_asked_for_every_half_hour_of_every_day():
     import re
     text = (load_config().paths.root / ".github" / "workflows" / "live.yml").read_text()
     crons = [c.split() for c in re.findall(r'cron: "([^"]+)"', text)]
 
     def has(field, v):
         return field == "*" or any(int(a.split("-")[0]) <= v <= int(a.split("-")[-1]) for a in field.split(","))
-    for k in re.split(r"[|\n]", KICKOFFS):
-        d, t, part = k.split()
-        for month in {"S": (9, 10), "W": (11, 12, 1), "F": (2,)}[part]:
-            kick = int(d) * 1440 + int(t[:2]) * 60 + int(t[3:])
-            gaps = [(kick - (day * 1440 + int(c[1]) * 60 + int(c[0]))) % 10080 for c in crons for day in range(7) if has(c[3], month) and has(c[4], day)]
-            assert min(g for g in gaps if g >= 60) <= 300, (k, month)
+    (season,) = [c for c in crons if c[0] == "13,43"]
+    assert season[1:3] == ["*", "*"] and season[4] == "*" and all(has(season[3], m) for m in (1, 2, 8, 9, 10, 11, 12))
+
+
+def test_a_timed_run_does_work_only_when_there_is_something_to_do(tmp_path):
+    import importlib.util
+    import json
+    root = load_config().paths.root
+    spec = importlib.util.spec_from_file_location("run_due", root / "scripts" / "run_due.py")
+    due = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(due)
+    kick = datetime(2027, 1, 3, 18, 0, tzinfo=timezone.utc)
+    (tmp_path / "site").mkdir()
+    (tmp_path / "experiments" / "live").mkdir(parents=True)
+    (tmp_path / "experiments" / "live" / "odds_2026.json").write_text(json.dumps({"games": {"g": {"kickoff_utc": "2027-01-03T18:00:00Z"}}}))
+
+    def at(hours_from_kickoff, last):
+        (tmp_path / "site" / "status.json").write_text(json.dumps({"finished_utc": (kick + timedelta(hours=last)).strftime("%Y-%m-%dT%H:%M:%SZ")}))
+        return due.reason(tmp_path, kick + timedelta(hours=hours_from_kickoff))
+    assert "kicks off" in at(-2.0, -4) and "kicks off" in at(-0.2, -1.2)                     # a game is close
+    assert at(-2.0, -2.5) is None and at(-4, -6) is None and at(1, -0.5) is None             # just ran, too early, or being played
+    assert "ended" in at(4, -0.5) and at(5, 4) is None                                       # fetch the result, once
+    assert "8 hours" in at(-30, -39)
+    (tmp_path / "site" / "status.json").write_text("{not json")
+    assert due.reason(tmp_path, kick)
+    assert due.kickoffs(root)                                                                # the real saved files are read
+
+
+def test_the_workflow_skips_only_on_a_clear_no():
+    text = (load_config().paths.root / ".github" / "workflows" / "live.yml").read_text()
+    assert "needs: due" in text and "needs.due.outputs.run != 'false'" in text and 'if [ "$TRIGGER" != schedule ]' in text
 
 
 def test_the_ages_shown_are_from_the_last_good_run(fake):

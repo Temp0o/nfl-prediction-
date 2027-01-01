@@ -4,16 +4,8 @@
 # GitHub runs `schedule` only for the workflow file on the DEFAULT branch. Until this branch is the default one, only pushes that touch the request file below start it.
 name: live
 on:
-  schedule:                              # UTC. The source files are rebuilt around 2-4 am and 12-1 pm Eastern. GitHub often starts a run 5 to 30 minutes late, so each comes well before kickoff.
-    - cron: "7 10 * 1,2,8-12 *"          # every day, early morning: yesterday's injury reports, last night's statistics
-    - cron: "37 18 * 1,2,8-12 *"         # every day, after the midday rebuild; before the late games while summer time lasts
-    - cron: "50 11 * 1,2,8-12 0"         # Sunday, before the 9:30 am games abroad
-    - cron: "20 15 * 1,2,8-12 0,4,5,6"   # before the 1 pm games in summer time, and holidays
-    - cron: "20 16 * 1,11,12 0,4,5,6"    # before the 1 pm games in winter time, and holidays
-    - cron: "35 19 * 1,2,11,12 0,4,5,6"  # before the late games in winter time
-    - cron: "20 22 * 1,2,8-12 0,1,3-6"   # before the night games
-    - cron: "20 23 * 1,11,12 0,1,3-6"    # before the night games in winter time
-    - cron: "47 5 * 1,2,8-12 *"          # after the night games: results and scoring
+  schedule:                              # UTC. GitHub starts timed runs hours late, so ask often; the first job decides whether there is anything to do (scripts/run_due.py).
+    - cron: "13,43 * * 1,2,8-12 *"       # in season: every half hour
     - cron: "17 10 * 3-7 1"              # out of season: once a week, so that the schedule stays switched on
   workflow_dispatch:
   push:
@@ -24,14 +16,30 @@ permissions:
   contents: write                        # commits the saved forecasts
   pages: write                           # asks Pages to publish (a commit made by a workflow does not do that by itself)
 
-concurrency:                             # one run at a time; a second one waits
-  group: live
-  cancel-in-progress: false
-
 jobs:
+  due:                                   # a few seconds: is there anything to do? A push or a manual start always runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.due.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1            # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - id: due
+        env:
+          TRIGGER: ${{ github.event_name }}
+        run: |
+          if [ "$TRIGGER" != schedule ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          python3 scripts/run_due.py | tee due.txt && grep '^run=' due.txt >> "$GITHUB_OUTPUT" || echo "run=true" >> "$GITHUB_OUTPUT"
   run:
+    needs: due
+    if: ${{ !cancelled() && needs.due.outputs.run != 'false' }}   # skip only on a clear no: a broken check must not stop updates
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    concurrency:                           # one full run at a time; a second one waits. On the job, so that a skipped check never pushes a waiting run out of the queue.
+      group: live
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1            # v7.0.1
         with:

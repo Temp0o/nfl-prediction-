@@ -395,3 +395,4 @@ State on 2026-12-23. All work is on `claude/serene-gauss-rviang`; `main` (`4388a
 - **Phone redesign:** one-row games, a page per game with tabs, a bottom bar, long texts folded.
 - The owner made this branch the default, so timed runs can start, and stored the odds key.
 - **Confidence score** out of 10 on every pick (list, game page, each of the three options): the pick's chance in whole tens, rounded down. On 2011-2021 (combined) picks scored 5, 6, 7 and 8-or-more were right 54, 63, 78 and 87 times in 100.
+- **Timed runs** started 1.5 to 3.5 hours late on 2026-12-31, too late to be sure of a run before a kickoff. The workflow now asks every half hour and `scripts/run_due.py` decides: a push or manual start always runs; a timed one runs when a game is under 2.5 hours away, one has just ended, or nothing has run for 8 hours.

@@ -9,3 +9,4 @@ Changing this file on the branch starts one live run (.github/workflows/live.yml
 2026-12-31T06:34:24Z phone redesign
 2026-12-31T14:55:44Z confidence score
 2027-01-01T00:00:45Z fresh odds before the Thursday night game
+2027-01-01T00:05:09Z check the new schedule file

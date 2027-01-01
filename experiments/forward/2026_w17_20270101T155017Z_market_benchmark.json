@@ -1,0 +1,114 @@
+{
+ "captured_at_utc": "2027-01-01T15:50:35.597213+00:00",
+ "note": "benchmark only; never a model input. captured_at_utc is when this file was written; the lines are as listed in the source file fetched at lines_fetched_at_utc, by an unnamed bookmaker",
+ "lines_fetched_at_utc": "2027-01-01T15:47:40Z",
+ "lines_source": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
+ "lines_sha256": "5814932021de461ff8617fd5a0d0448c4eab6319d2185900d638b961c14992e0",
+ "games": [
+  {
+   "game_id": "2026_17_WAS_JAX",
+   "spread_line": 6.5,
+   "home_moneyline": -296.0,
+   "away_moneyline": 242.0,
+   "total_line": 43.5
+  },
+  {
+   "game_id": "2026_17_KC_LAC",
+   "spread_line": -7.5,
+   "home_moneyline": 322.0,
+   "away_moneyline": -409.0,
+   "total_line": 43.5
+  },
+  {
+   "game_id": "2026_17_BUF_MIA",
+   "spread_line": -16.5,
+   "home_moneyline": 980.0,
+   "away_moneyline": -1840.0,
+   "total_line": 44.5
+  },
+  {
+   "game_id": "2026_17_IND_CLE",
+   "spread_line": 6.5,
+   "home_moneyline": -305.0,
+   "away_moneyline": 248.0,
+   "total_line": 41.5
+  },
+  {
+   "game_id": "2026_17_LA_TB",
+   "spread_line": -3.5,
+   "home_moneyline": 160.0,
+   "away_moneyline": -191.0,
+   "total_line": 40.5
+  },
+  {
+   "game_id": "2026_17_MIN_NYJ",
+   "spread_line": -3.5,
+   "home_moneyline": 162.0,
+   "away_moneyline": -194.0,
+   "total_line": 38.5
+  },
+  {
+   "game_id": "2026_17_NO_ATL",
+   "spread_line": -2.5,
+   "home_moneyline": 112.0,
+   "away_moneyline": -132.0,
+   "total_line": 45.5
+  },
+  {
+   "game_id": "2026_17_NYG_DAL",
+   "spread_line": 3.0,
+   "home_moneyline": -163.0,
+   "away_moneyline": 137.0,
+   "total_line": 53.5
+  },
+  {
+   "game_id": "2026_17_PIT_TEN",
+   "spread_line": -2.5,
+   "home_moneyline": 124.0,
+   "away_moneyline": -146.0,
+   "total_line": 38.5
+  },
+  {
+   "game_id": "2026_17_SEA_CAR",
+   "spread_line": -3.5,
+   "home_moneyline": 168.0,
+   "away_moneyline": -201.0,
+   "total_line": 45.5
+  },
+  {
+   "game_id": "2026_17_LV_ARI",
+   "spread_line": -4.5,
+   "home_moneyline": 194.0,
+   "away_moneyline": -234.0,
+   "total_line": 46.5
+  },
+  {
+   "game_id": "2026_17_DET_CHI",
+   "spread_line": 6.0,
+   "home_moneyline": -233.0,
+   "away_moneyline": 193.0,
+   "total_line": 49.5
+  },
+  {
+   "game_id": "2026_17_PHI_SF",
+   "spread_line": 15.5,
+   "home_moneyline": -1340.0,
+   "away_moneyline": 810.0,
+   "total_line": 38.5
+  },
+  {
+   "game_id": "2026_17_DEN_NE",
+   "spread_line": -2.5,
+   "home_moneyline": 125.0,
+   "away_moneyline": -148.0,
+   "total_line": 38.5
+  },
+  {
+   "game_id": "2026_17_HOU_GB",
+   "spread_line": 3.5,
+   "home_moneyline": -176.0,
+   "away_moneyline": 148.0,
+   "total_line": 40.5
+  }
+ ]
+}

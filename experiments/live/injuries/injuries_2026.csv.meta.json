@@ -1,10 +1,10 @@
 {
-  "bytes": 637214,
-  "etag": "\"0x8DF67D50177EC7E\"",
+  "bytes": 637207,
+  "etag": "\"0x8DF6828D8814CBF\"",
   "fetch_kind": "refresh",
-  "fetched_at": "2027-01-01T15:47:45Z",
-  "last_modified": "Fri, 01 Jan 2027 07:01:06 GMT",
-  "previous_sha256": "e26b20b1d47be56c1abad3acff755c05f49af05f163da3367fa72c762d15b458",
-  "sha256": "e97e057db48ecfebafdb33f30db0f62cacd55a27b516f4d02447381c8e26efed",
+  "fetched_at": "2027-01-02T02:56:32Z",
+  "last_modified": "Fri, 01 Jan 2027 17:01:15 GMT",
+  "previous_sha256": "e97e057db48ecfebafdb33f30db0f62cacd55a27b516f4d02447381c8e26efed",
+  "sha256": "bbe09037ed087d0b9e7d8150f4272cfcabb11f60dd7cc8762b3ae26bc3703c10",
   "url": "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_2026.csv"
 }

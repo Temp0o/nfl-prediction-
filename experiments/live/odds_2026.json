@@ -1,5 +1,5 @@
 {
- "checked_at_utc": "2027-01-02T03:00:33Z",
+ "checked_at_utc": "2027-01-02T17:09:09Z",
  "games": {
   "2026_17_BAL_CIN": {
    "bookmakers": 9,
@@ -13,19 +13,19 @@
   },
   "2026_17_BUF_MIA": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:03Z",
    "margin_home": -16.0,
-   "p_high": 0.118943,
+   "p_high": 0.12686,
    "p_home_win": 0.098705,
    "p_low": 0.084337
   },
   "2026_17_DEN_NE": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-04T01:20:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:03Z",
    "margin_home": -2.5,
    "p_high": 0.434397,
    "p_home_win": 0.428884,
@@ -33,19 +33,19 @@
   },
   "2026_17_DET_CHI": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T21:25:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:04Z",
    "margin_home": 5.5,
    "p_high": 0.694656,
-   "p_home_win": 0.688889,
-   "p_low": 0.665207
+   "p_home_win": 0.685345,
+   "p_low": 0.679775
   },
   "2026_17_HOU_GB": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-05T01:15:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:04Z",
    "margin_home": 3.5,
    "p_high": 0.631921,
    "p_home_win": 0.623719,
@@ -53,79 +53,79 @@
   },
   "2026_17_IND_CLE": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:03Z",
    "margin_home": 6.5,
    "p_high": 0.725753,
-   "p_home_win": 0.714455,
-   "p_low": 0.688898
+   "p_home_win": 0.714693,
+   "p_low": 0.692373
   },
   "2026_17_KC_LAC": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T01:00:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:03Z",
    "margin_home": -7.0,
-   "p_high": 0.252809,
-   "p_home_win": 0.240964,
-   "p_low": 0.228921
+   "p_high": 0.246781,
+   "p_home_win": 0.236264,
+   "p_low": 0.231936
   },
   "2026_17_LA_TB": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:03Z",
    "margin_home": -4.0,
-   "p_high": 0.372555,
-   "p_home_win": 0.36131,
+   "p_high": 0.370797,
+   "p_home_win": 0.361352,
    "p_low": 0.352187
   },
   "2026_17_LV_ARI": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T21:05:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:04Z",
    "margin_home": -5.0,
-   "p_high": 0.328185,
-   "p_home_win": 0.322115,
+   "p_high": 0.334273,
+   "p_home_win": 0.318591,
    "p_low": 0.305344
   },
   "2026_17_MIN_NYJ": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:03Z",
    "margin_home": -3.5,
-   "p_high": 0.377981,
+   "p_high": 0.380826,
    "p_home_win": 0.361675,
-   "p_low": 0.359564
+   "p_low": 0.361352
   },
   "2026_17_NO_ATL": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:04Z",
    "margin_home": -2.0,
    "p_high": 0.457256,
    "p_home_win": 0.449343,
-   "p_low": 0.4346
+   "p_low": 0.444362
   },
   "2026_17_NYG_DAL": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:03Z",
    "margin_home": 3.0,
-   "p_high": 0.585096,
-   "p_home_win": 0.58041,
-   "p_low": 0.574468
+   "p_high": 0.591195,
+   "p_home_win": 0.582374,
+   "p_low": 0.57877
   },
   "2026_17_PHI_SF": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T21:25:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:04Z",
    "margin_home": 16.0,
    "p_high": 0.919861,
    "p_home_win": 0.907999,
@@ -133,9 +133,9 @@
   },
   "2026_17_PIT_TEN": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:03Z",
    "margin_home": -2.5,
    "p_high": 0.428884,
    "p_home_win": 0.427716,
@@ -143,26 +143,26 @@
   },
   "2026_17_SEA_CAR": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-03T18:00:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
+   "last_update_utc": "2027-01-02T17:09:04Z",
    "margin_home": -4.0,
-   "p_high": 0.361352,
+   "p_high": 0.363196,
    "p_home_win": 0.353478,
    "p_low": 0.348471
   },
   "2026_17_WAS_JAX": {
    "bookmakers": 9,
-   "fetched_at_utc": "2027-01-02T03:00:33Z",
+   "fetched_at_utc": "2027-01-02T17:09:09Z",
    "kickoff_utc": "2027-01-02T21:30:00Z",
-   "last_update_utc": "2027-01-02T03:00:28Z",
-   "margin_home": 6.5,
-   "p_high": 0.730038,
-   "p_home_win": 0.726885,
-   "p_low": 0.706575
+   "last_update_utc": "2027-01-02T17:09:03Z",
+   "margin_home": 7.0,
+   "p_high": 0.732824,
+   "p_home_win": 0.728567,
+   "p_low": 0.71416
   }
  },
- "requests_remaining": 490,
+ "requests_remaining": 488,
  "schema": 1,
  "source": "The Odds API"
 }

@@ -2711,3 +2711,18 @@
 {"seen_utc":"2027-01-02T02:59:51Z","source_utc":"2027-01-01T17:04:00Z","week":17,"id":"00-0040967","name":"Jacob De Jesus","position":"WR","team":"SEA","status":"DEV"}
 {"seen_utc":"2027-01-02T02:59:51Z","source_utc":"2027-01-01T17:04:00Z","week":17,"id":"00-0041005","name":"Corey Rucker","position":"WR","team":"PHI","status":"DEV"}
 {"seen_utc":"2027-01-02T02:59:51Z","source_utc":"2027-01-01T17:04:00Z","week":17,"id":"00-0041230","name":"Mitchell Melton","position":"DL","team":"IND","status":"ACT"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0032950","name":"Carson Wentz","position":"QB","team":"NYG","status":"ACT"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0034376","name":"Taron Johnson","position":"DB","team":"LV","status":"RES"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0035674","name":"Jerry Tillery","position":"DL","team":"WAS","status":"ACT"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0036259","name":"Jauan Jennings","position":"WR","team":"WAS","status":"ACT"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0036561","name":"Keith Taylor","position":"DB","team":"JAX","status":"ACT"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0036841","name":"Austin Trammell","position":"WR","team":"JAX","status":"ACT"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0036883","name":"Tommy Togiai","position":"DL","team":"HOU","status":"RES"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0037267","name":"Jerome Ford","position":"RB","team":"ARI","status":"TRD"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0038519","name":"Nikko Remigio","position":"WR","team":"HOU","status":"RES"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0038711","name":"Mohamoud Diabate","position":"LB","team":"MIA","status":"DEV"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0039466","name":"Ian Wheeler","position":"RB","team":"LAC","status":"TRC"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0039923","name":"J.J. McCarthy","position":"QB","team":"NYG","status":"RES"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0040748","name":"Omarr Norman-Lott","position":"DL","team":"KC","status":"RES"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0040961","name":"D'Arco Perkins-McAllister","position":"DB","team":"KC","status":"ACT"}
+{"seen_utc":"2027-01-02T17:08:41Z","source_utc":"2027-01-02T17:04:30Z","week":17,"id":"00-0041216","name":"Trebor Pena","position":"WR","team":"KC","status":"DEV"}
